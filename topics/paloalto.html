@@ -1,0 +1,1602 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Palo Alto Networks Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="PAN-OS architecture, App-ID, NAT, HA, GlobalProtect, decryption and Panorama."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/paloalto.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/paloalto">Open the interactive version</a> · <a href="../">Home</a></p><h1>Palo Alto Networks</h1><p>PAN-OS architecture, App-ID, NAT, HA, GlobalProtect, decryption and Panorama.</p>
+<h3 id="q1-is-palo-alto-a-stateful-firewall">Q1: Is Palo Alto a stateful
+firewall?</h3>
+<p><strong>Ans.</strong> Yes, Palo Alto firewalls are indeed stateful.
+They effectively manage and monitor the entire traffic flow, ensuring
+each connection traverses through the system. Each of these connections,
+or sessions, is scrutinized against a set of robust cybersecurity
+policies, underlining Palo Alto's commitment to maintaining a secure and
+controlled network environment.</p>
+<div class="accuracy">
+<p>Stateful is correct, but be precise: the session is keyed on source /
+destination IP, ports, protocol and ingress zone, and only the
+<strong>first packet</strong> is evaluated against policy. Also remember
+the default rules: <code>intrazone-default</code> allows traffic inside
+a zone and <code>interzone-default</code> denies traffic between zones
+(neither logs by default). Enable logging on a visible explicit deny
+rule at the bottom.</p>
+</div>
+<h3 id="q2-what-is-the-purpose-of-palo-alto-focus">Q2: What is the
+purpose of Palo Alto Focus?</h3>
+<p><strong>Ans</strong>. Palo Alto Focus serves as a crucial cloud-based
+threat intelligence service. It's designed to proactively identify
+critical attacks, enabling prompt and decisive action without the need
+for additional resources. This service plays a pivotal role in
+fortifying network security by offering advanced threat detection
+capabilities.</p>
+<h3 id="q3-name-the-types-of-deployment-modes-in-palo-alto">Q3: Name the
+types of deployment modes in Palo Alto?</h3>
+<p><strong>Ans</strong>. Palo Alto firewalls offer four versatile
+deployment modes:</p>
+<ul>
+<li>Tap Mode: Allows traffic monitoring across networks using a tap or
+switch SPAN/mirror port.</li>
+<li>Virtual Wire: Involves passive installation of the firewall across
+network segments, linking two interfaces.</li>
+<li>Layer 2 Mode: Involves configuring multiple interfaces in a VLAN or
+"virtual-switch" setup.</li>
+<li>Layer 3 Deployment: Involves routing traffic across multiple
+interfaces, with each interface assigned a specific IP address.</li>
+</ul>
+<h3 id="q4-what-are-the-scenarios-for-failover-triggering">Q4: What are
+the scenarios for failover triggering?</h3>
+<p><strong>Ans.</strong> Failover in Palo Alto systems can be triggered
+under various scenarios, including:</p>
+<ul>
+<li>Interface failures, where one or more monitored interfaces
+fail.</li>
+<li>Inability to ping specified destinations from the active
+firewall.</li>
+<li>Loss of heartbeat signals or failure of the active device to respond
+to these signals over a set period.</li>
+</ul>
+<h3
+id="q5-which-command-is-used-to-check-the-firewall-policy-matching-in-palo-alto">Q5:
+Which command is used to check the firewall policy matching in Palo
+Alto?</h3>
+<p><strong>Ans.</strong> To check firewall policy matching in Palo Alto,
+navigate through the web browser interface: Go to 'Test Security', then
+'Policy Match' from trust to untrust destination.</p>
+<div class="accuracy">
+<p>The answer is only partly right. The GUI path is Device &gt;
+Troubleshooting &gt; Security Policy Match. The CLI equivalent is
+<code>test security-policy-match from trust to untrust source 10.1.1.10</code>
+<code>destination 8.8.8.8 protocol 6 destination-port 443 application ssl</code>.
+Use <code>test nat-policy-match</code> for NAT.</p>
+</div>
+<h3 id="q6-what-is-the-application-command-center-acc">Q6: What is the
+application command center (ACC)?</h3>
+<p><strong>Ans.</strong> The Application Command Center (ACC) in Palo
+Alto Networks is a comprehensive analytical tool offering deep insights
+into network traffic patterns, threat activities, and actionable
+intelligence on threats detected in network logs.</p>
+<h3 id="q7-what-is-meant-by-autofocus-in-palo-alto">Q7: What is meant by
+AutoFocus in Palo Alto?</h3>
+<p><strong>Ans.</strong> AutoFocus in Palo Alto refers to a cloud-based
+threat intelligence service. It simplifies the process of identifying
+potential threats and orchestrates effective actions without additional
+resource allocation.</p>
+<h3 id="q8-what-is-the-zone-protection-profile">Q8: What is the zone
+protection profile?</h3>
+<p><strong>Ans.</strong> The Zone Protection Profile in Palo Alto offers
+robust defense mechanisms against various attacks like floods,
+reconnaissance, and packet-based attacks, including SYN, ICMP, and UDP
+floods. It also provides protection against port and host sweeps, as
+well as large ICMP and fragment attacks.</p>
+<h3 id="q9-name-the-types-of-protections-used-in-palo-alto">Q9: Name the
+types of protections used in Palo Alto?</h3>
+<p><strong>Ans.</strong> Key protections in Palo Alto include:</p>
+<ul>
+<li>Zone Protection Profile: Defends against floods, reconnaissance, and
+packet-based attacks.</li>
+<li>Network Tab Protection: Encompasses network profiles and zone
+protections.</li>
+</ul>
+<h3 id="q10-what-is-u-turn-in-palo-alto">Q10: What is U-turn in Palo
+Alto?</h3>
+<p><strong>Ans.</strong> U-turn ANAT in Palo Alto refers to a specific
+network path used for accessing internal DMZ servers through their
+external IP addresses.</p>
+<h3 id="q11-mention-the-advantages-of-the-palo-alto-firewall">Q11:
+Mention the advantages of the Palo Alto firewall?</h3>
+<p><strong>Ans.</strong> Palo Alto firewalls boast several
+advantages:</p>
+<ul>
+<li>High throughput with minimal latency.</li>
+<li>Advanced active security functionalities.</li>
+<li>Integration of a unified and comprehensive security policy.</li>
+<li>User-friendly management interface.</li>
+</ul>
+<h3 id="q12-define-waf-and-its-purpose">Q12: Define WAF and its
+purpose?</h3>
+<p><strong>Ans.</strong> A Web Application Firewall (WAF) is dedicated
+to monitoring and securing web applications. It protects these
+applications by filtering traffic between them and the internet, thereby
+enhancing overall web application security.</p>
+<h3 id="q13-what-do-you-mean-by-ha-ha1-and-ha-2-in-palo-alto">Q13: What
+do you mean by HA, HA1, and HA 2 in Palo Alto?</h3>
+<p><strong>Ans.</strong> In Palo Alto:</p>
+<ul>
+<li>HA (High Availability) is a deployment strategy to avoid single
+points of failure, involving two synchronized firewalls.</li>
+<li>HA1 and HA2 are dedicated ports within the HA setup, with HA1
+serving as a control link and HA2 as a data link. These ports are
+instrumental in maintaining state information and data
+synchronization.</li>
+</ul>
+<figure>
+<img src="../assets/img/paloalto-fig1.webp"
+alt="Figure 1: HA pair with control (HA1), data (HA2), backup and HA3 links." />
+<figcaption aria-hidden="true">Figure 1: HA pair with control (HA1),
+data (HA2), backup and HA3 links.</figcaption>
+</figure>
+<h3 id="q14-what-is-the-type-of-palo-alto-architecture">Q14: What is the
+type of Palo Alto architecture?</h3>
+<p><strong>Ans.</strong> Palo Alto networks utilize the "Single Pass
+Parallel Processing" architecture, which streamlines operations and
+enhances efficiency.</p>
+<h3
+id="q15-what-are-activepassive-and-activeactive-modes-in-palo-alto">Q15:
+What are Active/passive and Active/Active modes in Palo Alto?</h3>
+<p><strong>Ans.</strong> In Palo Alto:</p>
+<ul>
+<li>Active/passive mode involves one active and one standby firewall,
+sharing configuration settings and ensuring continuous security
+coverage.</li>
+<li>Active/Active mode features two synchronously operating firewalls,
+both processing traffic and maintaining network security.</li>
+</ul>
+<h3 id="q16-what-is-app-id">Q16: What is APP-ID?</h3>
+<p><strong>Ans.</strong> APP-ID in Palo Alto refers to the application
+identification component, crucial for identifying applications
+traversing the firewalls, regardless of the port or protocol used.</p>
+<h3 id="q17-mention-the-benefits-of-panorama-in-palo-alto">Q17: Mention
+the benefits of Panorama in Palo Alto?</h3>
+<p><strong>Ans.</strong> Panorama in Palo Alto offers:</p>
+<ul>
+<li>Distributed administration for controlled access to firewall
+configurations.</li>
+<li>Centralized configuration and deployment capabilities.</li>
+<li>Comprehensive management for logging, reporting, and analysis.</li>
+</ul>
+<div class="update">
+<p>Panorama is organised by <strong>Device Groups</strong> (policies and
+objects) and <strong>Templates / Template</strong>
+<strong>Stacks</strong> (network and device settings), with pre-rules
+and post-rules around local rules. Log Collectors (dedicated or in
+Panorama mode) store logs, firewalls connect on TCP 3978, and Strata
+Cloud Manager is the cloud-managed alternative.</p>
+</div>
+<figure>
+<img src="../assets/img/paloalto-fig2.webp"
+alt="Figure 2: Panorama device groups, template stacks and rule evaluation order." />
+<figcaption aria-hidden="true">Figure 2: Panorama device groups,
+template stacks and rule evaluation order.</figcaption>
+</figure>
+<h3
+id="q18-what-is-the-virtual-system-and-virtual-router-in-palo-alto">Q18:
+What is the virtual system and virtual router in Palo Alto?</h3>
+<p><strong>Ans.</strong> In Palo Alto:</p>
+<ul>
+<li>A Virtual Router is part of the Layer 3 routing framework.</li>
+<li>A Virtual System represents an independent, logically isolated
+firewall within the physical system, maintaining separate traffic
+streams.</li>
+</ul>
+<h3 id="q19-which-are-the-media-types-that-the-firewall-supports">Q19:
+Which are the media types that the firewall supports?</h3>
+<p><strong>Ans.</strong> Palo Alto firewalls support two primary media
+types: copper and fiber optic.</p>
+<h3 id="q20-what-is-an-hsci-port">Q20: What is an HSCI port?</h3>
+<p><strong>Ans.</strong> An HSCI port in Palo Alto is a high-speed
+interface used in HA configurations, primarily for HA2 and HA3 network
+connections, facilitating efficient data transmission.</p>
+<div class="accuracy">
+<p>HSCI (High Speed Chassis Interconnect) exists on the high-end PA-5000
+/ 5200 / 7000 series and acts as the <strong>HA2 data link</strong> (and
+HA3 in Active/Active). It is a dedicated hardware port for session sync,
+not a general HA ports list.</p>
+</div>
+<h3 id="q21-what-is-global-vpn-support">Q21: What is global VPN
+support?</h3>
+<p><strong>Ans.</strong> Global Protect VPN in Palo Alto provides a
+clientless SSL VPN solution, enabling secure access to applications in
+the data center.</p>
+<div class="accuracy">
+<p>GlobalProtect is mainly an <strong>agent (app) based</strong> VPN,
+using IPsec or SSL tunnels with HIP checks. A separate Clientless VPN
+feature exists for browser-based access, but describing GlobalProtect
+itself as clientless is wrong.</p>
+</div>
+<h3 id="q22-what-are-ha1-and-ha2-in-palo-alto">Q22: What are HA1 and HA2
+in Palo Alto?</h3>
+<p><strong>Ans.</strong> HA1 and HA2 in Palo Alto are dedicated HA
+ports, with HA1 serving as a control link and HA2 as a data link. These
+ports are essential for data synchronization and maintaining state
+information in a High Availability setup.</p>
+<h3
+id="q23-what-is-incomplete-and-application-override-in-palo-alto">Q23:
+What is incomplete and application override in palo Alto?</h3>
+<p><strong>Ans.</strong></p>
+<ul>
+<li>Application Incomplete refers to scenarios where either the TCP
+handshake is incomplete or, if completed, lacks sufficient information
+for process classification.</li>
+<li>Application Override allows bypassing the standard App-ID process
+for specific traffic types, ensuring tailored handling of unique traffic
+patterns.</li>
+</ul>
+<div class="accuracy">
+<p>Note the exact meanings: <strong>incomplete</strong> means the TCP
+handshake did not complete or no data followed;
+<strong>insufficient-data</strong> means data arrived but was too little
+to identify; <strong>unknown-tcp / unknown-udp</strong> is data that no
+signature matched. Application override creates a custom app and
+<strong>bypasses Layer 7 inspection</strong> (no threat or content
+scanning for that traffic), so use it sparingly.</p>
+</div>
+<h3 id="q24-mention-the-types-of-palo-alto-architecture-processing">Q24:
+Mention the types of Palo Alto Architecture processing?</h3>
+<p><strong>Ans.</strong> Palo Alto architecture encompasses two
+processing types:</p>
+<p>Single-pass processing: Efficiently handles packet inspection and
+processing in one go.</p>
+<p>Parallel processing: Utilizes discrete hardware elements to perform
+various complex functions simultaneously.</p>
+<h3
+id="q25-what-are-the-options-available-on-palo-alto-firewall-for-forwarding-the-log-messages">Q25:
+What are the options available on Palo Alto Firewall for forwarding the
+log messages?</h3>
+<p><strong>Ans.</strong> Palo Alto Firewall offers two options for log
+message forwarding:</p>
+<p>Forwarding logs from firewalls to Panorama, and then from Panorama to
+external services.</p>
+<p>Parallel forwarding of logs from firewalls to both Panorama and
+external services.</p>
+<div class="update">
+<p>Use <strong>Log Forwarding profiles</strong> and server profiles to
+send syslog, email, HTTP and SNMP. With Strata Logging Service (formerly
+Cortex Data Lake) firewalls can send logs to the cloud instead of
+Panorama.</p>
+</div>
+<h3 id="q26-what-is-single-pass-parallel-processing">Q26: What is
+Single-pass parallel processing?</h3>
+<p><strong>Ans.</strong> Single-pass parallel processing in Palo Alto
+involves processing a packet just once, encompassing functions like
+policy lookup, application identification, network functions, decoding,
+and signature matching. This method ensures that content is scanned only
+once, enhancing efficiency.</p>
+<h3
+id="q27-what-protocol-is-used-to-exchange-heart-beats-between-ha">Q27:
+What protocol is used to exchange heart beats between HA?</h3>
+<p><strong>Ans.</strong> ICMP protocol is utilized for exchanging
+heartbeat signals between High Availability (HA) systems in Palo Alto
+networks.</p>
+<h3 id="q28-what-is-parallel-processing">Q28: What is parallel
+processing?</h3>
+<p><strong>Ans.</strong> Parallel processing in Palo Alto's architecture
+involves using distinct data and control planes to enable simultaneous
+processing of multiple functions, enhancing overall system
+performance.</p>
+<h3 id="q29-define-the-term-u-turn-nat">Q29: Define the term: U-Turn
+NAT?</h3>
+<p><strong>Ans.</strong> U-Turn NAT in Palo Alto refers to a network
+configuration allowing clients to access a public web server on the
+internal network using the server's external IP address.</p>
+<figure>
+<img src="../assets/img/paloalto-fig3.webp"
+alt="Figure 3: U-turn NAT needs both a destination NAT and a source NAT rule." />
+<figcaption aria-hidden="true">Figure 3: U-turn NAT needs both a
+destination NAT and a source NAT rule.</figcaption>
+</figure>
+<h3 id="q30-what-do-you-mean-by-endpoint-security-in-palo-alto">Q30:
+What do you mean by endpoint security in Palo Alto?</h3>
+<p><strong>Ans.</strong> Endpoint security in Palo Alto involves
+protecting user devices like laptops, mobiles, and PCs against various
+threats. It employs a suite of tools and products to secure user data
+and applications, crucial for defending networks against an array of
+modern threats.</p>
+<h3
+id="q31-mention-the-differences-between-palo-alto--200-palo-alto--500-and-any-higher-models">Q31:
+Mention the differences between Palo Alto -200, Palo Alto -500, and any
+higher models?</h3>
+<p><strong>Ans.</strong> The Palo Alto-200 and -500 models are designed
+for efficient network and signature processing. In contrast, higher
+models include dedicated hardware processors, enhancing their capability
+to manage more complex network environments and providing greater
+scalability and performance.</p>
+<div class="update">
+<p>PA-200 / PA-500 / PA-2000 / PA-3000 are end-of-life. Current
+hardware: PA-400 series (PA-410, 415, 440, 445, 450, 460), PA-1400,
+PA-3400, PA-5400, PA-5450 and PA-7500, plus VM-Series and CN-Series.</p>
+</div>
+<h3
+id="q32-mention-the-types-of-links-used-to-establish-ha-or-ha-introduction">Q32:
+Mention the types of links used to establish HA or HA introduction?</h3>
+<p><strong>Ans.</strong> To establish High Availability (HA) in Palo
+Alto, several link types are utilized:</p>
+<ul>
+<li>Control link or HA1 for synchronization and control.</li>
+<li>Data link or HA2 for traffic replication.</li>
+<li>Backup Links provide redundancy.</li>
+<li>Packet forwarding links ensure continuous data flow.</li>
+</ul>
+<h3 id="q33-mention-the-various-port-numbers-used-in-ha">Q33: Mention
+the various port numbers used in HA?</h3>
+<p><strong>Ans</strong>. In HA configurations:</p>
+<ul>
+<li>HA1 uses TCP ports 28769 and 28260 for clear text, and TCP/28 for
+encrypted communications.</li>
+<li>HA2 operates on protocol number 99 or UDP port 29281.</li>
+</ul>
+<div class="accuracy">
+<p>Add the heartbeat backup (which runs over the management port), and
+note that HA1 encrypted uses TCP 28 only when HA1 encryption is enabled.
+HA2 uses IP protocol 99 or UDP 29281 (the latter selected when you set
+the HA2 transport to UDP). Open these on any intermediate device.</p>
+</div>
+<h3
+id="q34-which-are-the-features-palo-alto-supports-when-it-is-in-virtual-wire-mode">Q34:
+Which are the features Palo Alto supports when it is in virtual wire
+mode?</h3>
+<p><strong>Ans.</strong> In virtual wire mode, Palo Alto supports
+numerous features such as App-ID, Decryption, Content-ID, User-ID, and
+NAT, offering versatile and robust network security capabilities.</p>
+<h3
+id="q35-do-you-know-which-virtualization-platform-provides-its-extensive-support-during-the-deployment-of-palo-alto-networks">Q35:
+Do you know which virtualization platform provides its extensive support
+during the deployment of Palo Alto networks?</h3>
+<p><strong>Ans.</strong> The VM-Series is the preferred virtualization
+platform for deploying Palo Alto Networks. It offers extensive support
+across various cloud computing environments, including OpenStack,
+VMware, Cisco ACI, Amazon Web Services, Google Cloud Platform, and more,
+showcasing its adaptability to diverse cloud infrastructures.</p>
+<div class="update">
+<p><strong>Can you determine which command is used to show the maximum
+log file size?</strong></p>
+</div>
+<h3
+id="q36-give-a-brief-idea-on-how-panorama-addresses-new-logs-when-the-storage-limit-is-reached">Q36:
+Give a brief idea on how Panorama addresses new logs when the storage
+limit is reached?</h3>
+<p><strong>Ans.</strong> The command to display the maximum log file
+size in Palo Alto is show system logdb-quota. When the storage limit is
+reached, Panorama automatically deletes older logs to accommodate new
+ones, ensuring effective log management and space optimization.</p>
+<h3
+id="q37-can-you-determine-the-default-ip-address-of-the-management-port-in-palo-alto-firewall-along-with-the-default-username-and-password">Q37:
+Can you determine the default IP address of the management port in Palo
+Alto Firewall along with the default username and password?</h3>
+<p><strong>Ans.</strong> The default IP address for the management port
+in a Palo Alto Firewall is 192.168.1.1. The standard login credentials
+are username: 'admin' and password: 'admin'.</p>
+<div class="accuracy">
+<p>192.168.1.1 with admin / admin is the hardware default, but recent
+PAN-OS releases force a password change on first login. VM-Series and
+cloud images use DHCP or bootstrap for the management address, and the
+default <code>admin</code> credentials should be changed or removed
+straight away.</p>
+</div>
+<h3
+id="q38-can-you-explain-about-the-different-states-in-the-ha-firewall">Q38:
+Can you explain about the different states in the HA Firewall?</h3>
+<p><strong>Ans.</strong> The HA firewall in Palo Alto can exhibit
+several states:</p>
+<ul>
+<li><p>Initial: The starting phase of HA.</p></li>
+<li><p>Passive: The firewall is in standby mode.</p></li>
+<li><p>Active: The firewall is actively processing traffic.</p></li>
+<li><p>Active-primary and Active-secondary: Specific roles in an
+active/active setup.</p></li>
+<li><p>Tentative: A temporary state during transitions.</p></li>
+<li><p>Non-functional: Indicates a problem or non-operational
+state.</p></li>
+<li><p>Suspended: Manually suspended state for maintenance or
+troubleshooting.</p></li>
+<li></li>
+</ul>
+<figure>
+<img src="../assets/img/paloalto-fig4.webp"
+alt="Figure 4: HA states and typical transitions." />
+<figcaption aria-hidden="true">Figure 4: HA states and typical
+transitions.</figcaption>
+</figure>
+<h3
+id="q39-what-is-wildfire-give-a-brief-explanation-about-the-functionality-of-wildfire">Q39:
+What is wildfire? Give a brief explanation about the functionality of
+wildfire?</h3>
+<p><strong>Ans.</strong> Wildfire is a cloud-based malware detection
+service provided by Palo Alto. It specializes in identifying and
+analyzing unknown files or threats, rapidly delivering protective
+measures and sharing intelligence across organizations to bolster
+network security against emerging threats.</p>
+<div class="update">
+<p>WildFire is now part of the subscription bundle with <strong>Advanced
+WildFire</strong> (adds more analysis environments and evasion handling
+and a faster verdict cadence). Verdicts are shared in near real time
+with all subscribers.</p>
+</div>
+<h3 id="q40-differences-between-palo-alto-ngfw-and-checkpoint-utm">Q40:
+Differences between Palo Alto NGFW and Checkpoint UTM?</h3>
+<p><strong>Ans.</strong> Palo Alto's Next-Generation Firewalls (NGFW)
+utilize a Single-pass parallel processing architecture, offering
+efficient and integrated security features. In contrast, Checkpoint's
+Unified Threat Management (UTM) relies on a multi-pass architecture
+process, catering to a variety of network security functions within a
+unified system.</p>
+<h3
+id="q41-can-you-explain-why-palo-alto-is-being-called-as-a-next-generation-firewall">Q41:
+Can you explain why Palo Alto is being called as a next-generation
+firewall?</h3>
+<p><strong>Ans.</strong> Palo Alto is referred to as a next-generation
+firewall due to its comprehensive range of features, such as an
+intrusion prevention system and advanced control functionalities. It
+differentiates itself from traditional cybersecurity solutions by
+offering a unified platform that delivers cutting-edge capabilities,
+thus addressing the evolving security needs of modern networks.</p>
+<h3
+id="q42-give-a-brief-idea-about-the-single-pass-and-processing-architecture-which-architecture-does-palo-alto-use">Q42:
+Give a brief idea about the single pass and processing architecture?
+Which architecture does Palo Alto use?</h3>
+<p><strong>Ans.</strong> Single-pass architecture processes each data
+packet only once, performing all necessary operations like application
+identification, networking functions, and threat detection in one go.
+Parallel processing, on the other hand, leverages multiple discrete
+processing groups for various functions like networking and application
+analysis. Palo Alto utilizes Single Pass Parallel Processing (SP3)
+architecture, combining the benefits of both single-pass efficiency and
+parallel processing power.</p>
+<h3
+id="q43-define-the-term-halite-in-palo-alto-give-a-brief-explanation-of-the-capabilities-of-palo-alto">Q43:
+Define the term HALite in Palo Alto? Give a brief explanation of the
+capabilities of Palo Alto?</h3>
+<p><strong>Ans.</strong> HALite in Palo Alto refers to a feature
+specific to the PA-200 model, providing a limited version of high
+availability (HA) due to the fewer number of ports available for
+synchronization. This feature enables the PA-200 firewall to synchronize
+certain runtime items, offering a degree of redundancy and reliability
+in a network setup.</p>
+<div class="accuracy">
+<p>HA Lite is a PA-200 only feature (an end-of-life model) giving
+<strong>configuration sync and IPsec /</strong> <strong>DHCP-lease state
+sync</strong> without session synchronization. Active sessions are lost
+on failover. Do not describe it as a full stateful HA.</p>
+</div>
+<h3
+id="q44-define-what-is-meant-by-the-service-route-can-you-determine-the-interface-that-is-used-to-access-external-services-by-default">Q44:
+Define what is meant by the service route? Can you determine the
+interface that is used to access external services by default?</h3>
+<p><strong>Ans.</strong> The service route in Palo Alto defines the path
+taken by traffic from an interface to a service on a server. By default,
+the management (MGT) interface is used to access external services,
+serving as the primary route for traffic to reach external servers and
+resources.</p>
+<h3
+id="q45-can-you-brief-the-basic-approaches-used-to-deploy-certificates-for-the-palo-alto-network-firewalls">Q45:
+Can you brief the basic approaches used to deploy certificates for the
+Palo Alto Network Firewalls?</h3>
+<p>Ans. There are three primary approaches to deploying certificates in
+Palo Alto Network Firewalls:</p>
+<ul>
+<li>Obtaining certificates from a trusted third-party Certificate
+Authority (CA) like VeriSign or GoDaddy.</li>
+<li>Acquiring certificates from an enterprise CA within the
+organization.</li>
+<li>Generating self-signed certificates, which provide a quick and
+internal method of certificate deployment.</li>
+</ul>
+<h3 id="q46-how-to-perform-troubleshoot-ha-using-cli">Q46: How to
+perform troubleshoot HA Using CLI?</h3>
+<p><strong>Ans</strong>. To troubleshoot High Availability (HA) in Palo
+Alto using the Command Line Interface (CLI), various commands are
+employed:</p>
+<ul>
+<li>show high-availability state: Displays the HA state of the
+firewall.</li>
+<li>show high-availability state synchronization: Checks the
+synchronization status of HA.</li>
+<li>show high-availability path-monitoring: Reveals the status of path
+monitoring.</li>
+<li>request high-availability state suspend: Suspends the active
+firewall, allowing the passive one to become active.</li>
+</ul>
+<div class="accuracy">
+<p>Two commands are slightly wrong: the correct form is
+<code>show high-availability</code> <code>state-synchronization</code>
+(hyphenated). Useful additions: <code>show high-availability all</code>
+(full view incl. peer, link and path monitor),
+<code>request high-availability sync-to-remote running-config</code>
+(force config sync), <code>request</code>
+<code>high-availability state functional</code> (bring a suspended unit
+back).</p>
+</div>
+<h3
+id="q47-elucidate-the-differences-between-pa-200-pa-600-and-higher-models">Q47:
+Elucidate the differences between PA-200, PA-600, and higher
+models?</h3>
+<p><strong>Ans.</strong> The PA-200 and PA-500 models in the Palo Alto
+lineup handle network processing and signature detection primarily
+through software. Higher models, however, are equipped with dedicated
+hardware processors, enhancing their ability to handle more demanding
+network security tasks with greater efficiency and effectiveness.</p>
+<div class="update">
+<p><strong>In An Enterprise Deployment, A Network Security Engineer
+Wants To Assign To</strong></p>
+</div>
+<h3
+id="q48-a-group-of-administrators-without-creating-local-administrator-accounts-on-the-firewall.-which-authentication-method-must-be-used">Q48:
+A Group Of Administrators Without Creating Local Administrator Accounts
+On The Firewall. Which Authentication Method Must Be Used?</h3>
+<p><strong>Ans</strong>. In an enterprise setting, a network security
+engineer can delegate roles to administrators without creating
+individual local accounts on the firewall by employing RADIUS with
+Vendor-Specific Attributes. This approach allows for centralized
+management of user roles and permissions, streamlining the
+administrative process.</p>
+<h3
+id="q49-what-is-the-difference-between-a-next-generation-firewall-vs.-traditional-firewall">Q49:
+What is the difference between a Next-Generation Firewall vs.
+Traditional Firewall?</h3>
+<p><strong>Ans.</strong> A Next-Generation Firewall (NGFW), like those
+from Palo Alto, surpasses traditional firewalls by providing advanced
+features such as application awareness and control, integrated intrusion
+prevention, and cloud-delivered threat intelligence. Traditional
+firewalls primarily focus on inspecting incoming and outgoing network
+traffic, whereas NGFWs offer a more holistic and dynamic approach to
+network security.</p>
+<h3 id="q50-packet-flow-architecture-of-palo-alto-firewall">Q50: Packet
+flow architecture of Palo alto firewall</h3>
+<p><strong>Ans.</strong> In Palo Alto's Layer 3 mode, the firewall
+handles routing and Network Address Translation (NAT). The routing table
+determines the source and destination zones, while the NAT policies use
+the original (pre-NAT) IP addresses. The destination zone is the only
+aspect that might change during packet processing, with NAT occurring as
+the packet exits the firewall.</p>
+<figure>
+<img src="../assets/img/paloalto-fig5.webp"
+alt="Figure 5: Packet flow: existing sessions take the fast path; the first packet of a session goes through route, NAT and" />
+<figcaption aria-hidden="true">Figure 5: Packet flow: existing sessions
+take the fast path; the first packet of a session goes through route,
+NAT and</figcaption>
+</figure>
+<p>security policy lookups.</p>
+<h3 id="q51-how-to-configure-ha-on-palo-alto-firewall">Q51: How to
+configure HA on Palo alto firewall?</h3>
+<p><strong>Ans.</strong> Configuring HA (High Availability) on a Palo
+Alto firewall involves several steps. Firstly, HA must be enabled on
+both firewalls. Set the same Group ID on both devices, and configure HA1
+and HA2 links. The HA Mode should be set to Active/Passive on both
+firewalls, and if necessary, enable preemption. Encryption on the HA1
+link can be enabled for secure communication. Additionally, depending on
+the HA1 and HA1 Backup ports used, decide whether to enable Heartbeat
+Backup. These settings ensure that both firewalls are synchronized and
+ready for a seamless failover process.</p>
+<h3
+id="q52-what-are-different-modes-in-which-interfaces-on-palo-alto-can-be-configured">Q52:
+What are different modes in which interfaces on Palo Alto can be
+configured?</h3>
+<p><strong>Ans.</strong> Interfaces on Palo Alto firewalls can be
+configured in four distinct modes:</p>
+<ul>
+<li>Tap Mode: Enables traffic monitoring via a tap or switch SPAN/mirror
+port.</li>
+<li>Virtual Wire: Involves a passive installation of the firewall system
+by connecting two interfaces.</li>
+<li>Layer 2 Mode: Multiple interfaces are configured as a virtual switch
+or VLAN.</li>
+<li>Layer 3 Deployment: Facilitates routing between multiple interfaces,
+with IP addresses assigned to each.</li>
+</ul>
+<h3
+id="q53-what-is-the-role-of-the-virtual-wire-interface-in-the-palo-alto-firewall">Q53:
+What is the role of the Virtual Wire interface in the Palo Alto
+firewall?</h3>
+<p><strong>Ans.</strong> The Virtual Wire interface in Palo Alto
+firewalls plays a crucial role by allowing traffic to traverse
+transparently between two interconnected interfaces. This functionality
+is particularly useful in scenarios where the firewall needs to be
+implemented without altering the existing IP addressing scheme of the
+network.</p>
+<h3 id="q54-what-is-the-function-of-the-zone-protection-profile">Q54:
+What is the function of the Zone Protection Profile?</h3>
+<p><strong>Ans.</strong> The Zone Protection Profile in Palo Alto
+firewalls provides robust defense against various network attacks such
+as floods (SYN, ICMP, UDP), reconnaissance (port and host sweeps), and
+packet-based attacks (large ICMP and ICMP fragment attacks). This
+profile is instrumental in safeguarding network zones from a wide array
+of security threats.</p>
+<h3 id="q55-what-is-the-difference-between-palo-alto-ngfw-and-waf">Q55:
+What is the difference between Palo Alto NGFW and WAF?</h3>
+<p><strong>Ans.</strong> Palo Alto Networks' Next-Generation Firewalls
+(NGFWs) focus on policy-based access and control through technologies
+like App-ID, User-ID, and Content-ID. They identify and control
+applications, users, and content, providing features like SSL
+decryption, threat prevention, and URL filtering. Conversely, a Web
+Application Firewall (WAF) primarily safeguards web applications against
+security vulnerabilities arising from coding errors. While both include
+'firewall' in their names, they serve different purposes: NGFWs offer
+comprehensive network security, whereas WAFs are specialized for web
+application security.</p>
+<h3
+id="q56-explain-the-difference-between-virtual-routers-and-virtual-systems-in-palo-alto">Q56:
+Explain the difference between Virtual Routers and Virtual Systems in
+Palo Alto?</h3>
+<p><strong>Ans</strong>. Virtual systems in Palo Alto Networks firewalls
+represent distinct, isolated firewall instances within a single physical
+device, ideal for managed service providers or large organizations
+seeking to consolidate multiple firewalls. Each virtual system operates
+independently. Virtual routers, however, are involved in Layer 3 routing
+within the firewall, managing static or dynamic routes and facilitating
+network segmentation and routing without the need for multiple physical
+routers.</p>
+<h3 id="q57-difference-between-pre-nat-and-post-nat">Q57: Difference
+between Pre NAT and Post NAT</h3>
+<p><strong>Ans.</strong> Pre NAT refers to the original IP address
+before Network Address Translation (NAT) rules are applied. The
+associated pre-NAT zone is crucial for configuring NAT rules. Post NAT,
+however, involves the IP address after NAT transformation, with security
+protocols examining post-NAT zones to determine packet permissions. This
+distinction is critical for ensuring accurate and secure network traffic
+management.</p>
+<div class="accuracy">
+<p>A detail that is often wrong in interviews: the security policy uses
+the <strong>pre-NAT IP addresses</strong> but the <strong>post-NAT
+destination zone</strong>. The NAT policy uses the pre-NAT addresses and
+the zone found by a route lookup of the original destination. See the
+diagram.</p>
+</div>
+<figure>
+<img src="../assets/img/paloalto-fig6.webp"
+alt="Figure 6: Destination NAT: NAT policy and security policy use the same IPs but a different destination zone." />
+<figcaption aria-hidden="true">Figure 6: Destination NAT: NAT policy and
+security policy use the same IPs but a different destination
+zone.</figcaption>
+</figure>
+<h3
+id="q58-which-palo-alto-networks-solution-targets-endpoint-security-from-cyber-attacks">Q58:
+Which Palo Alto Networks solution targets endpoint security from
+Cyber-attacks?</h3>
+<p><strong>Ans.</strong> Palo Alto Networks' next-generation firewall
+solutions target endpoint security, offering comprehensive protection
+against cyber threats. These solutions provide detailed visibility into
+network traffic, including application usage, user identification, and
+content analysis, thereby enabling robust defense mechanisms against
+various cyber threats.</p>
+<div class="accuracy">
+<p>NGFWs do not do endpoint protection. The Palo Alto endpoint solution
+is <strong>Cortex XDR</strong> (formerly Traps); GlobalProtect only gets
+the firewall HIP information from the endpoint. The same correction
+applies to the earlier question on endpoint security.</p>
+</div>
+<h3
+id="q59-which-all-types-of-logs-can-be-viewed-on-palo-alto-ngfws">Q59:
+Which all types of logs can be viewed on Palo Alto NGFWs?</h3>
+<p><strong>Ans.</strong> Palo Alto NGFWs offer a wide range of logs for
+in-depth network monitoring and analysis, including Traffic Logs, Threat
+Logs, URL Filtering Logs, WildFire Submissions Logs, Data Filtering
+Logs, and others. There are many other logs such as Correlation,
+Configuration, Tunnel Inspection, Unified, HIP Match, GTP, and SCTP
+logs, System, and Alarm logs.</p>
+<h3
+id="q60-what-are-the-prerequisites-while-configuring-an-ha-pair">Q60:
+What are the prerequisites while configuring an HA pair?</h3>
+<p><strong>Ans.</strong> Configuring a high-availability (HA) pair in
+Palo Alto Networks firewalls requires matching hardware models, the same
+PAN-OS version, up-to-date databases, identical virtual system
+capabilities, appropriate interfaces for HA links, and consistent
+licensing across both firewalls. These prerequisites ensure effective
+failover and uninterrupted network security.</p>
+<div class="accuracy">
+<p>Licences must be the same set on both units, but each is tied to the
+unit serial number and is not synced, so activate each firewall
+separately. Also required: same hardware model, same PAN-OS and content
+versions, and same interface types for HA ports and data ports (same
+slots).</p>
+</div>
+<h3
+id="q61-what-are-the-ha-modes-in-which-palo-alto-firewall-can-be-configured">Q61:
+What are the HA modes in which Palo Alto Firewall can be
+configured?</h3>
+<p><strong>Ans</strong>. Palo Alto Firewalls support two HA modes:
+Active/Passive and Active/Active. In Active/Passive, one firewall
+actively handles traffic while the other stands by for failover. In
+Active/Active, both firewalls manage traffic simultaneously, each
+maintaining its session and routing tables, ensuring continuous and
+balanced traffic handling.</p>
+<h3 id="q62-explain-activeactive-ha-in-palo-alto-ngfw">Q62: Explain
+Active/Active HA in Palo Alto NGFW?</h3>
+<p><strong>Ans.</strong> Active/Active High Availability in Palo Alto
+NGFW involves both firewalls in the HA pair actively processing traffic
+in synchronization. Supported in virtual wire and Layer 3 deployments,
+this mode ensures continuous, efficient traffic management, with each
+firewall maintaining and synchronizing its session configuration and
+state.</p>
+<h3 id="q63-explain-activepassive-ha-in-palo-alto-ngfw">Q63: Explain
+Active/Passive HA in Palo Alto NGFW</h3>
+<p><strong>Ans.</strong> Active/Passive High Availability in Palo Alto
+NGFWs means one firewall actively manages network traffic while the
+other remains in standby mode, ready to take over in case of a failure.
+This mode is supported across various deployment types, including
+virtual wire, Layer 2, and Layer 3. In the event of an active firewall
+failure, the passive unit seamlessly transitions to active status,
+maintaining network security without interruption.</p>
+<h3 id="q64-how-many-zones-can-an-interface-be-part-of">Q64: How many
+zones can an interface be part of?</h3>
+<p><strong>Ans.</strong> In Palo Alto firewalls, an interface must be
+assigned to a security zone to process traffic, but it can belong to
+only one zone at a time. However, a single zone can include multiple
+interfaces of the same type, such as tap, layer 2, or layer 3
+interfaces.</p>
+<h3 id="q65-steps-to-configure-zone-protection-profiles">Q65: Steps to
+configure zone protection profiles</h3>
+<p><strong>Ans.</strong> To configure zone protection profiles in Palo
+Alto, follow these steps: 1) Configure Reconnaissance Protection, 2)
+Configure Packet-Based Attack Protection, 3) Configure Protocol
+Protection, and 4) Configure Packet Buffer Protection. These steps
+collectively enhance network security by mitigating various types of
+cyber threats and vulnerabilities.</p>
+<h3 id="q66-what-actions-are-available-while-filtering-urls">Q66: What
+actions are available while filtering URLs?</h3>
+<p><strong>Ans.</strong> In Palo Alto URL filtering, available actions
+include: Alert (log entry created, website allowed), Allow (no log,
+website allowed), Block (website blocked, response page shown), Continue
+(user can choose to proceed to the website despite a block warning), and
+Override (temporary access granted with a password for certain
+categories).</p>
+<div class="update">
+<p>Current licence is <strong>Advanced URL Filtering</strong>:
+category-based filtering plus a cloud inline ML engine that classifies
+unseen URLs in real time (10.2 and later). Also: credential phishing
+prevention per category and, in newer releases, inline categorization of
+web pages.</p>
+</div>
+<h3
+id="q67-steps-to-configure-app-id-and-content-ids-how-they-can-be-added-to-the-existingnew-security-policies">Q67:
+Steps to configure App ID and Content IDs how they can be added to the
+existing/new security policies</h3>
+<p><strong>Ans.</strong> Configuring App ID involves matching traffic
+against policies, applying signatures for application identification,
+using decoders for protocol compliance, and employing heuristics for
+evasive applications. Content-ID is enabled to inspect and control
+content, integrating threat prevention, web surfing control, data
+transfer limitations, and malware identification into a single pass
+architecture, thereby ensuring robust security without compromising
+performance.</p>
+<figure>
+<img src="../assets/img/paloalto-fig7.webp"
+alt="Figure 7: App-ID classification stages and typical outcomes." />
+<figcaption aria-hidden="true">Figure 7: App-ID classification stages
+and typical outcomes.</figcaption>
+</figure>
+<h3
+id="q68-by-default-what-is-the-ip-address-of-the-management-port-on-the-palo-alto-firewall-and-default-usernamepasswordoptional">Q68:
+By default, what is the IP address of the management port on the Palo
+Alto Firewall and default username/password?(optional)</h3>
+<p><strong>Ans:</strong> The default IP address for the management port
+on Palo Alto Firewalls is 192.168.1.1, with the default username being
+"admin" and the password also set as "admin."</p>
+<h3
+id="q69-steps-to-take-configuration-backup-of-the-palo-alto-firewall">Q69:
+Steps to take configuration Backup of the Palo alto firewall</h3>
+<p><strong>Ans.</strong> To backup a Palo Alto firewall configuration,
+navigate to Device -&gt; Setup -&gt; Operations, then use "Save named
+configuration snapshot" to save locally, and "Export Named Configuration
+Snapshot" to back up the configuration file to a local PC.</p>
+<div class="update">
+<p>Also: <code>scp export configuration</code> to a remote server,
+scheduled config export on Device &gt; Scheduled Config Export, and
+Panorama automatic backups. Keep the saved config version history; use
+<code>load</code> <code>config version &lt;n&gt;</code> plus commit to
+roll back.</p>
+</div>
+<h3 id="q70-what-parameter-decides-a-primary-and-secondary-ha-pair">Q70:
+What parameter decides a primary and secondary HA pair?</h3>
+<p>Ans: It is decided by the parameter “Device ID”. In active/active
+configuration, set the Device ID to determine which peer will be
+active-primary (set Device ID to 0) and which will be active-secondary
+(set the Device ID to 1).</p>
+<h3
+id="q71-status-of-high-availability-to-check-on-gui-and-clicommand-needed">Q71:
+Status of high availability to check on GUI and CLI(command needed)</h3>
+<p><strong>Ans.</strong> To check high availability status on the Palo
+Alto GUI, navigate to Device Tab -&gt; High Availability -&gt; General.
+For CLI, use commands like show high-availability cluster state, show
+high-availability cluster statistics, and others to view HA status,
+session synchronization, and statistics.</p>
+<div class="accuracy">
+<p><code>show high-availability cluster state</code> belongs to the
+separate HA <strong>clustering</strong> feature (high-end platforms, up
+to 16 nodes). For a normal pair use
+<code>show high-availability state</code> and <code>show</code>
+<code>high-availability all</code>; the GUI view is the HA widget on the
+Dashboard or Device &gt; High Availability.</p>
+</div>
+<h3
+id="q72-how-to-do-stateful-failover-on-the-palo-alto-firewall-on-the-ha-cluster">Q72:
+How to do Stateful failover on the Palo alto firewall on the HA
+cluster?</h3>
+<p><strong>Ans.</strong> In a Palo Alto HA cluster, a stateful failover
+is triggered by failures monitored through metrics like heartbeat
+polling, hello messages, and link monitoring. Upon detecting a failure
+in one firewall, the peer takes over, ensuring continuous network
+protection without data loss.</p>
+<h3 id="q73-steps-to-do-a-packet-capture-on-gui-and-cli">Q73: Steps to
+do a Packet capture on GUI and CLI</h3>
+<p><strong>Ans.</strong> For packet capturing in Palo Alto's GUI,
+navigate to the Packet Capture menu, manage filters and capture stages,
+and download captures. In the CLI, use commands like show counter global
+filter delta yes packet-filter yes and debug dataplane packet-diag set
+capture on/off to configure and manage packet captures, ensuring
+thorough network diagnostics and troubleshooting.</p>
+<div class="accuracy">
+<p>The CLI command quoted (<code>show counter global ...</code>)
+displays dataplane counters, it is not a capture. Real CLI capture:
+<code>debug dataplane packet-diag set filter match source 10.1.1.10 destination</code>
+<code>8.8.8.8</code>, <code>set filter on</code>,
+<code>set capture stage receive file rx.pcap</code>,
+<code>set capture on</code>, then <code>set capture off</code> and
+<code>clear all</code>. The GUI is Monitor &gt; Packet Capture with
+stages receive / firewall / transmit / drop.</p>
+</div>
+<h3 id="q74-how-to-add-a-license-to-the-palo-alto-firewall">Q74: How to
+add a License to the Palo Alto Firewall?</h3>
+<p><strong>Ans.</strong> To add a license to a Palo Alto Firewall,
+locate the activation codes, activate your Support license and each
+purchased license, verify successful activation, and commit to complete
+activation, ensuring full access to firewall features and updates.</p>
+<h3 id="q75-how-to-do-dynamic-updates-and-how-to-schedule-them">Q75: How
+to do Dynamic updates and how to schedule them?</h3>
+<p><strong>Ans.</strong> Dynamic updates in Palo Alto involve regularly
+published security and threat intelligence enhancements. Schedule these
+updates by defining the frequency and time for checks, downloads, and
+installations, ensuring your firewall remains up-to-date with the latest
+security features.</p>
+<div class="update">
+<p>Best practice: schedule Applications and Threats weekly with a
+<strong>threshold</strong> (e.g. 24 h wait) so a bad content release is
+caught elsewhere first, and Antivirus daily. WildFire can be updated
+every minute. Content updates must be installed on both HA peers.</p>
+</div>
+<h3 id="q76-what-is-a-palo-alto-sinkhole">Q76: What is a Palo Alto
+sinkhole?</h3>
+<p><strong>Ans.</strong> A Palo Alto sinkhole is a DNS manipulation
+feature that redirects traffic from known malicious URLs/domains to a
+specified IP address, aiding in identifying and mitigating threats by
+diverting malicious traffic away from its intended destination.</p>
+<div class="accuracy">
+<p>DNS sinkholing works only for DNS queries the firewall actually sees.
+If clients use an internal resolver, the firewall logs the resolver IP
+as the source, so enable a DNS proxy or place the firewall in front of
+the clients to find the infected host. It is configured in the
+Anti-Spyware profile (DNS Security signatures).</p>
+</div>
+<h3 id="q77-what-kind-of-firewall-is-palo-alto">Q77: What kind of
+firewall is Palo Alto?</h3>
+<p><strong>Ans.</strong> Palo Alto Networks offers the VM-Series, a
+virtualized next-generation firewall operating on PAN-OS. This firewall
+includes advanced security features for identifying, controlling, and
+securely allowing intra-host connections, setting a high standard in
+network security.</p>
+<div class="accuracy">
+<p>Incomplete: Palo Alto Networks sells <strong>hardware
+PA-Series</strong>, <strong>VM-Series</strong>,
+<strong>CN-Series</strong> (Kubernetes containers), <strong>Cloud
+NGFW</strong> (AWS / Azure managed service) and Prisma Access (SASE),
+all running PAN-OS or related cloud services.</p>
+</div>
+<h3 id="q78-what-is-a-tap-deployment-mode">Q78: What is a Tap deployment
+mode?</h3>
+<p><strong>Ans.</strong> Tap deployment mode in Palo Alto allows for
+passive monitoring of network traffic. By connecting to a network tap or
+mirror port, the firewall can analyze traffic flows without actively
+interfacing with data transmissions, providing valuable insights for
+security monitoring.</p>
+<h3 id="q79-what-is-app-id">Q79: What is App-ID?</h3>
+<p><strong>Ans.</strong> App-ID, standing for Application
+Identification, is a crucial feature in Palo Alto Networks' offerings.
+It functions by identifying and analyzing applications traversing
+firewalls, thus providing insights into their behavior, functionalities,
+and associated risks. This technology is adept at detecting various
+applications, irrespective of the network ports or protocols they use,
+enhancing network visibility and security.</p>
+<h3 id="q80-what-is-palo-alto-content-id">Q80: What is Palo Alto Content
+ID?</h3>
+<p><strong>Ans</strong>. Palo Alto Networks' Content-ID technology
+integrates a comprehensive threat prevention system. It encompasses an
+extensive URL database and sophisticated application identification
+capabilities. This tool is designed to restrict file and data transfers,
+effectively identify and block malware, exploits, and malicious
+communications, and enforce internet usage policies, thereby bolstering
+network security.</p>
+<h3 id="q81-are-palo-alto-updates-cumulative">Q81: Are Palo Alto updates
+cumulative?</h3>
+<p><strong>Ans.</strong> In Palo Alto Networks' ecosystem, content
+updates are dynamic and cumulative. This means that each update includes
+the most recent threat intelligence and security enhancements, building
+upon and integrating previous updates. This cumulative approach ensures
+that the network remains secure without necessitating extensive systemic
+changes.</p>
+<div class="accuracy">
+<p>Content updates (Applications and Threats, Antivirus) are cumulative.
+<strong>PAN-OS software</strong> is not: you must download the base
+image of a feature release (e.g. 10.2.0) before installing a maintenance
+release, and you cannot skip an intermediate feature release in the
+upgrade path without checking the upgrade guide.</p>
+</div>
+<h3
+id="q82-describe-the-zero-trust-feedback-loop-architecture-in-palo-alto">Q82:
+Describe the Zero Trust feedback loop architecture in Palo Alto?</h3>
+<p><strong>Ans.</strong> Palo Alto Networks adopts a zero-trust
+approach, a cybersecurity model that eliminates inherent trust and
+mandates continuous verification at every interaction stage within a
+digital environment. This philosophy, often summarized as "never trust,
+always verify," is integral to Palo Alto Networks' architecture. It
+enhances overall security by mitigating risks like phishing, malware,
+and data exfiltration attacks.</p>
+<div class="accuracy">
+<p>The answer only defines Zero Trust. Palo Alto's implementation loop:
+(1) define the protect surface, (2) map transaction flows, (3) build the
+architecture, (4) create policy using the Kipling method (who, what,
+when, where, why, how), (5) monitor and maintain, with telemetry feeding
+step 1 again.</p>
+</div>
+<h3
+id="q83-what-must-be-used-in-security-policy-rule-that-contains-addresses-where-nat-policy-applies">Q83:
+What Must Be Used In Security Policy Rule That Contains Addresses Where
+Nat Policy Applies?</h3>
+<p>Ans. In the context of Palo Alto Networks, when a security policy
+rule involves NAT (Network Address Translation) policy addresses, the
+system conducts a route lookup to ascertain the exit interface and zone.
+This process involves assessing Pre-NAT and Post-NAT zones, ensuring
+accurate and secure data routing.</p>
+<h3 id="q84-what-is-unique-about-palo-alto">Q84: What is unique about
+Palo Alto?</h3>
+<p>Ans. Palo Alto Networks distinguishes itself by offering advanced,
+next-generation firewall features on a unified platform. This approach
+contrasts with competitors who often rely on multiple management systems
+or various modules. The integration of unique management systems and the
+capability to process diverse security functions simultaneously are key
+differentiators.</p>
+<h3 id="q85-is-palo-alto-ids-or-ips">Q85: Is Palo Alto IDS or IPS?</h3>
+<p>Ans. Palo Alto Networks primarily functions as an Intrusion
+Prevention System (IPS). What sets it apart from traditional IPS
+solutions is its comprehensive approach, integrating network
+anti-malware, vulnerability protection, and anti-spyware into a single
+service. This unified service scrutinizes all network traffic for
+potential threats, providing robust security.</p>
+<h3 id="q86-what-is-a-zero-trust-approach">Q86: What is a zero-trust
+approach?</h3>
+<p>Ans. The zero-trust approach in cybersecurity is a strategy that
+emphasizes continuous validation and the elimination of implicit trust
+at every stage of digital interaction. This approach aims to prevent
+data breaches by adopting a stance where no system or user is inherently
+trusted, a significant shift from traditional security models.</p>
+<h3 id="q87-what-is-it-ot-convergence">Q87: What is IT OT
+Convergence?</h3>
+<p>Ans. IT/OT Convergence refers to the integration of Operational
+Technology (OT) systems with Information Technology (IT) infrastructure.
+This convergence allows for seamless data-centric computing in IT, while
+OT systems monitor and control devices, processes, and events. The
+integration plays a crucial role in optimizing industrial operations and
+organizational processes.</p>
+<h3 id="q88-define-backup-links.">Q88: Define Backup links.</h3>
+<p>Ans. In Palo Alto Networks' context, Backup Links provide redundancy
+for HA1 and HA2 links. These links ensure continuous operation and
+connectivity, even in the absence of dedicated backup links, by
+utilizing in-band ports as a fail-safe for both HA1 and HA2
+connections.</p>
+<h3 id="q89-explain-the-basic-types-of-nat-in-palo-alto.">Q89: Explain
+the basic types of NAT in Palo Alto.</h3>
+<p><strong>Ans</strong>. Palo Alto Networks offers various types of NAT
+(Network Address Translation), including:</p>
+<ul>
+<li>Dynamic IP and Port (DIPP): This type converts source IP addresses
+to a public IP address using different port numbers.</li>
+<li>Static IP: Allows for a fixed, one-to-one mapping of a source IP
+address without altering the source port.</li>
+<li>Dynamic IP: Dynamically maps a source IP address to an available
+address within a predefined NAT pool.</li>
+</ul>
+<div class="accuracy">
+<p>Incomplete: those are <strong>source NAT</strong> types (dynamic IP
+and port, dynamic IP, static IP). PAN-OS also supports
+<strong>destination NAT</strong> (static, or dynamic with session
+distribution), plus no-NAT rules. DIPP supports roughly 64k ports per
+address and also oversubscription.</p>
+</div>
+<h3 id="q90-what-is-meant-by-content-update-in-palo-alto">Q90: What is
+meant by Content Update in Palo Alto?</h3>
+<p><strong>Ans</strong>. Content Updates in Palo Alto Networks refer to
+the continuous release of updates that enhance firewall capabilities.
+These updates provide the latest security features and threat
+intelligence, allowing firewalls to enforce security policies
+effectively without requiring configuration changes.</p>
+<h3
+id="q91-name-the-various-ports-recommended-to-use-in-a-ha-pair.">Q91:
+Name the various ports recommended to use in a HA pair.</h3>
+<p><strong>Ans.</strong> For High Availability (HA) pairs in Palo Alto
+Networks, several ports are recommended, including HA1, HA1-A, HA1-B,
+HA2, HSCI (High-Speed Chassis Interconnect), AUX-1, and AUX-2. These
+ports facilitate reliable and efficient communication and
+synchronization between HA pairs.</p>
+<h3 id="q92-define-single-pass-processing-architecture.">Q92: Define
+Single Pass Processing Architecture.</h3>
+<p><strong>Ans.</strong> The Single Pass Processing Architecture in Palo
+Alto Networks' firewalls, often abbreviated as SP3, is designed for low
+latency and high throughput in network security. This architecture
+processes each packet only once and scans content a single time,
+regardless of the addition of new technology features, thus ensuring
+efficient and effective security processing.</p>
+<figure>
+<img src="../assets/img/paloalto-fig8.webp"
+alt="Figure 8: SP3: separate management plane and a data plane with function-specific parallel processors." />
+<figcaption aria-hidden="true">Figure 8: SP3: separate management plane
+and a data plane with function-specific parallel
+processors.</figcaption>
+</figure>
+<h3 id="q93-why-do-we-use-security-profiles-in-palo-alto">Q93: Why do we
+use Security profiles in Palo Alto?</h3>
+<p><strong>Ans</strong>. Security profiles in Palo Alto Networks are
+essential for protecting user data from viruses and malware without
+impacting firewall performance. These profiles proactively scan for
+threats in various file types, including executables, PDFs, and HTML.
+Available security profiles include Antivirus, URL Filtering, Data
+Filtering, Anti-Spyware, DoS Protection, and File Blocking profiles.</p>
+<div class="update">
+<p>DoS Protection profiles are attached through DoS Protection policy
+rules, not Security rules. Modern designs use <strong>Advanced Threat
+Prevention</strong> (inline deep-learning analysis for C2 and exploit
+traffic) instead of classic Anti-Spyware/Vulnerability profiles, plus
+Advanced WildFire, Advanced URL Filtering and DNS Security. Use Security
+Profile Groups to apply them consistently.</p>
+</div>
+<h3 id="q94-define-bootstrapping-in-firewall.">Q94: Define Bootstrapping
+in Firewall.</h3>
+<p><strong>Ans</strong>. Bootstrapping in the context of Palo Alto
+Networks refers to the process of expediting the licensing and
+configuration of a firewall for network deployment. This can be
+accomplished with or without internet access, streamlining the setup and
+integration of the firewall into the network.</p>
+<div class="accuracy">
+<p>A bootstrap package (USB, cloud storage or Panorama) uses the folders
+/config (init-cfg.txt, bootstrap.xml), /license, /software, /content and
+/plugins. Newer models and Strata Cloud Manager also support Zero Touch
+Provisioning (ZTP).</p>
+</div>
+<h3 id="q95-explain-the-use-of-captive-portal-in-palo-alto.">Q95:
+Explain the use of Captive Portal in Palo Alto.</h3>
+<p><strong>Ans.</strong> The Captive Portal in Palo Alto Networks is
+employed for establishing user-to-IP mappings on the network firewall.
+It is activated based on Captive Portal policies and is specifically
+triggered for HTTP and HTTPS traffic or for IP addresses lacking
+user-to-IP mapping.</p>
+<div class="update">
+<p>Now called <strong>Authentication Portal</strong>. Modes: Redirect
+and Transparent; works with SAML, Kerberos, RADIUS, LDAP and
+certificates. The Cloud Identity Engine (CIE) can provide user mapping
+from cloud directories (Entra ID, Okta) without on-prem agents.</p>
+</div>
+<h3 id="q96-what-is-meant-by-bidirectional-nating">Q96: What is meant by
+Bidirectional NATing?</h3>
+<p><strong>Ans</strong>. Bidirectional NATing in Palo Alto Networks
+applies both automatic NAT rules, allowing for the conversion of objects
+in both directions. This enables internal servers to transmit and
+receive traffic through the firewall, with bidirectional conversion
+remaining an optional feature for static NAT.</p>
+<h3 id="q97-define-it-and-ot-integration-in-palo-alto.">Q97: Define IT
+and OT integration in Palo Alto.</h3>
+<p><strong>Ans.</strong> IT/OT Integration in Palo Alto Networks
+represents the ultimate goal for organizations, combining IT and OT
+technology areas. This integration transcends traditional division into
+separate areas of responsibility and control, leading to a more cohesive
+and effective operational strategy.</p>
+<p>Conclusion</p>
+<p>In summary, this article presents a carefully selected array of Palo
+Alto interview questions that are likely to be encountered when
+interviewing for various roles. These questions were meticulously
+prepared by our experienced team member, an expert in Palo Alto
+technologies. For more information on various courses, training
+opportunities, and career guidance, keep visiting our page
+regularly.</p>
+<h3
+id="n1-which-pan-os-releases-matter-today-and-what-did-each-add-10.2-11.0-11.1-11.2-12.1">N1:
+Which PAN-OS releases matter today and what did each add (10.2, 11.0,
+11.1, 11.2, 12.1)?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Release</th>
+<th>Codename</th>
+<th>Highlights</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>10.2</td>
+<td>Nebula</td>
+<td>Advanced Threat Prevention, Advanced URL Filtering, inline cloud
+analysis, IoT and DNS Security improvements</td>
+</tr>
+<tr class="even">
+<td>11.0</td>
+<td>Cygnus</td>
+<td>Cloud-delivered features, improved decryption and policy
+tooling</td>
+</tr>
+<tr class="odd">
+<td>11.1</td>
+<td>Cosmic</td>
+<td>Strong focus on resilience, quantum-safe options and more hardware
+(PA-1400, 3400)</td>
+</tr>
+<tr class="even">
+<td>11.2</td>
+<td>Quasar</td>
+<td>Continued ATP, SD-WAN, operational and management improvements</td>
+</tr>
+<tr class="odd">
+<td>12.1</td>
+<td>Orion</td>
+<td>Newest feature release with quantum-safe and AI-driven management
+features</td>
+</tr>
+</tbody>
+</table>
+<p>Use the preferred-release guidance and the PAN-OS Software Release
+Guide to choose the version. Always read the <strong>upgrade
+path</strong>: download the base image, then the maintenance release,
+and check content version requirements. Verify exact feature lists
+against the release notes for your platform.</p>
+<h3
+id="n2-what-are-the-strata-prisma-and-cortex-families-and-where-does-pan-os-fit">N2:
+What are the Strata, Prisma and Cortex families, and where does PAN-OS
+fit?</h3>
+<ul>
+<li><strong>Strata</strong> is the network security family: PA-Series,
+VM-Series, CN-Series, Cloud NGFW, Panorama and Strata Cloud Manager.
+PAN-OS runs on these.</li>
+<li><strong>Prisma</strong> covers SASE and cloud security: Prisma
+Access (cloud-delivered security for remote users and branches) and
+Prisma Cloud.</li>
+<li><strong>Cortex</strong> is the SOC and endpoint family: Cortex XDR,
+XSOAR and XSIAM.</li>
+</ul>
+<p>The subscriptions that extend a firewall are Advanced Threat
+Prevention, Advanced WildFire, Advanced URL Filtering, DNS Security, IoT
+Security and GlobalProtect, typically licensed per device or as
+credits.</p>
+<h3
+id="n3-what-is-advanced-threat-prevention-and-how-does-it-differ-from-classic-threat-prevention">N3:
+What is Advanced Threat Prevention and how does it differ from classic
+Threat Prevention?</h3>
+<p>Advanced Threat Prevention (ATP, PAN-OS 10.2 and later) extends
+signature-based IPS with <strong>inline cloud</strong> <strong>analysis
+using deep learning</strong>.</p>
+<ul>
+<li>Detects unknown <strong>command-and-control</strong> traffic and
+zero-day injection attacks (SQL and command injection) in real time,
+without waiting for a signature release.</li>
+<li>Applied through the same Vulnerability Protection and Anti-Spyware
+profiles (inline cloud analysis settings).</li>
+<li>Needs the ATP subscription, the firewall must reach the cloud
+service, and Decryption is needed to see inside TLS.</li>
+</ul>
+<p>In an interview: it removes the wait for the next content update for
+novel patterns, but it still sits inside the single-pass flow, adding a
+cloud verdict for suspected traffic.</p>
+<h3 id="n4-what-is-cloud-ngfw-and-how-is-it-deployed">N4: What is Cloud
+NGFW and how is it deployed?</h3>
+<p>Cloud NGFW is Palo Alto's <strong>managed firewall service</strong>
+for the public cloud (AWS and Azure). The provider runs the data plane
+and scaling; you define policy.</p>
+<ul>
+<li><strong>AWS:</strong> endpoints (via Gateway Load Balancer) steer
+VPC traffic to the service; rules are managed with a local rulestack, or
+through Panorama or Strata Cloud Manager.</li>
+<li><strong>Azure:</strong> deployed as a native Azure ISV service in a
+virtual network or Virtual WAN hub.</li>
+<li>Benefits: autoscaling, no VM patching, per-use billing, same App-ID,
+URL and threat policy.</li>
+<li>Compared to VM-Series: less control over the OS and routing, but far
+less operational work.</li>
+</ul>
+<h3
+id="n5-describe-panorama-architecture-templates-device-groups-pre-rules-and-post-rules.">N5:
+Describe Panorama architecture: templates, device groups, pre-rules and
+post-rules.</h3>
+<ul>
+<li><strong>Device Groups</strong> hold policies and objects in a
+hierarchy (Shared at the top). Child groups inherit.</li>
+<li><strong>Templates and Template Stacks</strong> hold network and
+device settings (interfaces, zones, routing, server profiles). In a
+stack, the higher template overrides lower ones.</li>
+<li><strong>Rule order</strong> on a firewall: Shared pre-rules, DG
+pre-rules, local rules, DG post-rules, Shared post-rules, then default
+rules.</li>
+<li><strong>Commit workflow:</strong> <code>Commit to Panorama</code>,
+then <code>Push to Devices</code>; use partial pushes and previews.</li>
+<li><strong>Roles:</strong> Panorama mode, Management Only mode and Log
+Collector mode; HA pair for management.</li>
+</ul>
+<pre><code>show panorama-status
+show logging-status
+show system info</code></pre>
+<p>Managed firewalls connect to Panorama on TCP 3978.</p>
+<h3
+id="n6-how-do-you-manage-candidate-versus-running-config-commits-and-rollback-safely">N6:
+How do you manage candidate versus running config, commits and rollback
+safely?</h3>
+<p>PAN-OS keeps a <strong>candidate</strong> config (edits) and a
+<strong>running</strong> config (active).</p>
+<ul>
+<li><code>commit</code> applies the candidate. Use a <strong>partial
+commit</strong> by admin or by scope to avoid pushing a colleague's
+work.</li>
+<li>Use <strong>commit lock</strong> and <strong>config lock</strong> to
+stop concurrent changes.</li>
+<li><strong>Config audit</strong> shows the diff between versions; saved
+versions are restorable.</li>
+</ul>
+<pre><code>configure
+load config version 25
+commit
+revert config</code></pre>
+<p>Prefer commit comments and use Panorama or scheduled export for
+off-box backups.</p>
+<h3
+id="n7-how-does-ssl-forward-proxy-decryption-work-and-what-certificates-are-needed">N7:
+How does SSL Forward Proxy decryption work, and what certificates are
+needed?</h3>
+<p>For <strong>outbound</strong> traffic the firewall acts as a
+man-in-the-middle with consent of policy.</p>
+<ul>
+<li>Firewall terminates the client TLS session and opens its own session
+to the server.</li>
+<li>It generates a certificate on the fly for the requested site, signed
+by the <strong>Forward Trust</strong> certificate. Clients must trust
+that CA (push it with GPO or MDM).</li>
+<li>If the server certificate is not trusted by the firewall, it signs
+with the <strong>Forward Untrust</strong> certificate, so users get a
+browser warning.</li>
+<li><strong>Inbound inspection</strong> is different: the firewall holds
+the server private key and the certificate.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SSL Forward Proxy</td>
+<td>users to Internet</td>
+</tr>
+<tr class="even">
+<td>SSL Inbound Inspection</td>
+<td>Internet to your servers</td>
+</tr>
+<tr class="odd">
+<td>SSH Proxy</td>
+<td>SSH tunnels and port forwarding</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<img src="../assets/img/paloalto-fig9.webp"
+alt="Figure 9: Forward proxy: two TLS sessions with a forged certificate toward the client." />
+<figcaption aria-hidden="true">Figure 9: Forward proxy: two TLS sessions
+with a forged certificate toward the client.</figcaption>
+</figure>
+<h3
+id="n8-which-traffic-should-you-not-decrypt-and-how-does-tls-1.3-affect-decryption">N8:
+Which traffic should you not decrypt, and how does TLS 1.3 affect
+decryption?</h3>
+<p>Do not decrypt: financial, health and government categories for
+privacy and legal reasons, applications with <strong>certificate
+pinning</strong>, and traffic that breaks (mutual TLS, some update
+services). Build a No Decrypt rule above the Decrypt rule, using URL
+categories and custom exceptions.</p>
+<p>TLS 1.3 is supported by PAN-OS decryption (since 10.0), but there is
+no way to decrypt traffic you can no longer see in the handshake, so use
+a decryption profile to block unsupported versions, weak ciphers and
+expired certificates, and use the Decryption log and ACC to check
+results. Sizing matters: decryption lowers throughput, so check the
+platform figures.</p>
+<h3
+id="n9-how-should-you-migrate-a-port-based-rulebase-to-app-id-using-policy-optimizer">N9:
+How should you migrate a port-based rulebase to App-ID using Policy
+Optimizer?</h3>
+<p>Policy Optimizer finds rules that allow applications by port or any
+application, then shows which apps actually matched.</p>
+<ol type="1">
+<li>Enable it under Policies &gt; Policy Optimizer (New App Viewer,
+Rules Without App Controls, Unused</li>
+</ol>
+<p>Rules).</p>
+<ol start="2" type="1">
+<li><p>Add the seen applications to the rule (and application
+dependencies, e.g. ssl for web-browsing apps).</p></li>
+<li><p>Change service to <code>application-default</code> so apps cannot
+run on unusual ports.</p></li>
+<li><p>Remove unused apps and rules; set Rule Usage to find rules with a
+zero hit count.</p></li>
+<li><p>Attach a Security Profile Group.</p></li>
+</ol>
+<p>This turns a legacy L4 firewall rulebase into a real NGFW policy.</p>
+<h3
+id="n10-what-are-external-dynamic-lists-edl-and-dynamic-address-groups-and-how-are-they-used">N10:
+What are External Dynamic Lists (EDL) and Dynamic Address Groups, and
+how are they used?</h3>
+<ul>
+<li><strong>EDL</strong> is a text file (IP, URL or domain list) fetched
+from a web server at an interval; the rule uses it as source or
+destination. Typical: threat feeds, SaaS IP ranges, own block
+lists.</li>
+<li><strong>Dynamic Address Group (DAG)</strong> is a group whose
+members are derived from <strong>tags</strong> on IPs (via API, User-ID,
+XML, or cloud plugins), so a VM-Series can follow cloud workloads
+automatically.</li>
+<li><strong>Dynamic User Groups</strong> do the same for user tags.</li>
+<li>Tagging allows automated quarantine: a SIEM or SOAR tags an IP and
+the rule matching the tag blocks it with no commit.</li>
+</ul>
+<h3
+id="n11-how-does-user-id-work-and-what-is-the-cloud-identity-engine">N11:
+How does User-ID work, and what is the Cloud Identity Engine?</h3>
+<p>User-ID maps IP addresses to users so policy and logs refer to
+people. Sources: Active Directory security logs, the User-ID agent,
+GlobalProtect, Authentication Portal, syslog parsing, XML API, Terminal
+Server agent and the <strong>Cloud Identity Engine (CIE)</strong>.</p>
+<ul>
+<li>CIE syncs users, groups and attributes from cloud directories (Entra
+ID, Okta, on-prem AD) so firewalls do not need to query domain
+controllers.</li>
+<li>Use <strong>User-ID group mapping</strong> for rules by group, and
+keep the IP-user timeout in step with DHCP lease times.</li>
+<li>Hardening: only enable User-ID on trusted zones and use a service
+account with least privilege.</li>
+</ul>
+<h3
+id="n12-what-is-the-difference-between-zone-protection-and-dos-protection-and-how-is-each-applied">N12:
+What is the difference between Zone Protection and DoS Protection, and
+how is each applied?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Zone Protection profile</th>
+<th>DoS Protection profile and policy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Applied to</td>
+<td>ingress zone (all traffic)</td>
+<td>specific source, destination or service via DoS rules</td>
+</tr>
+<tr class="even">
+<td>Protects against</td>
+<td>floods, reconnaissance, packet-based attacks, protocol checks</td>
+<td>targeted floods against a host or a service, with classified or
+aggregate counters</td>
+</tr>
+<tr class="odd">
+<td>Actions</td>
+<td>alert, drop, random early drop, SYN cookies</td>
+<td>allow, deny, protect with thresholds, block IP temporary</td>
+</tr>
+</tbody>
+</table>
+<p>Zone Protection runs early (before security policy) and protects the
+whole zone, while DoS Protection is a policy that gives fine-grained
+limits. Also enable <strong>Packet Buffer Protection</strong> to stop
+single sessions from exhausting the buffers.</p>
+<h3
+id="n13-explain-globalprotect-architecture-portal-gateway-hip-and-connection-methods.">N13:
+Explain GlobalProtect architecture: portal, gateway, HIP and connection
+methods.</h3>
+<ul>
+<li><strong>Portal:</strong> first contact (TCP 443). Authenticates the
+user and sends the configuration: gateway list, root CA, agent settings
+and HIP collection rules.</li>
+<li><strong>Gateway:</strong> terminates the tunnel. IPsec over UDP 4501
+is preferred, with SSL / TLS on TCP 443 as fallback. Internal gateways
+can provide user-ID and HIP enforcement without a tunnel.</li>
+<li><strong>HIP (Host Information Profile):</strong> the app reports OS
+patch level, disk encryption, anti-malware and so on, so rules can use
+HIP profiles.</li>
+<li>Connect methods: user-logon, pre-logon, always-on, on-demand;
+<strong>Internal Host Detection</strong> decides if the client is
+inside.</li>
+<li>Authentication: SAML (with MFA), certificates, LDAP or RADIUS.</li>
+</ul>
+<p>Prefer split tunnel by app or domain only where policy allows, and
+put the portal behind a dedicated zone.</p>
+<figure>
+<img src="../assets/img/paloalto-fig10.webp"
+alt="Figure 10: GlobalProtect: portal for configuration, gateway for the tunnel and HIP enforcement." />
+<figcaption aria-hidden="true">Figure 10: GlobalProtect: portal for
+configuration, gateway for the tunnel and HIP enforcement.</figcaption>
+</figure>
+<h3
+id="n14-what-are-the-key-ha-timers-and-monitoring-options-and-how-do-you-avoid-unnecessary-failovers">N14:
+What are the key HA timers and monitoring options, and how do you avoid
+unnecessary failovers?</h3>
+<p>Failover triggers: link monitoring (a group of interfaces), path
+monitoring (ICMP to chosen IPs, any or all), heartbeat and hello loss on
+HA1, and internal health failures.</p>
+<ul>
+<li>Timers (defaults): heartbeat interval 2000 ms, hello interval 8000
+ms, promotion hold 2000 ms, preemption hold 1 min, max flaps 3.</li>
+<li><strong>Preemption</strong> returns traffic to the higher-priority
+unit, but may cause an extra outage, so many designs leave it off.</li>
+<li>Use <strong>Monitor Fail Hold Up Time</strong> and sensible
+thresholds so a transient link flap does not cause a failover, and keep
+HA1 and HA2 on separate paths.</li>
+</ul>
+<pre><code>show high-availability state
+show high-availability path-monitoring
+show high-availability link-monitoring
+request high-availability state suspend</code></pre>
+<p>Hold the same PAN-OS and content versions on both peers.</p>
+<h3
+id="n15-walk-through-pan-os-packet-processing-for-a-new-session-including-where-nat-and-zones-are-decided.">N15:
+Walk through PAN-OS packet processing for a new session, including where
+NAT and zones are decided.</h3>
+<ol type="1">
+<li><p>Packet arrives, is parsed and checked (Zone Protection,
+fragments, TCP state).</p></li>
+<li><p><strong>Session lookup.</strong> A hit goes to the fast
+path.</p></li>
+<li><p>A miss is the slow path: <strong>route lookup</strong> (or PBF)
+gives the egress interface and zone.</p></li>
+<li><p><strong>NAT policy</strong> is matched with pre-NAT
+addresses.</p></li>
+<li><p><strong>Security policy</strong> is matched: pre-NAT IPs,
+post-NAT destination zone, application from App-ID, user and</p></li>
+</ol>
+<p>URL category.</p>
+<ol start="6" type="1">
+<li><p>Session is created with both flow directions (c2s and s2c), and
+Content-ID profiles attach.</p></li>
+<li><p>The NAT translation is applied on egress.</p></li>
+</ol>
+<pre><code>show session id 12345
+show session all filter application ssl source 10.1.1.10
+test nat-policy-match from trust to untrust source 10.1.1.10 destination 8.8.8.8 protocol 6 destination-port 443</code></pre>
+<h3
+id="n16-how-do-you-troubleshoot-a-connection-that-is-dropped-or-blocked-on-a-pan-os-firewall">N16:
+How do you troubleshoot a connection that is dropped or blocked on a
+PAN-OS firewall?</h3>
+<ol type="1">
+<li><strong>Monitor &gt; Logs &gt; Traffic</strong> (and Threat, URL,
+Decryption) filtered by source and destination. Check the</li>
+</ol>
+<p><strong>session end reason</strong> (policy-deny, aged-out,
+tcp-rst-from-server, threat).</p>
+<ol start="2" type="1">
+<li><p><code>test security-policy-match</code> shows which rule a flow
+matches.</p></li>
+<li><p>Check routing and zones: <code>show routing fib</code>,
+<code>test routing fib-lookup virtual-router default ip</code></p></li>
+</ol>
+<p><code>10.1.1.1</code>.</p>
+<ol start="4" type="1">
+<li>Check the live session and flow counters:</li>
+</ol>
+<pre><code>show session all filter source 10.1.1.10
+show counter global filter delta yes severity drop
+show running resource-monitor</code></pre>
+<ol start="5" type="1">
+<li><p>Use a packet capture at the drop stage
+(<code>debug dataplane packet-diag</code>).</p></li>
+<li><p>Consider App-ID shifts, decryption failures, NAT or asymmetric
+routing (tcp-reject-non-syn).</p></li>
+</ol>
+<h3
+id="n17-how-do-you-configure-a-site-to-site-ipsec-vpn-on-pan-os">N17:
+How do you configure a site-to-site IPsec VPN on PAN-OS?</h3>
+<p>PAN-OS uses route-based VPN with a tunnel interface.</p>
+<ol type="1">
+<li>Create an <strong>IKE Crypto profile</strong> and an <strong>IPsec
+Crypto profile</strong>. Prefer IKEv2 with AES-GCM and DH</li>
+</ol>
+<p>groups 19 / 20 or higher.</p>
+<ol start="2" type="1">
+<li><p>Create the <strong>IKE Gateway</strong> (interface, peer address,
+authentication, IKE version).</p></li>
+<li><p>Create the <strong>IPsec Tunnel</strong> and bind a
+<strong>tunnel interface</strong> (zone, virtual router).</p></li>
+<li><p>Route traffic with static or dynamic routes to the tunnel
+interface.</p></li>
+<li><p>Security policy for the VPN zone, and proxy IDs only if the peer
+is policy-based.</p></li>
+</ol>
+<pre><code>show vpn ike-sa
+show vpn ipsec-sa
+test vpn ike-sa gateway GW1
+test vpn ipsec-sa tunnel TUN1</code></pre>
+<p>PAN-OS 11.x also adds post-quantum-ready options for IKE; check the
+release notes.</p>
+<h3
+id="n18-how-should-the-management-plane-be-hardened-and-what-did-cve-2024-3400-and-cve-2024-0012-teach">N18:
+How should the management plane be hardened, and what did CVE-2024-3400
+and CVE-2024-0012 teach?</h3>
+<ul>
+<li><strong>CVE-2024-3400</strong> (April 2024, CVSS 10.0): command
+injection in the GlobalProtect feature, exploited in the wild on PAN-OS
+10.2, 11.0 and 11.1.</li>
+<li><strong>CVE-2024-0012 / CVE-2024-9474</strong> (Nov 2024):
+authentication bypass and privilege escalation in the <strong>management
+web interface</strong>, exploited when the interface was reachable from
+the Internet.</li>
+</ul>
+<p>Hardening:</p>
+<ul>
+<li>Never expose the management interface to untrusted networks; allow
+only a dedicated management network (Interface Management profile and
+<strong>Permitted IP Addresses</strong>).</li>
+<li>Use SSH keys or SAML with MFA, role-based admins and disable unused
+services (telnet, HTTP).</li>
+<li>Use service routes so the management plane does not use the
+dataplane unnecessarily.</li>
+<li>Subscribe to security advisories, patch quickly and use Threat
+Prevention signatures as an interim mitigation.</li>
+</ul>
+<h3
+id="n19-how-do-you-upgrade-a-pan-os-ha-pair-with-minimal-downtime">N19:
+How do you upgrade a PAN-OS HA pair with minimal downtime?</h3>
+<ol type="1">
+<li><p>Read the release notes and the upgrade path. Take a config export
+and a tech-support file.</p></li>
+<li><p>Install the latest content on both units, and check HA is in sync
+(<code>show high-availability state</code>).</p></li>
+<li><p>Download and install the base and target version on the
+<strong>passive</strong> unit, and reboot it.</p></li>
+<li><p>Suspend the active unit
+(<code>request high-availability state suspend</code>) so the upgraded
+unit takes over.</p></li>
+</ol>
+<p>Validate sessions.</p>
+<ol start="5" type="1">
+<li>Upgrade the other unit, reboot, and make it functional again.
+Re-enable preemption if used.</li>
+</ol>
+<pre><code>request system software check
+request system software download version 10.2.9
+request system software install version 10.2.9
+request restart system</code></pre>
+<p>Peers may run different <strong>maintenance</strong> releases of the
+same feature release temporarily, but not different feature releases for
+long.</p>
+<h3 id="n20-what-is-ha-clustering-and-when-is-activeactive-ha-used">N20:
+What is HA clustering and when is Active/Active HA used?</h3>
+<ul>
+<li><strong>Active/Active</strong> is for asymmetric routing or when
+both units must pass traffic; it needs HA3 for packet forwarding to the
+session owner and Device IDs 0 and 1. It adds complexity (session owner,
+session setup), so it is rarely the first choice.</li>
+<li><strong>HA clustering</strong> (supported on high-end platforms and
+VM-Series) extends sync to more than two nodes, for scale-out and
+data-centre designs.</li>
+<li>For most networks: Active/Passive with link and path monitoring and
+ECMP or two upstream paths.</li>
+</ul>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

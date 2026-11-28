@@ -1,0 +1,565 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Cloud Network &amp; Security Engineer Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Role-targeted prep: AWS networking, Fortinet, hybrid cloud, IR and IaC."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/esko.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/esko">Open the interactive version</a> · <a href="../">Home</a></p><h1>Cloud Network &amp; Security Engineer</h1><p>Role-targeted prep: AWS networking, Fortinet, hybrid cloud, IR and IaC.</p>
+<h3
+id="q1-how-would-you-design-connectivity-for-50-vpcs-across-multiple-accounts-and-regions">Q1:
+How would you design connectivity for 50+ VPCs across multiple accounts
+and regions?</h3>
+<p>Use <strong>Transit Gateway (TGW)</strong> as the hub in each region,
+shared across accounts with <strong>AWS RAM</strong>. Segment with
+<strong>multiple TGW route tables</strong> (prod, non-prod, shared
+services, inspection) so that association and propagation control who
+can talk to whom.</p>
+<ul>
+<li>Connect regions with <strong>TGW inter-region peering</strong>.</li>
+<li>Send east-west and egress traffic through a central
+<strong>inspection VPC</strong> (FortiGate behind Gateway Load
+Balancer).</li>
+<li>Put DNS, Active Directory and tooling in a <strong>shared-services
+VPC</strong>.</li>
+<li>Plan non-overlapping CIDRs up front; an IPAM tool helps enforce
+this.</li>
+</ul>
+<figure>
+<img src="../assets/img/esko-fig1.webp"
+alt="Figure 1: Multi-region hub-and-spoke with central inspection." />
+<figcaption aria-hidden="true">Figure 1: Multi-region hub-and-spoke with
+central inspection.</figcaption>
+</figure>
+<h3 id="q2-transit-gateway-vs-vpc-peering.-when-would-you-use-each">Q2:
+Transit Gateway vs VPC peering. When would you use each?</h3>
+<ul>
+<li><strong>Peering</strong>: simple, cheap, no extra hop, lowest
+latency. But it is non-transitive and does not scale (a full mesh needs
+N x (N-1) / 2 connections).</li>
+<li><strong>TGW</strong>: transitive, centrally managed, route-table
+segmentation, VPN and Direct Connect attachments, multicast. Costs more
+(per attachment plus per GB).</li>
+<li><strong>Rule of thumb</strong>: a few VPCs with heavy traffic can
+use peering. At scale, or in any hybrid design, use TGW.</li>
+</ul>
+<h3 id="q3-what-is-tgw-appliance-mode-and-why-does-it-matter">Q3: What
+is TGW appliance mode, and why does it matter?</h3>
+<p>With a stateful firewall in an inspection VPC spread over several
+AZs, the return traffic can be sent through a different AZ's firewall
+than the request. That firewall has no session for it and drops the
+packet. <strong>Appliance mode</strong> on the inspection VPC attachment
+keeps both directions of a flow on the same AZ's appliance.</p>
+<figure>
+<img src="../assets/img/esko-fig2.webp"
+alt="Figure 2: Appliance mode keeps request and reply on the same firewall." />
+<figcaption aria-hidden="true">Figure 2: Appliance mode keeps request
+and reply on the same firewall.</figcaption>
+</figure>
+<h3 id="q4-does-tgw-peering-support-dynamic-routing">Q4: Does TGW
+peering support dynamic routing?</h3>
+<p><strong>No.</strong> Inter-region peering uses <strong>static routes
+only</strong>; there is no BGP propagation across the peering. You must
+add static routes in the TGW route tables on both sides. This is a
+common gotcha, so mention it unprompted.</p>
+<h3
+id="q5-explain-site-to-site-vpn-on-aws.-how-do-you-get-more-than-1.25-gbps">Q5:
+Explain Site-to-Site VPN on AWS. How do you get more than 1.25
+Gbps?</h3>
+<ul>
+<li>Each VPN connection has <strong>two IPsec tunnels</strong> (to two
+AWS endpoints in different AZs). Each tunnel is limited to roughly
+<strong>1.25 Gbps</strong>.</li>
+<li>Terminated on a <strong>TGW</strong>, you can enable
+<strong>ECMP</strong> across several VPN connections (requires BGP) to
+add up the bandwidth. On a VGW there is no ECMP.</li>
+<li>For heavy or steady throughput, use <strong>Direct Connect</strong>,
+or the large-bandwidth VPN option over a Transit VIF where it is
+available in your design.</li>
+</ul>
+<h3
+id="q6-direct-connect-what-are-the-vif-types-and-how-do-you-design-for-resilience">Q6:
+Direct Connect: what are the VIF types, and how do you design for
+resilience?</h3>
+<ul>
+<li><strong>Private VIF</strong>: to a VPC through a VGW, or to several
+VPCs through a Direct Connect Gateway.</li>
+<li><strong>Transit VIF</strong>: to a TGW through a Direct Connect
+Gateway.</li>
+<li><strong>Public VIF</strong>: to AWS public endpoints.</li>
+</ul>
+<p><strong>Resilience:</strong> two connections at <strong>two different
+DX locations</strong> (maximum resiliency), BGP with
+<strong>BFD</strong> for fast failover, and a <strong>Site-to-Site VPN
+as backup</strong>. Steer the path with BGP attributes: local preference
+on your side for traffic leaving, AS-path prepending or MED for traffic
+returning. AWS also honors BGP local-preference communities on Direct
+Connect.</p>
+<figure>
+<img src="../assets/img/esko-fig3.webp"
+alt="Figure 3: Direct Connect primary with VPN backup." />
+<figcaption aria-hidden="true">Figure 3: Direct Connect primary with VPN
+backup.</figcaption>
+</figure>
+<h3 id="q7-security-groups-vs-network-acls">Q7: Security groups vs
+network ACLs?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Security group</th>
+<th>Network ACL</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Attached to</td>
+<td>ENI (instance, ENI-based service)</td>
+<td>Subnet</td>
+</tr>
+<tr class="even">
+<td>State</td>
+<td>Stateful</td>
+<td>Stateless (allow return ports yourself)</td>
+</tr>
+<tr class="odd">
+<td>Rules</td>
+<td>Allow only; all rules evaluated</td>
+<td>Allow and deny; numbered, first match wins</td>
+</tr>
+<tr class="even">
+<td>Best used for</td>
+<td>Primary control, SG-to-SG references</td>
+<td>Coarse subnet guardrail, blocking a bad CIDR</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<img src="../assets/img/esko-fig4.webp"
+alt="Figure 4: Where route tables, NACLs and security groups act on a packet." />
+<figcaption aria-hidden="true">Figure 4: Where route tables, NACLs and
+security groups act on a packet.</figcaption>
+</figure>
+<h3 id="q8-how-do-you-handle-dns-in-a-hybrid-environment">Q8: How do you
+handle DNS in a hybrid environment?</h3>
+<p>Use <strong>Route 53 Resolver endpoints</strong>.
+<strong>Inbound</strong> endpoints let on-prem resolve AWS private
+hosted zones. <strong>Outbound</strong> endpoints with forwarding rules
+send queries for on-prem domains to on-prem DNS. Share the rules across
+accounts with RAM, and associate private hosted zones with many VPCs (or
+centralize them in the shared-services VPC).</p>
+<figure>
+<img src="../assets/img/esko-fig5.webp"
+alt="Figure 5: Route 53 Resolver inbound and outbound endpoints." />
+<figcaption aria-hidden="true">Figure 5: Route 53 Resolver inbound and
+outbound endpoints.</figcaption>
+</figure>
+<h3
+id="q9-a-vpc-instance-cannot-reach-on-prem-over-vpn.-how-do-you-troubleshoot">Q9:
+A VPC instance cannot reach on-prem over VPN. How do you
+troubleshoot?</h3>
+<ol type="1">
+<li><p>Check tunnel status in the console or CloudWatch
+(<code>TunnelState</code>). Are Phase 1 and Phase 2 up?</p></li>
+<li><p>Check BGP session state and the received and advertised routes
+(or the static route config).</p></li>
+<li><p>Check the <strong>VPC and TGW route tables</strong>: is there a
+route to the on-prem CIDR, and is the attachment</p></li>
+</ol>
+<p>associated and propagating?</p>
+<ol start="4" type="1">
+<li>Check the instance's security group, the subnet's NACL (including
+ephemeral ports) and the host</li>
+</ol>
+<p>firewall.</p>
+<ol start="5" type="1">
+<li><p>Check the on-prem side: firewall policy, routing, NAT and
+overlapping CIDRs.</p></li>
+<li><p>Use <strong>VPC Reachability Analyzer</strong> and <strong>Flow
+Logs</strong> (look for REJECT) to find where packets die, plus</p></li>
+</ol>
+<p>packet captures on the firewall.</p>
+<figure>
+<img src="../assets/img/esko-fig6.webp"
+alt="Figure 6: Layer-by-layer VPN troubleshooting flow." />
+<figcaption aria-hidden="true">Figure 6: Layer-by-layer VPN
+troubleshooting flow.</figcaption>
+</figure>
+<h3 id="q10-how-do-you-diagnose-asymmetric-routing">Q10: How do you
+diagnose asymmetric routing?</h3>
+<p><strong>Symptoms:</strong> a SYN is seen but no session is
+established, or the firewall logs drops for packets with no session.</p>
+<ul>
+<li>Trace the forward and return paths hop by hop: route tables, BGP
+preferences, ECMP, multiple exits.</li>
+<li>On AWS, check <strong>TGW appliance mode</strong> (see Figure 2) and
+whether stateful devices see both directions.</li>
+<li>Fix with route priorities or a symmetrical path design. Use source
+NAT only as a last resort.</li>
+</ul>
+<h3 id="q11-fortigate-ha-modes-and-how-do-you-check-cluster-health">Q11:
+FortiGate HA modes, and how do you check cluster health?</h3>
+<p><strong>Active-Passive</strong> (FGCP) is the common choice.
+Active-Active load-balances sessions but is less common. Config and
+sessions sync over heartbeat links. On AWS, use FGCP HA with
+<strong>unicast heartbeat</strong>, or an active-active fleet behind
+<strong>GWLB</strong>.</p>
+<pre><code>get system ha status
+diagnose sys ha status
+diagnose sys ha checksum cluster   # confirm config is in sync</code></pre>
+<p>Typical failure causes: a monitored interface going down, heartbeat
+loss, and priority or uptime misconfiguration.</p>
+<h3
+id="q12-walk-me-through-troubleshooting-a-fortigate-traffic-drop.">Q12:
+Walk me through troubleshooting a FortiGate traffic drop.</h3>
+<ol type="1">
+<li><p><strong>Is traffic arriving?</strong> Sniffer on the ingress
+interface.</p></li>
+<li><p><strong>Why was it dropped?</strong> Debug flow shows the route
+lookup, matched policy ID, NAT and the drop</p></li>
+</ol>
+<p>reason.</p>
+<ol start="3" type="1">
+<li><p><strong>Session state:</strong> check the session table.</p></li>
+<li><p><strong>Routing:</strong> routing table and policy
+routes.</p></li>
+<li><p><strong>Logs:</strong> Forward Traffic logs in FortiAnalyzer.
+Also check UTM, IPS and SSL inspection profiles, which are</p></li>
+</ol>
+<p>often the culprit.</p>
+<pre><code>diagnose sniffer packet any &#39;host X and port Y&#39; 4
+diagnose debug flow filter addr X
+diagnose debug flow filter port Y
+diagnose debug flow trace start 100
+diagnose debug enable
+diagnose sys session filter dst X
+diagnose sys session list
+get router info routing-table all</code></pre>
+<div class="accuracy">
+<p><strong>Interview tip:</strong> always turn debug off afterwards
+(<code>diagnose debug disable</code> and
+<code>diagnose debug reset</code>) and say so in the interview. It shows
+operational discipline.</p>
+</div>
+<figure>
+<img src="../assets/img/esko-fig7.webp"
+alt="Figure 7: Where a packet can die on a FortiGate, and which command shows it." />
+<figcaption aria-hidden="true">Figure 7: Where a packet can die on a
+FortiGate, and which command shows it.</figcaption>
+</figure>
+<h3
+id="q13-the-ipsec-vpn-is-up-but-no-traffic-passes.-what-do-you-check-on-a-fortigate">Q13:
+The IPsec VPN is up but no traffic passes. What do you check on a
+FortiGate?</h3>
+<ul>
+<li><strong>Phase 2 selectors</strong> (proxy IDs) must match on both
+sides exactly.</li>
+<li>A <strong>static or BGP route</strong> pointing to the tunnel
+interface, and firewall policies in both directions.</li>
+<li><strong>NAT-T</strong>, and <strong>MTU / MSS</strong> (clamp with
+<code>tcp-mss-sender</code> on the policy or <code>tcp-mss</code> on the
+interface) to fix fragmentation.</li>
+<li>Overlapping subnets on the two sides.</li>
+</ul>
+<pre><code>diagnose vpn ike gateway list
+diagnose vpn tunnel list
+diagnose debug application ike -1</code></pre>
+<h3
+id="q14-what-does-fortiweb-do-and-how-is-it-different-from-a-fortigate">Q14:
+What does FortiWeb do, and how is it different from a FortiGate?</h3>
+<p>FortiWeb is a <strong>WAF</strong> focused on Layer 7 and
+application-specific threats: the OWASP Top 10 (SQL injection, XSS, CSRF
+and so on), API protection, bot mitigation, ML-based anomaly detection
+and virtual patching. FortiGate is a general next-generation firewall
+(L3 to L7: IPS, app control, VPN). It is not a deep, application-aware
+WAF.</p>
+<h3
+id="q15-how-do-you-roll-out-a-waf-policy-without-breaking-production">Q15:
+How do you roll out a WAF policy without breaking production?</h3>
+<ol type="1">
+<li><p>Start in <strong>monitor / alert-only</strong> mode.</p></li>
+<li><p>Run <strong>learning</strong> (or auto-learn profiles) to
+baseline legitimate traffic.</p></li>
+<li><p>Review logs and <strong>tune false positives</strong> with
+exceptions or signature exclusions per URL or parameter.</p></li>
+<li><p>Move to <strong>blocking</strong> gradually, starting with
+high-confidence signatures.</p></li>
+<li><p>Expand, keep a <strong>rollback plan</strong>, and get sign-off
+from the application teams.</p></li>
+</ol>
+<figure>
+<img src="../assets/img/esko-fig8.webp"
+alt="Figure 8: Phased WAF rollout." />
+<figcaption aria-hidden="true">Figure 8: Phased WAF
+rollout.</figcaption>
+</figure>
+<h3
+id="q16-a-legitimate-request-is-blocked-by-fortiweb-a-false-positive.-what-do-you-do">Q16:
+A legitimate request is blocked by FortiWeb (a false positive). What do
+you do?</h3>
+<ol type="1">
+<li><p>Find the event in the attack log: signature ID, URL, parameter,
+client IP.</p></li>
+<li><p>Reproduce the request.</p></li>
+<li><p>Add a <strong>targeted exception</strong>: disable that signature
+for that specific parameter or URL, not globally.</p></li>
+<li><p>Document the change and retest in staging if possible.</p></li>
+</ol>
+<h3 id="q17-what-are-fortimanager-and-fortianalyzer-used-for">Q17: What
+are FortiManager and FortiAnalyzer used for?</h3>
+<ul>
+<li><strong>FortiManager</strong>: central configuration and policy
+management. ADOMs for segmentation or multi-tenancy, policy packages,
+device templates and objects, firmware upgrades, install to
+devices.</li>
+<li><strong>FortiAnalyzer</strong>: central log aggregation, reporting,
+event handlers (alerting), correlation and forensics. Integrates with a
+SIEM and with automation.</li>
+</ul>
+<p>Common issues worth mentioning: policy-package install conflicts,
+out-of-sync device status, revision rollbacks, and log ingestion rate
+limits.</p>
+<figure>
+<img src="../assets/img/esko-fig9.webp"
+alt="Figure 9: FortiManager (config) and FortiAnalyzer (logs)." />
+<figcaption aria-hidden="true">Figure 9: FortiManager (config) and
+FortiAnalyzer (logs).</figcaption>
+</figure>
+<h3
+id="q18-how-would-you-deploy-fortigate-for-centralized-inspection-in-aws">Q18:
+How would you deploy FortiGate for centralized inspection in AWS?</h3>
+<ul>
+<li>Put FortiGate instances in an <strong>inspection VPC behind a
+Gateway Load Balancer</strong> (GENEVE encapsulation plus health
+checks).</li>
+<li>Attach the inspection VPC to the TGW with <strong>appliance
+mode</strong>, and use TGW route tables to steer east-west and egress
+traffic through it.</li>
+<li>Use <strong>GWLB endpoints</strong> for distributed inspection
+inside spoke VPCs.</li>
+<li>Manage with FortiManager and bootstrap with user-data and config
+templates (Terraform).</li>
+</ul>
+<figure>
+<img src="../assets/img/esko-fig10.webp"
+alt="Figure 10: Centralized inspection with TGW, GWLB and FortiGate." />
+<figcaption aria-hidden="true">Figure 10: Centralized inspection with
+TGW, GWLB and FortiGate.</figcaption>
+</figure>
+<h3
+id="q19-how-do-you-connect-aws-to-a-private-cloud-platform-for-example-vmware-or-openstack">Q19:
+How do you connect AWS to a private cloud platform (for example VMware
+or OpenStack)?</h3>
+<ul>
+<li>A <strong>Direct Connect or IPsec VPN</strong> to a TGW, with
+<strong>BGP</strong> for dynamic routing (see Figure 3).</li>
+<li>Firewall inspection at the edge (FortiGate).</li>
+<li>Consistent IP addressing with <strong>no overlaps</strong>, and
+shared DNS (Resolver forwarding).</li>
+<li>Plan <strong>MTU and MSS</strong> carefully, and monitor latency and
+bandwidth.</li>
+<li>Define clear route advertisement policies (prefix lists, route maps)
+so routes are not leaked or black-holed.</li>
+</ul>
+<h3
+id="q20-what-does-a-highly-available-multi-site-network-mean-to-you-in-practice">Q20:
+What does a "highly available multi-site network" mean to you in
+practice?</h3>
+<p>No single point of failure at the device, link, AZ, location or
+provider level:</p>
+<ul>
+<li>Dual ISPs or DX locations, and redundant firewalls.</li>
+<li>BGP with BFD for fast failure detection.</li>
+<li>Multi-AZ designs, tested failover runbooks, documented RTO and
+RPO.</li>
+<li><strong>Failover drills</strong>: untested HA is not HA.</li>
+</ul>
+<h3
+id="q21-how-do-you-improve-the-network-security-posture-of-an-existing-environment">Q21:
+How do you improve the network security posture of an existing
+environment?</h3>
+<ol type="1">
+<li><p><strong>Visibility first</strong>: Flow Logs, FortiAnalyzer, an
+inventory of assets and rules.</p></li>
+<li><p><strong>Segment</strong>: prod / non-prod / shared,
+micro-segmentation with SG references.</p></li>
+<li><p><strong>Least privilege</strong>: clean up the rulebase
+(shadowed, unused and any-any rules, using hit counts);</p></li>
+</ol>
+<p>tighten egress.</p>
+<ol start="4" type="1">
+<li><p>Enable <strong>IPS and SSL inspection</strong> where sensible,
+and a <strong>WAF</strong> for internet-facing apps.</p></li>
+<li><p>Enforce <strong>change control</strong> and regular rule reviews,
+and keep everything as code for auditability.</p></li>
+</ol>
+<h3
+id="q22-owasp-top-10-what-can-a-waf-help-with-and-what-can-it-not">Q22:
+OWASP Top 10: what can a WAF help with, and what can it not?</h3>
+<ul>
+<li><strong>Helps with</strong>: injection, XSS,
+security-misconfiguration signals, some broken-access-control patterns,
+known vulnerable components (virtual patching), bot abuse.</li>
+<li><strong>Does not fix</strong>: insecure design, business-logic
+flaws, weak authentication logic. Those need secure development
+practices.</li>
+<li>A WAF is a <strong>compensating control</strong>, not a replacement
+for fixing the code.</li>
+</ul>
+<h3 id="q23-how-do-you-optimize-a-firewall-rulebase">Q23: How do you
+optimize a firewall rulebase?</h3>
+<ol type="1">
+<li><p>Analyze hit counts and logs over 60 to 90 days.</p></li>
+<li><p>Identify unused, duplicate and overly permissive rules.</p></li>
+<li><p>Consolidate with address groups and service objects; move
+high-hit rules up.</p></li>
+<li><p>Add explicit logging on deny.</p></li>
+<li><p>Implement in phases with approval and a rollback. FortiManager
+and FortiAnalyzer help with policy</p></li>
+</ol>
+<p>analysis.</p>
+<h3 id="q24-tell-me-about-a-major-incident-you-handled.">Q24: Tell me
+about a major incident you handled.</h3>
+<p>Prepare this one in advance using <strong>STAR</strong>. Write your
+own real example in the right-hand column.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>What to cover</th>
+<th>Your example</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Situation</td>
+<td>Customer-facing outage, scale of impact, how it was detected</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Task</td>
+<td>Your role and responsibility on the bridge</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Action</td>
+<td>How you isolated it: recent changes, layer-by-layer tests, vendor
+escalation, workaround or rollback</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Result</td>
+<td>Time to restore, root cause, permanent fix, post-incident review,
+what changed afterwards</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<div class="accuracy">
+<p><strong>Interview tip:</strong> show calm, structured communication
+and ownership. Mention what you changed afterwards (monitoring, runbook,
+automation).</p>
+</div>
+<h3
+id="q25-production-is-down-and-you-suspect-the-firewall.-what-are-your-first-15-minutes">Q25:
+Production is down and you suspect the firewall. What are your first 15
+minutes?</h3>
+<ol type="1">
+<li><p>Confirm scope and impact (who, what, since when) and open or join
+the bridge.</p></li>
+<li><p>Check for <strong>recent changes</strong> (change log,
+deployments, policy pushes).</p></li>
+<li><p>Check device health: HA state, CPU and memory, interfaces,
+sessions.</p></li>
+<li><p>Test the path hop by hop and read the logs.</p></li>
+<li><p>If a change is suspected and rollback is safe, <strong>roll back
+first</strong> and investigate later.</p></li>
+<li><p>Communicate updates at regular intervals, and escalate to the
+vendor (Fortinet TAC or AWS Support)</p></li>
+</ol>
+<p>early with diagnostic data (debug flow output, tech support
+file).</p>
+<figure>
+<img src="../assets/img/esko-fig11.webp"
+alt="Figure 11: The first 15 minutes of a suspected firewall incident." />
+<figcaption aria-hidden="true">Figure 11: The first 15 minutes of a
+suspected firewall incident.</figcaption>
+</figure>
+<h3
+id="q26-how-do-you-work-with-vendors-and-managed-service-partners-during-escalations">Q26:
+How do you work with vendors and managed service partners during
+escalations?</h3>
+<ul>
+<li>Gather <strong>evidence</strong> before escalating: timelines,
+configs, packet captures, debug output.</li>
+<li>Define severity and impact clearly, and keep a single point of
+contact.</li>
+<li>Hold vendors to their response SLAs.</li>
+<li>Document the outcome in the knowledge base.</li>
+<li><strong>Own the problem</strong> even when the vendor is
+engaged.</li>
+</ul>
+<h3
+id="q27-how-do-you-explain-a-complex-network-issue-to-non-network-teams">Q27:
+How do you explain a complex network issue to non-network teams?</h3>
+<ul>
+<li>Lead with <strong>impact and status</strong>.</li>
+<li>Use simple analogies ("the firewall is a checkpoint that is
+rejecting this badge") and avoid jargon.</li>
+<li>Give a clear next step and an ETA.</li>
+<li>Keep the deep technical detail for the post-mortem.</li>
+</ul>
+<h3 id="q28-how-do-you-manage-aws-networking-as-code">Q28: How do you
+manage AWS networking as code?</h3>
+<ul>
+<li><strong>Terraform</strong> modules for VPCs, TGW attachments, route
+tables and endpoints.</li>
+<li>Remote state (S3 with locking), separate state per environment and
+account.</li>
+<li>CI pipelines that run <code>plan</code> with review before
+<code>apply</code>, plus drift detection.</li>
+<li><strong>CloudFormation StackSets</strong> for organization-wide
+baselines.</li>
+<li>Fortinet can be managed with the Terraform FortiOS provider or
+through FortiManager.</li>
+</ul>
+<h3 id="q29-describe-a-multi-account-landing-zone-network-design.">Q29:
+Describe a multi-account Landing Zone network design.</h3>
+<ul>
+<li>AWS Organizations with a dedicated <strong>Network account</strong>
+that owns the TGW, inspection VPC and DX / VPN, shared with RAM.</li>
+<li>Workload accounts get spoke VPCs attached to the TGW.</li>
+<li><strong>SCPs</strong> prevent unauthorized changes (for example
+creating internet gateways).</li>
+<li>Central logging in a <strong>Log Archive account</strong>; Control
+Tower or custom guardrails.</li>
+</ul>
+<figure>
+<img src="../assets/img/esko-fig12.webp"
+alt="Figure 12: Multi-account Landing Zone network design." />
+<figcaption aria-hidden="true">Figure 12: Multi-account Landing Zone
+network design.</figcaption>
+</figure>
+<h3
+id="q30-what-monitoring-and-logging-do-you-set-up-for-network-health">Q30:
+What monitoring and logging do you set up for network health?</h3>
+<ul>
+<li><strong>VPC Flow Logs</strong> to S3 (query with Athena) or to a
+SIEM.</li>
+<li><strong>CloudWatch</strong> metrics and alarms: VPN tunnel state,
+TGW bytes and drops, DX connection state.</li>
+<li>Route 53 Resolver query logs.</li>
+<li><strong>FortiAnalyzer</strong> for firewall and WAF logs, with SIEM
+correlation (Splunk, Sentinel or similar).</li>
+<li>Alert on tunnel flaps, BGP neighbor changes, throughput saturation
+and unusual spikes in denies.</li>
+</ul>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

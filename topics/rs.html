@@ -1,0 +1,1444 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Routing &amp; Switching Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Layer 2/3 switching, STP, FHRP, IGP/EGP, multicast, EVPN-VXLAN, QoS and troubleshooting."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/rs.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/rs">Open the interactive version</a> · <a href="../">Home</a></p><h1>Routing &amp; Switching</h1><p>Layer 2/3 switching, STP, FHRP, IGP/EGP, multicast, EVPN-VXLAN, QoS and troubleshooting.</p>
+<h3
+id="q1-how-does-spanning-tree-protocol-stp-prevent-layer-2-loops">Q1:
+How does Spanning Tree Protocol (STP) prevent Layer 2 loops?</h3>
+<p>STP elects a single root bridge and puts redundant ports into a
+blocking/discarding state so only one active loop-free path exists
+between switches. This stops broadcast, unknown unicast, and multicast
+frames from circulating endlessly.</p>
+<figure>
+<img src="../assets/img/rs-fig1.webp"
+alt="Figure 1: STP: root bridge election and port roles in a triangle." />
+<figcaption aria-hidden="true">Figure 1: STP: root bridge election and
+port roles in a triangle.</figcaption>
+</figure>
+<h3 id="q2-what-are-the-default-stp-timers-and-what-does-each-do">Q2:
+What are the default STP timers and what does each do?</h3>
+<ul>
+<li><strong>Hello Time (2s):</strong> Interval between BPDU
+transmissions.</li>
+<li><strong>Forward Delay (15s):</strong> Time spent in Listening and
+Learning states (30s total in classic STP).</li>
+<li><strong>Max Age (20s):</strong> How long a switch waits without
+receiving BPDUs before aging out topology info.</li>
+</ul>
+<h3
+id="q3-what-is-the-default-stp-bridge-priority-and-why-does-it-often-appear-as-32769">Q3:
+What is the default STP bridge priority, and why does it often appear as
+32769?</h3>
+<p>The base default priority is <strong>32768</strong>. In Per-VLAN
+Spanning Tree (PVST/PVST+), the VLAN ID (such as VLAN 1) is added to the
+base priority, resulting in <strong>32769</strong>.</p>
+<h3 id="q4-compare-store-and-forward-and-cut-through-switching.">Q4:
+Compare store-and-forward and cut-through switching.</h3>
+<ul>
+<li><strong>Store-and-forward:</strong> Receives the entire frame,
+checks the Frame Check Sequence (FCS) for errors, and drops corrupt
+frames before forwarding—higher latency, better error control.</li>
+<li><strong>Cut-through:</strong> Begins forwarding as soon as the
+destination MAC address is read—lower latency, no FCS error checking
+before forwarding.</li>
+</ul>
+<h3
+id="q5-what-happens-when-a-switch-receives-an-unknown-unicast-frame">Q5:
+What happens when a switch receives an unknown unicast frame?</h3>
+<p>If the destination MAC is not in the MAC/CAM address table, the
+switch <strong>floods</strong> the frame out of all ports in the same
+VLAN except the ingress port. Once the destination replies, the switch
+records its MAC and port.</p>
+<h3 id="q6-what-causes-mac-address-flapping-and-how-do-you-spot-it">Q6:
+What causes MAC address flapping, and how do you spot it?</h3>
+<p>MAC flapping occurs when the same MAC address is learned on different
+switch ports repeatedly, often due to a Layer 2 loop, misconfigured
+EtherChannel, or VM/host mobility issues. Check logs and interface/MAC
+tables to isolate the looping segment.</p>
+<h3 id="q7-compare-lacp-pagp-and-static-on-etherchannel-modes.">Q7:
+Compare LACP, PAgP, and static ("on") EtherChannel modes.</h3>
+<ul>
+<li><strong>LACP (IEEE 802.3ad):</strong> Industry-standard link
+aggregation protocol using active and passive modes.</li>
+<li><strong>PAgP:</strong> Cisco-proprietary protocol using desirable
+and auto modes.</li>
+<li><strong>Static (on):</strong> Bundles links without negotiation
+protocol; both sides must be set to on and match parameters.</li>
+</ul>
+<h3 id="q8-what-is-virtual-switching-system-vss">Q8: What is Virtual
+Switching System (VSS)?</h3>
+<p>VSS combines two physical chassis-based switches into a single
+logical switch entity. It simplifies control/management and increases
+link utilization across bundled links.</p>
+<div class="accuracy">
+<p>VSS is specific to Catalyst 6500/6800 and 4500-X. On Catalyst 9000
+the equivalent is <strong>StackWise Virtual</strong>, and on Nexus the
+equivalent is <strong>vPC</strong> (two independent control planes)
+rather than one logical control plane. The shared point: a dual-active
+detection mechanism (Fast Hello, ePAgP, BFD) is mandatory to avoid split
+brain.</p>
+</div>
+<h3 id="q9-what-is-storm-control">Q9: What is Storm Control?</h3>
+<p>Storm control monitors broadcast, multicast, or unknown unicast
+traffic rates on an interface and drops excess traffic or shuts
+down/err-disables the port when thresholds are exceeded.</p>
+<h3
+id="q10-how-can-arp-spoofing-be-mitigated-on-a-switched-network">Q10:
+How can ARP spoofing be mitigated on a switched network?</h3>
+<p>Use <strong>Dynamic ARP Inspection (DAI)</strong> (typically paired
+with DHCP snooping) to validate ARP packets against trusted bindings,
+and enforce <strong>Port Security</strong> / <strong>802.1X</strong> at
+the access edge.</p>
+<h3
+id="q11-how-does-a-layer-3-switch-route-traffic-faster-than-a-software-router">Q11:
+How does a Layer 3 switch route traffic faster than a software
+router?</h3>
+<p>Layer 3 switches use specialized <strong>ASICs</strong> for
+hardware-based packet forwarding rather than relying solely on a
+general-purpose CPU.</p>
+<h3
+id="q12-explain-cisco-express-forwarding-cef-and-its-main-tables.">Q12:
+Explain Cisco Express Forwarding (CEF) and its main tables.</h3>
+<p>CEF pre-builds forwarding tables in hardware for fast, deterministic
+routing without per-packet control-plane involvement. It relies on the
+<strong>FIB (Forwarding Information Base)</strong> (derived from the
+routing table) and the <strong>Adjacency Table</strong> (containing
+Layer 2 rewrite headers/next-hop MACs).</p>
+<h3 id="q13-what-is-an-svi">Q13: What is an SVI?</h3>
+<p>A <strong>Switch Virtual Interface (SVI)</strong> is a logical Layer
+3 interface on a multilayer switch associated with a VLAN, enabling
+inter-VLAN routing and default gateway services for that VLAN.</p>
+<h3 id="q14-how-do-hsrp-vrrp-and-glbp-differ">Q14: How do HSRP, VRRP,
+and GLBP differ?</h3>
+<ul>
+<li><strong>HSRP:</strong> Cisco-proprietary FHRP with one active router
+and one standby router sharing a virtual IP/MAC.</li>
+<li><strong>VRRP:</strong> Standards-based FHRP with one master router
+and backup router(s) sharing a virtual IP.</li>
+<li><strong>GLBP:</strong> Cisco-proprietary FHRP that provides
+redundancy <strong>and</strong> active-active load balancing across
+multiple gateways using one virtual IP and multiple virtual MACs.</li>
+</ul>
+<div class="update">
+<p>HSRPv2 and VRRPv3 support IPv6; HSRP defaults hello 3 s / hold 10 s
+(tunable to millisecond timers), VRRP advertises every 1 s. GLBP is
+rarely used in modern designs; with anycast gateway (EVPN) or vPC/VSS
+with first-hop active-active the need for FHRP is shrinking.</p>
+</div>
+<figure>
+<img src="../assets/img/rs-fig2.webp"
+alt="Figure 2: HSRP: one virtual gateway, the Active router forwards and Standby watches Hellos." />
+<figcaption aria-hidden="true">Figure 2: HSRP: one virtual gateway, the
+Active router forwards and Standby watches Hellos.</figcaption>
+</figure>
+<h3 id="q15-why-is-preemption-important-in-hsrp">Q15: Why is preemption
+important in HSRP?</h3>
+<p>Without preemption, a higher-priority router that recovers from an
+outage will not reclaim the Active role even if its priority is higher.
+Enabling preemption lets it take back Active status once up.</p>
+<h3 id="q16-how-do-vlans-differ-from-vrfs">Q16: How do VLANs differ from
+VRFs?</h3>
+<ul>
+<li><strong>VLANs</strong> segment Layer 2 broadcast domains within a
+network.</li>
+<li><strong>VRFs (Virtual Routing and Forwarding)</strong> create
+separate Layer 3 routing and forwarding tables on a router/L3 switch,
+isolating customer or security routing domains on shared hardware.</li>
+</ul>
+<h3
+id="q17-how-do-administrative-distance-ad-and-metric-work-together-in-route-selection">Q17:
+How do Administrative Distance (AD) and metric work together in route
+selection?</h3>
+<p>When multiple routing sources advertise the same prefix, the router
+first compares <strong>Administrative</strong> <strong>Distance
+(AD)</strong> (lower AD is more trustworthy—e.g., static route AD is 1).
+Within the <strong>same</strong> protocol/AD, the router compares the
+<strong>metric</strong> (cost, hop count, composite metric) to pick the
+best path.</p>
+<h3
+id="q18-why-do-routing-loops-happen-in-distance-vector-protocols-and-what-prevents-them">Q18:
+Why do routing loops happen in distance-vector protocols, and what
+prevents them?</h3>
+<p>Slow convergence and outdated topology views can cause routers to
+advertise routes back toward their source. Mechanisms include
+<strong>split horizon</strong>, <strong>route poisoning / poison
+reverse</strong>, <strong>hold-down timers</strong>, and <strong>maximum
+hop count</strong>.</p>
+<h3
+id="q19-compare-link-state-and-distance-vector-routing-protocols.">Q19:
+Compare link-state and distance-vector routing protocols.</h3>
+<ul>
+<li><strong>Distance-vector</strong> protocols share routing table
+views/vectors with neighbors and rely on hop count or composite metrics
+(e.g., RIP).</li>
+<li><strong>Link-state</strong> protocols (e.g., OSPF) flood Link State
+Advertisements (LSAs) to build a topological map (LSDB) and run
+Dijkstra's SPF algorithm, generally converging faster with loop-free
+topology awareness.</li>
+</ul>
+<h3
+id="q20-why-are-ospf-area-design-and-lsa-types-critical-in-large-networks">Q20:
+Why are OSPF area design and LSA types critical in large networks?</h3>
+<p>Grouping routers into areas (anchored by Area 0) limits SPF
+recalculations and LSA flooding to local areas, keeping routing tables
+smaller and improving stability. Engineers must understand LSA types
+(such as Router LSAs, Network LSAs, Summary LSAs, and ASBR/External
+LSAs) to control summarization and redistribution boundaries.</p>
+<h3
+id="q21-name-key-bgp-path-attributes-used-in-best-path-selection.">Q21:
+Name key BGP path attributes used in best-path selection.</h3>
+<p>Common attributes include <strong>Weight</strong> (Cisco-local),
+<strong>Local Preference</strong> (outbound preference within an AS),
+<strong>Locally originated / Next-Hop reachability</strong>,
+<strong>AS_PATH length</strong> (shorter preferred),
+<strong>Origin</strong>, and <strong>MED</strong> (inbound hint from a
+neighboring AS).</p>
+<h3 id="q22-what-happens-if-a-bgp-peer-flaps">Q22: What happens if a BGP
+peer flaps?</h3>
+<p>Route flapping causes repeated route withdrawals and advertisements
+across peers, increasing CPU/memory churn and instability. Mitigations
+include <strong>BGP Route Flap Dampening</strong> (where
+supported/appropriate), <strong>BFD</strong> for fast failure detection,
+and stabilizing underlying IGP/transport links.</p>
+<div class="update">
+<p>Dampening is discouraged on Internet-facing sessions (RFC 7196,
+RIPE-580); prefer BFD, <strong>Graceful Restart / Long-Lived GR (RFC
+9494)</strong>, session stability fixes (MTU, TCP-AO, CoPP) and
+<strong>maximum-prefix</strong> protection. When a session resets, all
+its routes are withdrawn; when a prefix flaps only that prefix is
+repeatedly updated.</p>
+</div>
+<h3
+id="q23-when-would-you-use-a-floating-static-route-or-a-null-route">Q23:
+When would you use a floating static route or a null route?</h3>
+<ul>
+<li><strong>Floating static route:</strong> Configured with a higher AD
+than a primary route so it stays inactive in the RIB and takes over only
+if the primary route disappears.</li>
+<li><strong>Null (Null0) static route:</strong> Discards matching
+traffic—commonly used for summary routes to prevent routing loops for
+unallocated subnets within the summary block.</li>
+</ul>
+<h3
+id="q24-why-is-a-fully-specified-static-route-often-preferred-over-interface-only-static-routes">Q24:
+Why is a fully specified static route often preferred over
+interface-only static routes?</h3>
+<p>Pointing a static route only to a broadcast interface can trigger
+excessive ARP requests for every destination IP, while next-hop-only
+routes require recursive lookups; specifying both next-hop and exit
+interface avoids those pitfalls.</p>
+<h3
+id="q25-how-do-you-systematically-troubleshoot-a-routing-or-switching-outage">Q25:
+How do you systematically troubleshoot a routing or switching
+outage?</h3>
+<p>Follow a structured layer-by-layer method (Physical/Layer 1 → Data
+Link/Layer 2 → Network/Layer 3 → Transport/Services) while checking
+control and data planes. Combine targeted show commands (such as show
+spanning-tree, show ip route, show ip bgp summary, interface counters)
+with ping and traceroute to pinpoint where packets drop or loop.</p>
+<h3
+id="q26-what-are-the-ospf-neighbor-states-and-why-does-a-router-get-stuck-in-exstart-or-exchange">Q26:
+What are the OSPF neighbor states, and why does a router get stuck in
+EXSTART or EXCHANGE?</h3>
+<p>The states are <strong>Down, Attempt (NBMA), Init, 2-Way, ExStart,
+Exchange, Loading, and Full</strong>. Getting stuck in ExStart or
+Exchange almost always indicates an <strong>IP MTU mismatch</strong>
+between neighbors, duplicate Router IDs, or broken unicast reachability
+blocking DBD packets.</p>
+<h3
+id="q27-how-do-ospf-stub-totally-stubby-nssa-and-totally-nssa-areas-differ">Q27:
+How do OSPF Stub, Totally Stubby, NSSA, and Totally NSSA areas
+differ?</h3>
+<ul>
+<li><strong>Stub:</strong> Blocks Type 5 External LSAs; ABR injects a
+Type 3 default route (0.0.0.0/0).</li>
+<li><strong>Totally Stubby:</strong> Blocks Type 5 and Type 3 Summary
+LSAs; ABR injects only a single Type 3 default route.</li>
+<li><strong>NSSA (Not-So-Stubby Area):</strong> Blocks Type 5 LSAs from
+entering, allows local ASBRs to inject Type 7 LSAs (which the ABR
+translates to Type 5 for Area 0).</li>
+<li><strong>Totally NSSA:</strong> Combines NSSA with blocking Type 3
+Summary LSAs, injecting a default route from the ABR.</li>
+</ul>
+<h3
+id="q28-why-does-ospf-require-all-non-backbone-areas-to-connect-to-area-0">Q28:
+Why does OSPF require all non-backbone areas to connect to Area 0?</h3>
+<p>OSPF uses a distance-vector-like loop-prevention rule between areas:
+<strong>Type 3 Summary LSAs</strong> learned from a non-backbone area
+are ignored by an ABR when calculating inter-area routes. All inter-area
+traffic must transit Area 0 unless bridged via a <strong>Virtual
+Link</strong> or GRE tunnel.</p>
+<h3
+id="q29-what-is-the-difference-between-ospf-type-1-e1-and-type-2-e2-external-routes">Q29:
+What is the difference between OSPF Type 1 (E1) and Type 2 (E2) external
+routes?</h3>
+<ul>
+<li><strong>E2 (Default):</strong> Metric remains static as advertised
+by the ASBR, ignoring internal OSPF path cost to the ASBR (internal cost
+is only used as a tiebreaker).</li>
+<li><strong>E1:</strong> Adds the internal OSPF cost to reach the ASBR
+to the external seed metric, making it better when multiple ASBRs
+advertise the same external prefix.</li>
+</ul>
+<h3
+id="q30-compare-ospf-and-is-is-in-large-service-provider-or-data-center-networks.">Q30:
+Compare OSPF and IS-IS in large service provider or data center
+networks.</h3>
+<ul>
+<li><strong>Transport:</strong> OSPF runs directly over IP (Protocol
+89), whereas IS-IS runs directly over Layer 2 (CLNS), making it immune
+to IP-layer spoofing and naturally supporting IPv4 and IPv6 in a single
+topology (Multi-Topology IS-IS).</li>
+<li><strong>Scalability &amp; Hierarchy:</strong> In IS-IS, routers
+belong entirely to Level 1, Level 2, or L1/L2 (area borders sit on
+links, not inside routers), simplifying backbone scaling.</li>
+</ul>
+<h3
+id="q31-explain-the-bgp-synchronization-rule-and-why-it-is-usually-disabled-today.">Q31:
+Explain the BGP synchronization rule and why it is usually disabled
+today.</h3>
+<p>Synchronization required an iBGP router not to advertise or use an
+iBGP-learned route unless the exact same prefix was also learned via an
+IGP. Because modern transit networks run <strong>full-mesh
+iBGP</strong>, <strong>Route</strong> <strong>Reflectors</strong>, or
+<strong>MPLS</strong>, traffic never transits non-BGP routers, so
+synchronization is turned off.</p>
+<h3
+id="q32-how-do-bgp-route-reflectors-rrs-prevent-loops-without-full-mesh-ibgp">Q32:
+How do BGP Route Reflectors (RRs) prevent loops without full-mesh
+iBGP?</h3>
+<p>RRs use two non-transitive path attributes:</p>
+<ul>
+<li><strong>ORIGINATOR_ID:</strong> Set to the Router ID of the local
+route originator; a router drops any update containing its own Router
+ID.</li>
+<li><strong>CLUSTER_LIST:</strong> Each RR prepends its Cluster ID; an
+RR drops updates if its own Cluster ID is already in the list.</li>
+</ul>
+<h3
+id="q33-what-is-the-difference-between-next-hop-self-and-changing-next-hop-on-a-route-reflector">Q33:
+What is the difference between next-hop-self and changing next-hop on a
+Route Reflector?</h3>
+<p>eBGP sessions change the NEXT_HOP attribute to the advertising
+router's interface IP, while iBGP preserves the original eBGP next-hop.
+Configuring <strong>next-hop-self</strong> on edge routers ensures
+internal peers can reach external prefixes without redistributing edge
+subnets into the IGP; however, an RR should <strong>not</strong> blindly
+set next-hop-self on reflected iBGP routes or it will pull transit
+traffic through itself.</p>
+<h3
+id="q34-how-do-bgp-communities-work-and-what-are-the-four-well-known-communities">Q34:
+How do BGP Communities work, and what are the four well-known
+communities?</h3>
+<p>Communities are 32-bit tags attached to routes to group prefixes and
+apply routing policies at scale. The four standard well-known
+communities are:</p>
+<ul>
+<li><strong>NO_EXPORT:</strong> Do not advertise outside the local AS
+(or confederation).</li>
+<li><strong>NO_ADVERTISE:</strong> Do not advertise to any BGP peer
+(iBGP or eBGP).</li>
+<li><strong>NO_EXPORT_SUBCONFED (LOCAL_AS):</strong> Do not advertise
+outside the local confederation sub-AS.</li>
+<li><strong>INTERNET:</strong> Advertise freely to all peers.</li>
+</ul>
+<div class="accuracy">
+<p>RFC 1997 defines three well-known communities (NO_EXPORT,
+NO_ADVERTISE, NO_EXPORT_SUBCONFED / LOCAL_AS). 'INTERNET' (0) is a Cisco
+keyword meaning no restriction, not an RFC-defined well-known community.
+Newer well-known values: GRACEFUL_SHUTDOWN 65535:0 (RFC 8326) and
+BLACKHOLE 65535:666 (RFC 7999). For 4-byte ASNs use <strong>large
+communities</strong> (RFC 8092).</p>
+</div>
+<h3
+id="q35-explain-bgp-as-path-prepending-vs.-med-for-inbound-traffic-engineering.">Q35:
+Explain BGP AS-Path Prepending vs. MED for inbound traffic
+engineering.</h3>
+<ul>
+<li><strong>AS-Path Prepending:</strong> Adds extra copies of your own
+ASN to outbound eBGP advertisements to make the path look longer
+globally; effective across multiple upstream ISPs, though overridden if
+an ISP enforces higher Local Preference.</li>
+<li><strong>MED (Multi-Exit Discriminator):</strong> A metric hint sent
+to a <strong>single</strong> neighboring AS with multiple entry points
+(lower MED preferred); non-transitive and ignored across different
+autonomous systems.</li>
+</ul>
+<h3 id="q36-what-is-bgp-prefix-independent-convergence-pic">Q36: What is
+BGP Prefix-Independent Convergence (PIC)?</h3>
+<p>BGP PIC pre-computes a backup next-hop in the forwarding plane (FIB)
+alongside the primary path. When a primary next-hop or edge link fails,
+the data plane switches traffic to the backup path in <strong>sub-second
+time</strong> without waiting for control-plane BGP path re-evaluation
+across hundreds of thousands of prefixes.</p>
+<h3 id="q37-how-does-bgp-flowspec-mitigate-ddos-attacks">Q37: How does
+BGP Flowspec mitigate DDoS attacks?</h3>
+<p>BGP Flowspec distributes granular firewall-like match rules
+(source/destination IP, ports, TCP flags, packet length) and actions
+(drop, rate-limit, redirect to a scrubbing VRF) dynamically across edge
+routers via a dedicated BGP address family.</p>
+<h3
+id="q38-why-did-modern-data-centers-move-from-stp-based-three-tier-designs-to-spine-leaf-architectures">Q38:
+Why did modern data centers move from STP-based three-tier designs to
+Spine-Leaf architectures?</h3>
+<p>Three-tier STP designs block redundant uplinks, creating
+oversubscription and unpredictable east-west latency. Spine-Leaf uses
+<strong>Layer 3 ECMP (Equal-Cost Multi-Path)</strong> across all
+uplinks, providing deterministic latency, non-blocking east-west
+bandwidth, and horizontal scalability.</p>
+<figure>
+<img src="../assets/img/rs-fig3.webp"
+alt="Figure 3: Three-tier with STP versus spine-leaf with L3 ECMP." />
+<figcaption aria-hidden="true">Figure 3: Three-tier with STP versus
+spine-leaf with L3 ECMP.</figcaption>
+</figure>
+<h3
+id="q39-what-problem-does-vxlan-solve-compared-to-traditional-802.1q-vlans">Q39:
+What problem does VXLAN solve compared to traditional 802.1Q VLANs?</h3>
+<p>Traditional VLANs use a 12-bit VLAN ID, capping networks at
+<strong>4,094 segments</strong>, and rely on STP. VXLAN encapsulates
+Layer 2 Ethernet frames inside <strong>Layer 3 UDP packets</strong>
+using a 24-bit <strong>VNI (VXLAN Network</strong>
+<strong>Identifier)</strong>, supporting up to <strong>16 million
+logical segments</strong> over an IP underlay.</p>
+<figure>
+<img src="../assets/img/rs-fig4.webp"
+alt="Figure 4: VXLAN encapsulation adds 50 bytes of overhead." />
+<figcaption aria-hidden="true">Figure 4: VXLAN encapsulation adds 50
+bytes of overhead.</figcaption>
+</figure>
+<h3
+id="q40-why-is-bgp-evpn-preferred-over-flood-and-learn-for-the-vxlan-control-plane">Q40:
+Why is BGP EVPN preferred over flood-and-learn for the VXLAN control
+plane?</h3>
+<p>Flood-and-learn VXLAN relies on IP multicast in the underlay to flood
+unknown unicast and ARP traffic. <strong>MP-BGP EVPN</strong> uses
+<strong>Type-2 (MAC/IP) routes</strong> to distribute host reachability
+in the control plane, enabling <strong>ARP suppression</strong>, fast VM
+mobility tracking, and active-active multi-homing.</p>
+<h3 id="q41-what-is-anycast-gateway-in-a-vxlan-evpn-fabric">Q41: What is
+Anycast Gateway in a VXLAN EVPN fabric?</h3>
+<p>Every Leaf switch (VTEP) is configured with the <strong>exact same
+virtual gateway IP and virtual MAC</strong> for a given VLAN/VNI. When a
+VM moves between racks, its default gateway remains local to whatever
+Leaf it attaches to, eliminating traffic tromboning.</p>
+<h3 id="q42-explain-evpn-type-2-type-3-and-type-5-routes.">Q42: Explain
+EVPN Type-2, Type-3, and Type-5 routes.</h3>
+<ul>
+<li><strong>Type-2 (MAC/IP Advertisement):</strong> Advertises end-host
+MAC addresses and optionally their IP addresses for Layer 2 and
+host-route Layer 3 forwarding.</li>
+<li><strong>Type-3 (Inclusive Multicast Ethernet Tag):</strong> Builds
+Ingress Replication tunnels between VTEPs to handle BUM (Broadcast,
+Unknown Unicast, Multicast) traffic without underlay multicast.</li>
+<li><strong>Type-5 (IP Prefix Route):</strong> Advertises external or
+summarized IP subnets cleanly between fabrics or external routers.</li>
+</ul>
+<figure>
+<img src="../assets/img/rs-fig5.webp"
+alt="Figure 5: EVPN route types used for VXLAN and what each one carries." />
+<figcaption aria-hidden="true">Figure 5: EVPN route types used for VXLAN
+and what each one carries.</figcaption>
+</figure>
+<h3
+id="q43-explain-the-roles-of-p-pe-and-ce-routers-in-an-mpls-l3vpn.">Q43:
+Explain the roles of P, PE, and CE routers in an MPLS L3VPN.</h3>
+<ul>
+<li><strong>CE (Customer Edge):</strong> Customer router peering with
+the service provider without MPLS awareness.</li>
+<li><strong>PE (Provider Edge):</strong> Runs MP-BGP, maintains customer
+<strong>VRFs</strong>, and pushes/pops MPLS VPN and transport
+labels.</li>
+<li><strong>P (Provider Core):</strong> High-speed transit router that
+swaps only the outer transport MPLS label without holding customer
+routes or BGP tables.</li>
+</ul>
+<h3
+id="q44-why-does-an-mpls-l3vpn-packet-carry-at-least-two-labels">Q44:
+Why does an MPLS L3VPN packet carry at least two labels?</h3>
+<ul>
+<li><strong>Outer (Transport) Label:</strong> Used by P routers to
+forward the packet across the provider core to the egress PE's loopback
+(often removed one hop early via <strong>Penultimate Hop Popping /
+PHP</strong>).</li>
+<li><strong>Inner (VPN) Label:</strong> Identifies which customer
+<strong>VRF</strong> (or egress interface) on the egress PE owns the
+packet.</li>
+</ul>
+<figure>
+<img src="../assets/img/rs-fig6.webp"
+alt="Figure 6: MPLS L3VPN forwarding with a two-label stack across the core." />
+<figcaption aria-hidden="true">Figure 6: MPLS L3VPN forwarding with a
+two-label stack across the core.</figcaption>
+</figure>
+<h3
+id="q45-how-do-route-distinguishers-rds-and-route-targets-rts-differ-in-mplsevpn">Q45:
+How do Route Distinguishers (RDs) and Route Targets (RTs) differ in
+MPLS/EVPN?</h3>
+<ul>
+<li><strong>Route Distinguisher (RD):</strong> Prepended to an IPv4/IPv6
+prefix to create a globally unique <strong>VPNv4/VPNv6</strong> prefix
+so overlapping customer IP ranges (like 10.0.0.0/8) can coexist in
+BGP.</li>
+<li><strong>Route Target (RT):</strong> Extended BGP community
+controlling <strong>import and export</strong> policies—determining
+which VRFs receive which routes (supporting full-mesh, hub-and-spoke, or
+extranet topologies).</li>
+</ul>
+<h3
+id="q46-what-is-bidirectional-forwarding-detection-bfd-and-why-use-it-with-routing-protocols">Q46:
+What is Bidirectional Forwarding Detection (BFD), and why use it with
+routing protocols?</h3>
+<p>BFD is a lightweight, hardware-assisted hello protocol that detects
+link or forwarding-plane failures in <strong>milliseconds</strong>
+(e.g., 50ms × 3 = 150ms), notifying BGP, OSPF, or static routes
+immediately instead of waiting seconds or minutes for native protocol
+dead timers.</p>
+<h3
+id="q47-compare-control-plane-policing-copp-and-management-plane-protection-mpp.">Q47:
+Compare Control Plane Policing (CoPP) and Management Plane Protection
+(MPP).</h3>
+<ul>
+<li><strong>CoPP:</strong> Applies a QoS service policy to traffic
+destined <strong>for the router's CPU</strong> (routing protocols, ARP,
+ICMP, SSH) to protect against CPU exhaustion and DoS floods while
+allowing legitimate control traffic through.</li>
+<li><strong>MPP:</strong> Restricts which physical or logical interfaces
+are permitted to accept management protocols (SSH, SNMP,
+NETCONF/RESTCONF).</li>
+</ul>
+<h3
+id="q48-what-is-unicast-reverse-path-forwarding-urpf-and-compare-strict-vs.-loose-mode">Q48:
+What is Unicast Reverse Path Forwarding (uRPF), and compare Strict vs.
+Loose mode?</h3>
+<p>uRPF mitigates IP spoofing by verifying that the source IP of an
+incoming packet is reachable via the routing table:</p>
+<ul>
+<li><strong>Strict Mode:</strong> The packet must arrive on the
+<strong>exact interface</strong> the router would use to reach the
+source IP—breaks if routing is asymmetric.</li>
+<li><strong>Loose Mode:</strong> The source IP simply needs to exist
+anywhere in the FIB (and not point to Null0)—safe for asymmetric
+multi-homed internet edges.</li>
+</ul>
+<h3
+id="q49-explain-the-difference-between-traffic-policing-and-traffic-shaping-in-qos.">Q49:
+Explain the difference between Traffic Policing and Traffic Shaping in
+QoS.</h3>
+<ul>
+<li><strong>Policing:</strong> Drops (or remarks DSCP/CoS on) traffic
+exceeding the configured rate immediately; causes TCP sawtooth
+retransmissions, used at ingress/provider boundaries.</li>
+<li><strong>Shaping:</strong> Buffers excess packets in a queue and
+smooths bursts over time intervals; avoids packet drops at the cost of
+added queuing delay, used at egress toward slower WAN links.</li>
+</ul>
+<div class="update">
+<p><strong>A user reports intermittent packet loss between two VLANs
+routed through a</strong></p>
+</div>
+<h3
+id="q50-collapsed-core-though-pings-to-the-default-gateway-succeed-with-0-loss.-what-do-you-check-first">Q50:
+collapsed core, though pings to the default gateway succeed with 0%
+loss. What do you check first?</h3>
+<p>Because ICMP to the SVI/gateway hits the control plane cleanly, focus
+on the <strong>transit data plane</strong> and <strong>asymmetric
+paths</strong>:</p>
+<ol type="1">
+<li>Check <strong>CEF/hardware FIB programming</strong> and TCAM
+exhaustion on the multilayer switches (show</li>
+</ol>
+<p>platform hardware capacity / show ip cef).</p>
+<ol start="2" type="1">
+<li><p>Verify <strong>asymmetric routing</strong> causing firewall state
+drops or <strong>uRPF strict-mode</strong> drops on return
+paths.</p></li>
+<li><p>Inspect <strong>QoS egress queue drops</strong>, interface
+microbursts, and <strong>MTU / PMTUD blackholes</strong>
+(blocked</p></li>
+</ol>
+<p>ICMP Type 3 Code 4).</p>
+<h3
+id="q51-what-is-reverse-path-forwarding-rpf-in-multicast-and-why-is-it-mandatory">Q51:
+What is Reverse Path Forwarding (RPF) in multicast, and why is it
+mandatory?</h3>
+<p>Multicast RPF prevents routing loops by checking whether a multicast
+packet arrived on the <strong>exact</strong> <strong>interface</strong>
+the unicast routing table uses to reach the <strong>source IP</strong>
+(or Rendezvous Point). If the ingress interface does not match the
+unicast RPF interface, the router drops the packet immediately.</p>
+<h3
+id="q52-compare-pim-dense-mode-pim-dm-and-pim-sparse-mode-pim-sm.">Q52:
+Compare PIM Dense Mode (PIM-DM) and PIM Sparse Mode (PIM-SM).</h3>
+<ul>
+<li><strong>PIM-DM:</strong> Uses a <strong>push</strong> model that
+floods multicast traffic everywhere every 3 minutes and prunes branches
+without receivers—inefficient for large networks.</li>
+<li><strong>PIM-SM:</strong> Uses an explicit <strong>pull</strong>
+model where routers send (*,G) Join messages toward a central
+<strong>Rendezvous Point (RP)</strong>, forwarding traffic only down
+branches with active receivers.</li>
+</ul>
+<h3
+id="q53-explain-the-difference-between-a-shared-tree-g-and-a-source-tree-sg-in-pim-sm.">Q53:
+Explain the difference between a Shared Tree (*,G) and a Source Tree
+(S,G) in PIM-SM.</h3>
+<ul>
+<li>**Shared Tree (*,G):** Rooted at the Rendezvous Point (RP), carrying
+traffic for group G from any source to receivers.</li>
+<li><strong>Source Tree (S,G):</strong> Rooted directly at the multicast
+source S. Once traffic flows, the Last-Hop Router triggers an
+<strong>SPT Switchover</strong> (at 0 kbps by default on Cisco IOS) to
+build an optimal shortest-path tree directly to S, bypassing the
+RP.</li>
+</ul>
+<figure>
+<img src="../assets/img/rs-fig7.webp"
+alt="Figure 7: PIM-SM: register, shared tree through the RP and switchover to the SPT." />
+<figcaption aria-hidden="true">Figure 7: PIM-SM: register, shared tree
+through the RP and switchover to the SPT.</figcaption>
+</figure>
+<h3
+id="q54-how-does-igmp-snooping-prevent-multicast-flooding-on-a-layer-2-switch">Q54:
+How does IGMP Snooping prevent multicast flooding on a Layer 2
+switch?</h3>
+<p>By default, switches treat Layer 2 multicast frames like broadcasts
+and flood them out all ports in the VLAN. <strong>IGMP Snooping</strong>
+inspects IGMP Membership Reports and Leave messages between hosts and
+the multicast router, programming the CAM table so multicast frames go
+<strong>only</strong> to ports with interested receivers and the
+multicast router (mrouter) port.</p>
+<h3
+id="q55-how-do-anycast-rp-and-msdp-provide-rendezvous-point-redundancy">Q55:
+How do Anycast RP and MSDP provide Rendezvous Point redundancy?</h3>
+<p>Multiple RPs share the <strong>same Anycast IP address</strong>
+advertised via the IGP so routers automatically reach the nearest RP.
+<strong>MSDP (Multicast Source Discovery Protocol)</strong> runs between
+those RPs to share active (S,G) source registration info so receivers
+joined to one RP discover sources registered with another.</p>
+<h3
+id="q56-how-do-slaac-stateless-dhcpv6-and-stateful-dhcpv6-differ-and-which-router-advertisement-ra-flags-control-them">Q56:
+How do SLAAC, Stateless DHCPv6, and Stateful DHCPv6 differ, and which
+Router Advertisement (RA) flags control them?</h3>
+<ul>
+<li><strong>SLAAC (M=0, O=0):</strong> Hosts generate their own IPv6
+address using the RA prefix plus EUI-64 or a randomized interface ID,
+and learn DNS via RDNSS if configured.</li>
+<li><strong>Stateless DHCPv6 (M=0, O=1):</strong> Hosts self-generate
+their IPv6 address via SLAAC but query a DHCPv6 server for other options
+like DNS servers and domain names.</li>
+<li><strong>Stateful DHCPv6 (M=1, O=1):</strong> Hosts obtain both their
+IPv6 address and additional options directly from a DHCPv6 server.</li>
+</ul>
+<div class="update">
+<p>Remember the RA flags: <strong>M</strong> (managed address, use
+DHCPv6) and <strong>O</strong> (other config, DNS via DHCPv6). Android
+does not support DHCPv6 addresses, so use <strong>RDNSS (RFC
+8106)</strong> in RAs for DNS. Privacy extensions (RFC 8981) rotate
+temporary addresses.</p>
+</div>
+<h3
+id="q57-what-is-duplicate-address-detection-dad-in-ipv6-and-how-does-it-work">Q57:
+What is Duplicate Address Detection (DAD) in IPv6, and how does it
+work?</h3>
+<p>Before assigning a unicast IPv6 address to an interface, a host sends
+a <strong>Neighbor Solicitation (NS)</strong> targeting its own
+tentative IPv6 address via the <strong>Solicited-Node Multicast
+address</strong> (ff02::1:ffXX:XXXX). If a <strong>Neighbor
+Advertisement (NA)</strong> comes back, a duplicate exists and the
+address is marked DUPLICATE and disabled.</p>
+<h3
+id="q58-why-are-link-local-addresses-fe8010-used-as-next-hops-in-ospfv3-eigrpv6-and-bgp">Q58:
+Why are Link-Local addresses (fe80::/10) used as next-hops in OSPFv3,
+EIGRPv6, and BGP?</h3>
+<p>Link-local addresses remain stable even if global unicast prefixes
+are renumbered, cannot be routed off-link (preventing remote next-hop
+spoofing), and are always present on active IPv6 interfaces.</p>
+<h3
+id="q59-what-is-ipv6-first-hop-security-fhs-and-what-does-ra-guard-do">Q59:
+What is IPv6 First-Hop Security (FHS), and what does RA Guard do?</h3>
+<p>IPv6 FHS protects the access layer from neighbor-discovery attacks.
+<strong>RA Guard</strong> inspects incoming ICMPv6 Router Advertisements
+on switch ports and drops unauthorized RAs from untrusted host ports,
+preventing rogue routers from hijacking default gateways or triggering
+MITM attacks.</p>
+<h3
+id="q60-how-does-modern-sd-wan-separate-the-control-data-management-and-orchestration-planes">Q60:
+How does modern SD-WAN separate the Control, Data, Management, and
+Orchestration planes?</h3>
+<ul>
+<li><strong>Orchestration Plane (e.g., vBond/Orchestrator):</strong>
+Authenticates devices and facilitates initial discovery/NAT
+traversal.</li>
+<li><strong>Management Plane (e.g., vManage/Controller UI):</strong>
+Centralized configuration, templates, telemetry, and policy push.</li>
+<li><strong>Control Plane (e.g., vSmart):</strong> Distributes OMP/BGP
+overlay routes, encryption keys, and traffic policies across the fabric
+without handling user data.</li>
+<li><strong>Data Plane (WAN Edge routers):</strong> Forwards encrypted
+user traffic over IPsec/GRE overlays across MPLS, broadband, or 5G
+underlays.</li>
+</ul>
+<h3 id="q61-what-is-application-aware-routing-aar-in-sd-wan">Q61: What
+is Application-Aware Routing (AAR) in SD-WAN?</h3>
+<p>WAN Edge routers continuously measure <strong>loss, latency, and
+jitter</strong> across every overlay tunnel using BFD probes. AAR
+dynamically steers critical applications (such as voice or ERP) onto
+transport paths meeting defined <strong>SLA thresholds</strong>, failing
+over seamlessly before users notice degradation.</p>
+<h3
+id="q62-why-do-gre-over-ipsec-tunnels-frequently-suffer-from-tcp-fragmentation-and-how-do-you-fix-it">Q62:
+Why do GRE-over-IPsec tunnels frequently suffer from TCP fragmentation,
+and how do you fix it?</h3>
+<p>Adding GRE (24 bytes) plus IPsec ESP headers (typically 50–60+ bytes)
+shrinks effective payload capacity below a standard 1500-byte Ethernet
+MTU, forcing fragmentation or Path MTU Discovery drops. Fix this by
+setting <strong>ip mtu 1400</strong> (or 1420) and <strong>ip tcp
+adjust-mss 1360</strong> on the tunnel interface so TCP endpoints
+negotiate smaller segments upfront.</p>
+<h3
+id="q63-explain-the-difference-between-policy-based-routing-pbr-and-traditional-destination-based-routing.">Q63:
+Explain the difference between Policy-Based Routing (PBR) and
+traditional destination-based routing.</h3>
+<p>Traditional routing forwards packets strictly by looking up the
+<strong>destination IP</strong> in the FIB. <strong>PBR</strong>
+intercepts packets on ingress using a route-map to match criteria such
+as <strong>source IP, application port, protocol, or</strong>
+<strong>packet size</strong>, overriding the normal routing table to set
+a custom next-hop or DSCP value.</p>
+<h3
+id="q64-what-is-bgp-route-redistribution-mutual-loop-risk-and-how-do-you-prevent-it">Q64:
+What is BGP Route Redistribution mutual loop risk, and how do you
+prevent it?</h3>
+<p>Redistributing routes bidirectionally between two protocols (e.g.,
+OSPF and EIGRP) at two boundary routers can cause routes learned from
+Protocol A to be injected into Protocol B and fed back into Protocol A
+with a better Administrative Distance. Prevent this using <strong>route
+tags</strong> in route-maps to block tagged routes from re-entering
+their origin protocol, alongside prefix-lists and AD adjustments.</p>
+<h3
+id="q65-work-but-show-running-config-or-large-file-transfers-hang.-what-is-the-root-cause">Q65:
+work, but show running-config or large file transfers hang. What is the
+root cause?</h3>
+<p>This is a classic <strong>Path MTU Discovery (PMTUD)
+blackhole</strong>. Small packets (SYN, ACK, single keystrokes) fit
+within the path MTU, while full-sized 1500-byte data segments hit a link
+with a smaller MTU (like a VPN tunnel or PPPoE link) with the <strong>DF
+(Don't Fragment)</strong> bit set, and a firewall drops the resulting
+<strong>ICMP Type</strong> <strong>3 Code 4 ("Fragmentation
+Needed")</strong> messages.</p>
+<figure>
+<img src="../assets/img/rs-fig8.webp"
+alt="Figure 8: PMTUD black hole: large DF packets vanish when ICMP is filtered." />
+<figcaption aria-hidden="true">Figure 8: PMTUD black hole: large DF
+packets vanish when ICMP is filtered.</figcaption>
+</figure>
+<h3
+id="q66-explain-asymmetric-routing-and-why-it-breaks-stateful-firewalls-but-not-stateless-routers.">Q66:
+Explain asymmetric routing and why it breaks stateful firewalls but not
+stateless routers.</h3>
+<p>Asymmetric routing occurs when outbound packets take Path A and
+return packets take Path B. Stateless routers forward each packet
+independently using destination lookups, whereas <strong>stateful
+firewalls</strong> track TCP sequence numbers and session
+states—dropping return traffic on Path B if they never saw the initial
+outbound SYN packet.</p>
+<h3
+id="q67-what-is-tcp-global-synchronization-and-how-does-wred-prevent-it">Q67:
+What is TCP Global Synchronization, and how does WRED prevent it?</h3>
+<p>When a congested egress queue uses <strong>tail-drop</strong>,
+packets from dozens of TCP flows drop simultaneously, causing all
+senders to halve their congestion windows at once and ramp up together
+in wasteful waves. <strong>WRED (Weighted Random Early
+Detection)</strong> randomly drops select packets before the queue
+completely fills (weighted by IP Precedence/DSCP), staggering sender
+backoffs and keeping link utilization smooth.</p>
+<h3
+id="q68-what-causes-high-cpu-utilization-on-a-multilayer-switch-ip-input-or-cef-bg-and-how-do-you-isolate-it">Q68:
+What causes high CPU utilization on a multilayer switch (IP Input or
+CEF-bg), and how do you isolate it?</h3>
+<p>High IP Input CPU indicates packets are being <strong>punted</strong>
+from hardware ASICs to the software CPU instead of hardware-switched.
+Common culprits include:</p>
+<ul>
+<li>IP options or TTL=1 packets (traceroute storms).</li>
+<li>Unresolved ARP floods (scanning unknown IPs in a connected
+subnet).</li>
+<li>Routing loops, ACL logging (log keyword on high-volume ACEs), or
+TCAM overflow.</li>
+</ul>
+<h3
+id="q69-how-does-virtual-portchannel-vpc-or-mlag-avoid-split-brain-dual-active-scenarios">Q69:
+How does Virtual PortChannel (vPC) or MLAG avoid split-brain dual-active
+scenarios?</h3>
+<p>vPC/MLAG pairs use two dedicated links between peer switches:</p>
+<ul>
+<li><strong>Peer-Link (MCT):</strong> Carries control traffic (CFS/ICC),
+MAC sync, and orphan-port traffic.</li>
+<li><strong>Peer-Keepalive Link:</strong> Out-of-band Layer 3 heartbeat.
+If the Peer-Link fails while the Keepalive remains up, the secondary
+switch suspends its vPC member ports so traffic does not blackhole or
+duplicate.</li>
+</ul>
+<figure>
+<img src="../assets/img/rs-fig9.webp"
+alt="Figure 9: vPC / MLAG presents one LACP partner and avoids split brain." />
+<figcaption aria-hidden="true">Figure 9: vPC / MLAG presents one LACP
+partner and avoids split brain.</figcaption>
+</figure>
+<h3 id="q70-why-does-a-bgp-session-stay-stuck-in-active-or-idle">Q70:
+Why does a BGP session stay stuck in ACTIVE or IDLE?</h3>
+<ul>
+<li><strong>IDLE:</strong> The router cannot reach the neighbor IP in
+its routing table, an administrative shutdown is active, or an
+inbound/outbound filter blocks the peer.</li>
+<li><strong>ACTIVE:</strong> The router is actively initiating TCP port
+179 connections without receiving a SYN-ACK. Common causes include
+missing return routes, wrong neighbor IP/AS number, <strong>eBGP
+multihop</strong> missing for loopback peers, MD5 authentication
+mismatch, or an ACL blocking TCP 179.</li>
+</ul>
+<h3
+id="q71-what-is-the-difference-between-soft-reconfiguration-inbound-and-bgp-route-refresh">Q71:
+What is the difference between soft-reconfiguration inbound and BGP
+Route Refresh?</h3>
+<ul>
+<li><strong>soft-reconfiguration inbound:</strong> Stores a separate,
+unfiltered copy of all received routes in memory (increasing RAM usage)
+so inbound policy changes apply without tearing down the session.</li>
+<li><strong>BGP Route Refresh (RFC 2918):</strong> Dynamically
+negotiates capability to ask the peer to re-send its current Adj-RIB-Out
+on demand without resetting the BGP session or wasting extra RAM.</li>
+</ul>
+<h3
+id="q72-how-does-dhcp-snooping-protect-against-rogue-dhcp-servers-and-what-is-option-82">Q72:
+How does DHCP Snooping protect against rogue DHCP servers, and what is
+Option 82?</h3>
+<p>DHCP Snooping classifies switch ports as <strong>trusted</strong>
+(uplinks to legitimate DHCP servers) or <strong>untrusted</strong>
+(access ports), dropping any DHCPOFFER or DHCPACK arriving on untrusted
+ports while building a binding database (MAC + IP + VLAN + Port).
+<strong>Option 82 (DHCP Relay Agent Information)</strong> inserts
+switch/port metadata into relayed DHCP requests; if an upstream relay
+sees Option 82 from an untrusted source with giaddr=0.0.0.0, it drops
+the packet unless configured to trust it.</p>
+<h3
+id="q73-what-happens-during-arp-flux-on-multi-homed-linuxunix-servers-and-how-does-it-affect-switching">Q73:
+What happens during ARP Flux on multi-homed Linux/Unix servers, and how
+does it affect switching?</h3>
+<p>When a host has multiple NICs in the same subnet, Linux by default
+responds to ARP requests for any local IP on any interface, causing
+upstream switches to map multiple IPs to the same MAC or flap MAC
+entries across ports. Fix this on the host using arp_ignore=1 and
+arp_announce=2, or place each NIC in a separate VLAN/subnet.</p>
+<h3 id="q74-compare-span-rspan-and-erspan-for-packet-capture.">Q74:
+Compare SPAN, RSPAN, and ERSPAN for packet capture.</h3>
+<ul>
+<li><strong>SPAN:</strong> Mirrors traffic from source ports/VLANs to a
+destination analyzer port on the <strong>same local
+switch</strong>.</li>
+<li><strong>RSPAN:</strong> Carries mirrored traffic across Layer 2
+trunks to a remote switch using a dedicated <strong>RSPAN</strong>
+<strong>VLAN</strong> (MAC learning disabled).</li>
+<li><strong>ERSPAN:</strong> Encapsulates mirrored packets inside
+<strong>GRE tunnels</strong> so traffic can be routed across any Layer 3
+IP network to a centralized packet analyzer.</li>
+</ul>
+<h3 id="q75-what-is-gracefully-restart-nsfgr-in-routing-protocols">Q75:
+What is Gracefully Restart (NSF/GR) in routing protocols?</h3>
+<p>Non-Stop Forwarding (NSF) / Graceful Restart allows a router's
+<strong>data plane</strong> to continue forwarding packets using
+existing FIB entries while its <strong>control plane</strong> restarts
+or fails over to a redundant supervisor. Neighboring routers temporarily
+retain stale routes instead of tearing down adjacencies and triggering
+network-wide reconvergence.</p>
+<h3
+id="q76-how-does-segment-routing-sr-mpls-srv6-simplify-networks-compared-to-ldp-and-rsvp-te">Q76:
+How does Segment Routing (SR-MPLS / SRv6) simplify networks compared to
+LDP and RSVP-TE?</h3>
+<p>Segment Routing eliminates separate label distribution signaling
+protocols like <strong>LDP</strong> and <strong>RSVP-TE</strong> by
+encoding forwarding instructions (Segments/SIDs) directly into IGP
+extensions (<strong>OSPF</strong> or <strong>IS-IS</strong>) and BGP.
+The ingress node imposes an ordered list of Segment IDs in the packet
+header, removing per-flow state from transit core routers and enabling
+native <strong>TI-LFA (Topology-Independent Loop-Free
+Alternate)</strong> sub-50ms fast reroute.</p>
+<h3
+id="q77-explain-prefix-sid-vs.-adjacency-sid-in-segment-routing.">Q77:
+Explain Prefix-SID vs. Adjacency-SID in Segment Routing.</h3>
+<ul>
+<li><strong>Prefix-SID:</strong> A globally unique segment ID assigned
+to a node's loopback IP prefix, instructing transit routers to forward
+packets along the shortest ECMP-aware IGP path to that node.</li>
+<li><strong>Adjacency-SID:</strong> A locally significant segment ID
+representing a specific outgoing link/neighbor on a router, allowing
+traffic engineering controllers to steer packets across strict,
+non-shortest-path links.</li>
+</ul>
+<h3
+id="q78-what-is-ti-lfa-topology-independent-loop-free-alternate">Q78:
+What is TI-LFA (Topology-Independent Loop-Free Alternate)?</h3>
+<p>TI-LFA uses Segment Routing repair lists (Node-SIDs and
+Adjacency-SIDs) to pre-compute a guaranteed <strong>post-convergence
+backup path</strong> for any link or node failure, regardless of network
+topology. Unlike classic LFA or Remote LFA, TI-LFA achieves <strong>100%
+topology coverage</strong> with sub-50ms failover without needing
+targeted LDP sessions.</p>
+<figure>
+<img src="../assets/img/rs-fig10.webp"
+alt="Figure 10: TI-LFA repair list along the post-convergence path." />
+<figcaption aria-hidden="true">Figure 10: TI-LFA repair list along the
+post-convergence path.</figcaption>
+</figure>
+<h3
+id="q79-how-does-evpn-active-active-multi-homing-work-using-ethernet-segments-esi">Q79:
+How does EVPN Active-Active Multi-Homing work using Ethernet Segments
+(ESI)?</h3>
+<p>When a server or downstream switch connects to two or more Leaf
+switches via an LACP port-channel, all participating Leafs are
+configured with the exact same <strong>10-byte Ethernet Segment
+Identifier (ESI)</strong>. Leafs advertise <strong>EVPN Type-1 (Ethernet
+Auto-Discovery)</strong> and <strong>Type-4 (Ethernet Segment)</strong>
+routes so remote VTEPs can load-balance traffic across all Leafs serving
+that ESI, while <strong>Designated Forwarder</strong>
+<strong>(DF)</strong> election ensures only one Leaf forwards BUM
+traffic to the host to prevent duplicates.</p>
+<figure>
+<img src="../assets/img/rs-fig11.webp"
+alt="Figure 11: EVPN all-active multi-homing with an Ethernet Segment (ESI)." />
+<figcaption aria-hidden="true">Figure 11: EVPN all-active multi-homing
+with an Ethernet Segment (ESI).</figcaption>
+</figure>
+<h3 id="q80-explain-split-horizon-filtering-in-evpn-multi-homing.">Q80:
+Explain Split-Horizon filtering in EVPN multi-homing.</h3>
+<p>In an active-active EVPN multi-homed setup, if a host sends a
+broadcast frame to Leaf-1, Leaf-1 replicates it to Leaf-2 over the VXLAN
+fabric. Leaf-2 inspects the encapsulated <strong>ESI label</strong> (or
+source VTEP/ESI mapping) and blocks the frame from exiting back down the
+same Ethernet Segment toward the originating host, preventing Layer 2
+loops without STP.</p>
+<h3
+id="q81-compare-symmetric-irb-and-asymmetric-irb-in-vxlan-evpn-routing.">Q81:
+Compare Symmetric IRB and Asymmetric IRB in VXLAN EVPN routing.</h3>
+<ul>
+<li><strong>Asymmetric IRB:</strong> Routing happens only on the
+<strong>ingress VTEP</strong>; the ingress VTEP must host both the
+source and destination VLANs/VNIs, and traffic travels across the fabric
+bridged inside the destination L2 VNI.</li>
+<li><strong>Symmetric IRB:</strong> Routing happens on
+<strong>both</strong> the ingress and egress VTEPs using a dedicated
+<strong>Layer 3</strong> <strong>VNI (L3VNI)</strong> per tenant VRF.
+Ingress VTEPs only need to configure VLANs/VNIs for locally attached
+hosts, making Symmetric IRB far more scalable for large multi-tenant
+data centers.</li>
+</ul>
+<figure>
+<img src="../assets/img/rs-fig12.webp"
+alt="Figure 12: Symmetric IRB: route at the ingress leaf, route again at the egress leaf." />
+<figcaption aria-hidden="true">Figure 12: Symmetric IRB: route at the
+ingress leaf, route again at the egress leaf.</figcaption>
+</figure>
+<h3
+id="q82-what-is-arp-suppression-in-an-evpn-fabric-and-how-does-it-reduce-bum-traffic">Q82:
+What is ARP Suppression in an EVPN fabric, and how does it reduce BUM
+traffic?</h3>
+<p>Each VTEP caches host MAC-to-IP bindings learned via local ARP
+snooping and remote <strong>EVPN Type-2</strong> routes. When a local
+host sends an ARP broadcast request, the local VTEP intercepts it and
+replies directly with a <strong>proxy ARP unicast response</strong> if
+the target MAC is in its cache, eliminating broadcast ARP flooding
+across the spine-leaf fabric.</p>
+<h3
+id="q83-explain-the-difference-between-llq-low-latency-queueing-and-cbwfq.">Q83:
+Explain the difference between LLQ (Low Latency Queueing) and
+CBWFQ.</h3>
+<ul>
+<li><strong>CBWFQ (Class-Based Weighted Fair Queueing):</strong>
+Guarantees minimum bandwidth shares to different traffic classes during
+congestion using separate queues, preventing starvation.</li>
+<li><strong>LLQ:</strong> Adds a <strong>strict priority queue
+(PQ)</strong> on top of CBWFQ for delay-sensitive traffic like VoIP
+(EF), servicing the priority queue first while policing it during
+congestion so voice cannot starve control or data queues.</li>
+</ul>
+<h3
+id="q84-how-does-dscp-map-to-layer-2-cos-802.1p-and-what-happens-across-a-routed-boundary">Q84:
+How does DSCP map to Layer 2 CoS (802.1p), and what happens across a
+routed boundary?</h3>
+<p>Layer 2 802.1Q headers carry a 3-bit <strong>CoS (0–7)</strong> field
+that disappears whenever a router strips the Ethernet header at a Layer
+3 hop. Therefore, edge switches trust or mark the <strong>6-bit
+DSCP</strong> value inside the persistent IP header (for example, DSCP
+EF 46 maps to CoS 5, and AF41 34 maps to CoS 4), allowing end-to-end QoS
+consistency across routed hops.</p>
+<h3
+id="q85-what-are-microbursts-and-why-can-a-link-show-20-average-utilization-yet-still-drop-packets">Q85:
+What are microbursts, and why can a link show 20% average utilization
+yet still drop packets?</h3>
+<p>Monitoring tools average interface traffic over 30-second or 5-minute
+polling intervals, masking sub-millisecond traffic spikes (microbursts)
+caused by storage replication, TCP bursts, or incast traffic on
+high-speed links. Even at 20% average utilization, a 1-millisecond burst
+exceeding 100% line rate overflows shallow switch egress buffers and
+causes tail drops—detectable via hardware queue drop counters rather
+than SNMP averages.</p>
+<h3
+id="q86-compare-voq-virtual-output-queueing-and-traditional-shared-buffer-ingressegress-queueing.">Q86:
+Compare VoQ (Virtual Output Queueing) and traditional shared-buffer
+ingress/egress queueing.</h3>
+<p>In traditional switches, congested egress ports can cause
+<strong>Head-of-Line (HoL) Blocking</strong> at ingress buffers,
+delaying packets destined for uncongested ports. <strong>VoQ</strong>
+creates dedicated queues at the <strong>ingress</strong> pipeline for
+each egress port across the switch fabric, ensuring congestion on one
+destination port never blocks traffic headed to healthy ports.</p>
+<h3
+id="q87-compare-netconf-restconf-and-gnmi-in-modern-network-automation.">Q87:
+Compare NETCONF, RESTCONF, and gNMI in modern network automation.</h3>
+<ul>
+<li><strong>NETCONF:</strong> Uses XML encoding over SSH (port 830) with
+transactional operations (&lt;edit-config&gt;, candidate/running
+datastores, commit/rollback).</li>
+<li><strong>RESTCONF:</strong> Provides an HTTP/HTTPS RESTful API using
+JSON or XML encoding to manipulate YANG data models without full
+transactional locking.</li>
+<li><strong>gNMI (gRPC Network Management Interface):</strong> Uses
+HTTP/2 and Protocol Buffers for high-performance configuration
+management and <strong>model-driven streaming telemetry</strong>
+(pushing real-time state updates instead of slow SNMP polling).</li>
+</ul>
+<div class="update">
+<p>gNMI also provides <strong>Subscribe</strong> (streaming telemetry:
+sample, on-change, target-defined) and pairs with <strong>gNOI</strong>
+for operational actions (reboot, file transfer) and
+<strong>OpenConfig</strong> models. Streaming telemetry has largely
+replaced SNMP polling for performance data. NETCONF locks datastores and
+supports confirmed commit.</p>
+</div>
+<h3
+id="q88-what-is-a-yang-data-model-and-why-is-it-critical-for-multi-vendor-automation">Q88:
+What is a YANG data model, and why is it critical for multi-vendor
+automation?</h3>
+<p><strong>YANG</strong> (RFC 7950) is a structured data modeling
+language that defines the hierarchy, data types, and constraints of
+configuration (config true) and operational state (config false) data.
+It enables deterministic, vendor-neutral (e.g., OpenConfig) validation
+and automation via NETCONF, RESTCONF, and gNMI without brittle CLI
+screen-scraping.</p>
+<h3
+id="q89-explain-idempotency-in-network-automation-tools-like-ansible-or-terraform.">Q89:
+Explain idempotency in network automation tools like Ansible or
+Terraform.</h3>
+<p><strong>Idempotency</strong> guarantees that running an automation
+playbook or configuration template multiple times produces the exact
+same end state on the network device without duplicating entries or
+triggering unnecessary service disruptions after the desired state is
+already achieved.</p>
+<h3
+id="q90-a-company-acquires-another-firm-with-overlapping-10.10.0.016-ip-space.-how-do-you-interconnect-both-networks-without-immediate-re-iping">Q90:
+A company acquires another firm with overlapping 10.10.0.0/16 IP space.
+How do you interconnect both networks without immediate re-IPing?</h3>
+<p>Use <strong>VRFs</strong> combined with <strong>Dual-NAT (twice NAT /
+bidirectional NAT)</strong> on boundary routers or firewalls:</p>
+<ol type="1">
+<li><p>Place Company A and Company B into separate VRFs (VRF_A and
+VRF_B).</p></li>
+<li><p>Translate Company A's 10.10.0.0/16 into a unique transit pool
+(e.g., 172.30.0.0/16) when entering</p></li>
+</ol>
+<p>VRF_B, and translate Company B's 10.10.0.0/16 into 172.31.0.0/16 when
+entering VRF_A, updating internal DNS views to return the translated
+addresses.</p>
+<h3
+id="q91-how-do-you-achieve-deterministic-activebackup-wan-failover-with-bgp-across-two-different-isps">Q91:
+How do you achieve deterministic active/backup WAN failover with BGP
+across two different ISPs?</h3>
+<ul>
+<li><strong>Outbound control:</strong> Set higher <strong>Local
+Preference</strong> (e.g., 200 vs. 100) on routes received from the
+primary ISP and advertise a default route into the internal IGP via
+primary edge routers.</li>
+<li><strong>Inbound control:</strong> Advertise <strong>more specific
+prefixes</strong> (e.g., /24s) to the primary ISP and only the
+<strong>aggregate summary</strong> (e.g., /22) to the backup ISP (using
+AS-Path prepending as a secondary hint), because longest-prefix match
+always wins globally regardless of ISP Local Preference.</li>
+</ul>
+<h3
+id="q92-why-would-you-use-bgp-route-origin-validation-rpki-on-an-internet-edge-router">Q92:
+Why would you use BGP Route Origin Validation (RPKI) on an internet edge
+router?</h3>
+<p><strong>RPKI (Resource Public Key Infrastructure)</strong>
+cryptographically binds IP prefixes to authorized origin ASNs via
+<strong>Route Origin Authorizations (ROAs)</strong>. Edge routers
+validate received BGP prefixes against a local RPKI cache and drop
+<strong>Invalid</strong> announcements, protecting the network from
+accidental BGP route leaks and malicious prefix hijacks.</p>
+<h3
+id="q93-what-happens-when-a-switch-tcam-table-becomes-full-and-how-does-it-impact-forwarding">Q93:
+What happens when a switch TCAM table becomes full, and how does it
+impact forwarding?</h3>
+<p>When the <strong>Ternary Content-Addressable Memory (TCAM)</strong>
+runs out of space for ACLs, QoS rules, or L3 routes, new entries fail to
+program in hardware. Depending on platform defaults, traffic matching
+overflowed entries is either <strong>punted to the CPU</strong> (causing
+severe latency and CPU spikes) or <strong>dropped/bypassed</strong>
+(potentially breaking security policies).</p>
+<h3
+id="q94-explain-control-plane-vs.-data-plane-loop-prevention-in-mpls-l3vpns-when-a-customer-site-is-dual-homed-soo.">Q94:
+Explain Control-Plane vs. Data-Plane loop prevention in MPLS L3VPNs when
+a customer site is dual-homed (SoO).</h3>
+<p>When a customer site connects to two PE routers running BGP, standard
+AS-Path loop prevention fails if as-override is enabled or if both sites
+share the same ASN. Configuring <strong>Site of Origin (SoO)</strong>—an
+extended BGP community tagging routes from a specific customer
+site—instructs the peer PE router not to advertise those routes back
+into the same site, preventing routing loops.</p>
+<h3 id="q95-how-does-macsec-ieee-802.1ae-differ-from-ipsec">Q95: How
+does MACsec (IEEE 802.1AE) differ from IPsec?</h3>
+<ul>
+<li><strong>MACsec:</strong> Encrypts and authenticates frames at
+<strong>Layer 2</strong> hop-by-hop across Ethernet links (including
+ARP, LLDP, and L3 headers) at full line rate in switch/router PHY
+hardware using <strong>MKA (MACsec Key</strong>
+<strong>Agreement)</strong>.</li>
+<li><strong>IPsec:</strong> Encrypts packets at <strong>Layer 3</strong>
+end-to-end across routed IP networks (including the internet), leaving
+outer IP headers unencrypted for routing.</li>
+</ul>
+<h3
+id="q96-why-do-you-configure-ip-ospf-network-point-to-point-on-ethernet-links-connecting-only-two-routers">Q96:
+Why do you configure ip ospf network point-to-point on Ethernet links
+connecting only two routers?</h3>
+<p>On default broadcast Ethernet interfaces, OSPF elects a <strong>DR
+and BDR</strong>, adding unnecessary wait timers (Wait Timer = Dead
+Timer, 40 seconds) during convergence and generating extra Type-2
+Network LSAs. Setting point-to-point skips DR/BDR election, speeds up
+adjacency formation, and trims LSDB size.</p>
+<h3
+id="q97-what-is-bgp-add-path-and-why-is-it-needed-when-using-route-reflectors">Q97:
+What is BGP Add-Path, and why is it needed when using Route
+Reflectors?</h3>
+<p>By default, a Route Reflector advertises only its <strong>single best
+path</strong> per prefix to clients, hiding redundant exit points and
+preventing ECMP load-balancing or fast failover (BGP PIC) on edge
+routers. <strong>BGP Add-Path</strong> <strong>(RFC 7911)</strong>
+attaches a unique <strong>Path Identifier</strong> to each NLRI,
+allowing RRs to advertise multiple diverse paths for the same prefix
+simultaneously.</p>
+<div class="update">
+<p>RFC 7911 identifies each path with a Path ID; vendors let you
+advertise 'best N' or 'all paths within a metric'. It is the enabling
+feature for BGP PIC edge on route-reflector designs.</p>
+</div>
+<h3
+id="q98-how-do-you-safely-perform-a-hitless-software-upgrade-issu-or-maintenance-drain-on-a-core-router">Q98:
+How do you safely perform a hitless software upgrade (ISSU) or
+maintenance drain on a core router?</h3>
+<ol type="1">
+<li>Activate <strong>BGP Graceful Shutdown (g-shut community
+65535:0)</strong> or lower Local Preference / raise</li>
+</ol>
+<p>IGP metric (max-metric router-lsa in OSPF, set-overload-bit in IS-IS)
+so peers gracefully shift traffic away before sessions drop.</p>
+<ol start="2" type="1">
+<li><p>Verify traffic counters drop to zero on transit
+interfaces.</p></li>
+<li><p>Perform the upgrade/reload, confirm control-plane convergence and
+FIB sync, and restore normal</p></li>
+</ol>
+<p>metrics.</p>
+<h3
+id="q99-what-is-the-difference-between-a-stateful-firewall-failover-and-an-fhrp-hsrpvrrp-failover">Q99:
+What is the difference between a stateful firewall failover and an FHRP
+(HSRP/VRRP) failover?</h3>
+<p>FHRP only migrates a <strong>virtual gateway IP and MAC</strong> at
+Layer 2/3 without awareness of Layer 4–7 connection tables. Stateful
+firewall HA pairs synchronize <strong>active session tables, TCP
+sequence</strong> <strong>numbers, and NAT translations</strong> over a
+dedicated state link so existing TCP/UDP sessions survive failover
+without resetting.</p>
+<h3
+id="q100-when-designing-a-greenfield-enterprise-campus-network-today-what-are-the-core-architectural-pillars-you-enforce">Q100:
+When designing a greenfield enterprise campus network today, what are
+the core architectural pillars you enforce?</h3>
+<ul>
+<li><strong>Layer 3 Routed Access or Spine-Leaf / SD-Access
+underlay:</strong> Eliminate spanning-tree blocked links and minimize
+Layer 2 failure domains.</li>
+<li><strong>Redundant Core &amp; Dual-Homed Uplinks:</strong> Use ECMP
+routing, BFD, and sub-second convergence protocols.</li>
+<li><strong>Zero-Trust Access Edge:</strong> Enforce
+<strong>802.1X</strong>, <strong>MACsec</strong>, <strong>DHCP
+Snooping</strong>, <strong>DAI</strong>, <strong>IPv6 RA Guard</strong>,
+and micro-segmentation (VRFs / SGTs).</li>
+<li><strong>Automation &amp; Observability:</strong> Standardize
+configurations via YANG/API templates and monitor health using streaming
+telemetry, NetFlow/IPFIX, and synthetic SLA probes.</li>
+</ul>
+<h3 id="n1-compare-rstp-and-mst-and-when-would-you-use-each">N1: Compare
+RSTP and MST, and when would you use each?</h3>
+<p><strong>Rapid PVST+</strong> runs one RSTP instance per VLAN (easy,
+load balances by VLAN root, but one instance per VLAN consumes CPU and
+BPDUs). <strong>MST (802.1s)</strong> maps groups of VLANs to a small
+number of instances, scaling to thousands of VLANs; all switches in a
+region must share name, revision and VLAN-to-instance mapping, otherwise
+they fall out of the region. Interop: MST can interoperate with PVST+
+via the CST (instance 0). Use Rapid PVST+ for small to mid campuses, MST
+at scale or in multi-vendor networks.</p>
+<h3
+id="n2-which-stp-protection-features-do-you-deploy-on-access-distribution-and-core-ports">N2:
+Which STP protection features do you deploy on access, distribution and
+core ports?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>Where</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PortFast + BPDU Guard</td>
+<td>Access ports</td>
+<td>Edge port forwards immediately; err-disables if a BPDU arrives</td>
+</tr>
+<tr class="even">
+<td>Root Guard</td>
+<td>Ports that must never become root-facing</td>
+<td>Blocks superior BPDUs (root-inconsistent)</td>
+</tr>
+<tr class="odd">
+<td>Loop Guard</td>
+<td>Non-designated links</td>
+<td>Prevents a blocking port from moving to forwarding when BPDUs
+stop</td>
+</tr>
+<tr class="even">
+<td>UDLD</td>
+<td>Fibre links</td>
+<td>Detects unidirectional links</td>
+</tr>
+<tr class="odd">
+<td>BPDU Filter</td>
+<td>Rare</td>
+<td>Suppresses BPDUs; dangerous if misused</td>
+</tr>
+</tbody>
+</table>
+<p>The combination of BPDU guard on edge and root guard toward other
+switches is the baseline.</p>
+<h3
+id="n3-how-do-802.1x-mab-and-dynamic-vlan-or-sgt-assignment-work-in-a-campus">N3:
+How do 802.1X, MAB and dynamic VLAN or SGT assignment work in a
+campus?</h3>
+<p>A supplicant authenticates through the switch (authenticator) to
+RADIUS (for example ISE or ClearPass) using EAP; devices without a
+supplicant fall back to <strong>MAC Authentication Bypass</strong>. The
+server returns authorisation: VLAN, downloadable ACL, or a
+<strong>Security Group Tag</strong> (TrustSec / SD-Access) enforced
+downstream. Use open or low-impact mode during rollout, critical VLAN
+for RADIUS failure, and MACsec for link encryption.</p>
+<h3
+id="n4-how-does-dhcp-snooping-interact-with-dynamic-arp-inspection-and-ip-source-guard">N4:
+How does DHCP Snooping interact with Dynamic ARP Inspection and IP
+Source Guard?</h3>
+<p>DHCP Snooping builds a binding table (MAC, IP, VLAN, port) from
+trusted-server replies; <strong>DAI</strong> validates ARP packets
+against it; <strong>IP Source Guard</strong> filters traffic whose
+source IP/MAC do not match the binding. Trust uplinks and DHCP server
+ports only, rate-limit DHCP/ARP on access ports, and for static hosts
+add static bindings. In EVPN fabrics ARP suppression and anycast gateway
+partly replace this.</p>
+<h3
+id="n5-what-is-segment-routing-traffic-engineering-sr-te-and-how-does-a-policy-get-steered">N5:
+What is Segment Routing Traffic Engineering (SR-TE) and how does a
+policy get steered?</h3>
+<p>An SR policy is identified by (headend, color, endpoint) and holds
+one or more candidate paths (explicit segment lists or dynamic paths
+computed by the headend or a PCE based on an optimisation objective such
+as IGP, TE or latency, with constraints like affinity). BGP routes
+carrying a <strong>color extended</strong> <strong>community</strong>
+are steered into the matching policy (automated steering). The packet
+carries the segment list (labels in SR-MPLS, SIDs in SRv6) so the core
+holds no per-flow state.</p>
+<h3 id="n6-what-is-flex-algo-and-how-does-it-differ-from-rsvp-te">N6:
+What is Flex-Algo and how does it differ from RSVP-TE?</h3>
+<p>Flexible Algorithm lets operators define IGP algorithms (128-255)
+with their own metric type (IGP, TE, delay) and constraints; each router
+that participates computes a separate SPF and gets its own Prefix-SID
+per algorithm. Traffic is steered with a single SID, for example
+low-latency plane vs cost plane, without per-LSP signalling. RSVP-TE
+keeps per-flow state and supports bandwidth reservation; SR-TE with
+Flex-Algo is stateless and simpler to scale.</p>
+<h3 id="n7-what-is-srv6-usid-and-why-is-it-used">N7: What is SRv6 uSID
+and why is it used?</h3>
+<p>SRv6 puts SIDs in an IPv6 Segment Routing Header, which is large when
+many segments are needed. <strong>uSID</strong>
+<strong>(micro-SID)</strong> compresses several 16-bit micro-segments
+into one 128-bit IPv6 address, so a 6-hop path fits in the destination
+address with no SRH overhead. It keeps SRv6's service programmability
+(L3VPN, EVPN) while reducing header size.</p>
+<h3
+id="n8-how-do-you-migrate-an-mpls-ldp-network-to-segment-routing">N8:
+How do you migrate an MPLS LDP network to Segment Routing?</h3>
+<ol type="1">
+<li><p>Enable SR in the IGP (OSPF/IS-IS) with an SRGB and Prefix-SIDs on
+loopbacks.</p></li>
+<li><p>Run <strong>SR and LDP in parallel</strong>; use the SR-LDP
+mapping server and <code>segment-routing mpls sr-prefer</code>
+to</p></li>
+</ol>
+<p>prefer SR labels once validated.</p>
+<ol start="3" type="1">
+<li><p>Enable TI-LFA and microloop avoidance.</p></li>
+<li><p>Move services (L3VPN, EVPN) over SR, then remove LDP and
+RSVP-TE.</p></li>
+</ol>
+<p>Keep MTU and label stack depth (MSD) limits of hardware in mind.</p>
+<h3 id="n9-how-does-evpn-multi-site-dci-extend-vxlan-fabrics">N9: How
+does EVPN Multi-Site / DCI extend VXLAN fabrics?</h3>
+<p>Each site runs its own VXLAN-EVPN fabric; <strong>border gateways
+(BGWs)</strong> terminate the intra-site VXLAN and re-originate
+inter-site VXLAN and EVPN routes, so there is one large fault domain
+broken into several small ones. Features: per-site BGP ASNs with eBGP
+between sites, anycast BGW, split-horizon and designated forwarder
+election for BUM, and flood control. Alternatives are Layer 2 DCI
+(vPC/OTV legacy) or Layer 3 DCI with stretched VNI avoidance.</p>
+<h3
+id="n10-how-do-evpn-route-type-1-and-type-4-support-multi-homing-and-what-are-the-df-election-options">N10:
+How do EVPN route type 1 and type 4 support multi-homing, and what are
+the DF election options?</h3>
+<p>Type 1 (Ethernet A-D) per ES/per EVI provides <strong>mass
+withdraw</strong> (a link failure removes thousands of MACs with one
+route) and aliasing (load-balancing to all PEs of an ES); Type 4
+(Ethernet Segment) discovers the PEs on an ES to elect a
+<strong>Designated Forwarder</strong> for BUM traffic (modulo or
+preference-based per RFC 8584). Type 2 carries MAC/IP with the ESI so
+remote VTEPs know the ES.</p>
+<h3 id="n11-when-would-you-choose-is-is-over-ospf-in-a-design">N11: When
+would you choose IS-IS over OSPF in a design?</h3>
+<p>IS-IS runs directly over L2 (CLNS) so it is independent of IP
+addressing, supports one protocol for IPv4 and IPv6 natively, has a
+simpler flat TLV extension model (SR, TE, flex-algo), and two-level
+hierarchy that scales well in large SP cores. OSPF has stronger
+enterprise familiarity and stub/NSSA options for redistribution. In SP
+and hyperscale cores IS-IS is common; enterprises mostly use OSPF.</p>
+<h3
+id="n12-how-does-bgp-labeled-unicast-bgp-lu-support-seamless-mpls">N12:
+How does BGP Labeled Unicast (BGP-LU) support seamless MPLS?</h3>
+<p>BGP-LU (RFC 8277) distributes loopback prefixes with MPLS labels
+across IGP domains, so access, aggregation and core areas can stay as
+separate small IGP domains while end-to-end LSPs exist between PEs.
+Border routers re-advertise with next-hop-self and swap labels. SR-MPLS
+with BGP-LU or SR-PCE inter-domain paths is the modern replacement.</p>
+<h3 id="n13-compare-pim-sm-pim-ssm-and-bidirectional-pim.">N13: Compare
+PIM-SM, PIM-SSM and Bidirectional PIM.</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Tree</th>
+<th>Needs RP</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PIM-SM</td>
+<td>Shared (*,G) then SPT (S,G)</td>
+<td>Yes</td>
+<td>General ASM</td>
+</tr>
+<tr class="even">
+<td>PIM-SSM (232/8)</td>
+<td>Only (S,G) with IGMPv3/MLDv2</td>
+<td>No</td>
+<td>Known sources, simplest and most secure</td>
+</tr>
+<tr class="odd">
+<td>BIDIR-PIM</td>
+<td>Shared bidirectional (*,G)</td>
+<td>Yes (RPL)</td>
+<td>Many-to-many with many sources, low state</td>
+</tr>
+</tbody>
+</table>
+<p>SSM removes RP failure and source discovery issues; use it when
+applications support IGMPv3.</p>
+<h3 id="n14-how-is-multicast-delivered-in-a-vxlan-evpn-fabric">N14: How
+is multicast delivered in a VXLAN-EVPN fabric?</h3>
+<p>Overlay BUM and multicast use either <strong>underlay
+multicast</strong> (PIM BiDir or SM, one group per VNI or shared) or
+<strong>ingress/head-end replication</strong> (the source VTEP unicasts
+copies to each remote VTEP learned through Type-3 routes). Head-end
+replication needs no multicast underlay but costs bandwidth; with
+<strong>IGMP</strong> <strong>snooping and EVPN Type-6/7/8</strong>
+(selective multicast), only interested VTEPs receive the traffic.</p>
+<h3
+id="n15-how-do-you-migrate-to-ipv6-and-which-transition-mechanisms-are-in-use-today">N15:
+How do you migrate to IPv6 and which transition mechanisms are in use
+today?</h3>
+<p>Dual stack remains the baseline. For IPv4-only destinations from
+IPv6-only networks use <strong>NAT64 + DNS64</strong>, or
+<strong>464XLAT (CLAT)</strong> on mobile devices; IPv6-only data centre
+fabrics are common in hyperscale. Tunnelling (6rd, 6in4) is legacy. Plan
+addressing (/48 per site, /64 per VLAN), first-hop security (RA Guard,
+DHCPv6 Guard, ND inspection) and monitoring for both stacks.</p>
+<h3
+id="n16-what-are-pfc-ecn-and-dcqcn-and-why-do-they-matter-for-lossless-ethernet-rocev2">N16:
+What are PFC, ECN and DCQCN, and why do they matter for lossless
+Ethernet (RoCEv2)?</h3>
+<p><strong>PFC (802.1Qbb)</strong> pauses a single priority class to
+avoid drops, but can cause head-of-line blocking or deadlocks if
+overused; <strong>ECN</strong> marks packets (CE) when queues build so
+endpoints slow down before drops; <strong>DCQCN</strong> is the RoCE
+congestion-control algorithm using ECN feedback (CNP). Typical design:
+ECN as the primary tool, PFC as a safety net, with WRED/ECN thresholds
+tuned per queue and a watchdog for PFC storms.</p>
+<h3
+id="n17-how-do-you-design-a-qos-policy-for-voice-video-and-critical-data-on-a-campus-and-wan">N17:
+How do you design a QoS policy for voice, video and critical data on a
+campus and WAN?</h3>
+<p>Classify and mark at the edge (trust boundary: IP phones, not PCs),
+map DSCP: EF (voice) to priority queue with a policer, AF41 (video) to a
+bandwidth class, AF21 to critical data, CS1 scavenger, default
+best-effort. On the WAN <strong>shape to the circuit rate</strong> with
+hierarchical policy (parent shaper, child queues), apply WRED on data
+classes, and re-mark at the service-provider handoff according to the SP
+class model.</p>
+<h3
+id="n18-what-is-model-driven-telemetry-and-how-does-it-differ-from-snmp">N18:
+What is model-driven telemetry and how does it differ from SNMP?</h3>
+<p>Devices <strong>stream</strong> YANG-modelled data via gNMI/gRPC (or
+NETCONF notifications) either periodically or on change, encoded in
+protobuf/JSON at high resolution (seconds or less). SNMP polls MIBs at
+minute-scale intervals with limited scalability. A typical stack: gNMI
+collector (Telegraf/gnmic) -&gt; time-series database
+(Prometheus/InfluxDB) -&gt; Grafana alerts.</p>
+<h3
+id="n19-how-do-you-build-a-network-cicd-pipeline-with-validation">N19:
+How do you build a network CI/CD pipeline with validation?</h3>
+<p>Source of truth (NetBox/Nautobot) + templates (Jinja2) generate
+configs; a Git merge request triggers linting, <strong>Batfish</strong>
+(offline config analysis: reachability, ACL, BGP session checks),
+<strong>pyATS/Genie</strong> or containerlab/CML tests in a virtual
+topology, then a controlled deployment with Ansible/Nornir/Terraform and
+post-checks (gNMI state compare) and an automatic rollback path. Changes
+move from lab to canary site to production.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

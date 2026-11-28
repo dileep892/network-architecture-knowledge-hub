@@ -1,0 +1,985 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Wireless &amp; Multicast Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Wi-Fi/RF fundamentals, WLAN architecture, security, IGMP, PIM and RPs."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/wireless.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/wireless">Open the interactive version</a> · <a href="../">Home</a></p><h1>Wireless &amp; Multicast</h1><p>Wi-Fi/RF fundamentals, WLAN architecture, security, IGMP, PIM and RPs.</p>
+<h3 id="q1-explain-how-wi-fi-medium-access-works-csmaca-and-dcf.">Q1:
+Explain how Wi-Fi medium access works (CSMA/CA and DCF).</h3>
+<p>Wi-Fi uses <strong>CSMA/CA</strong> because a station cannot detect
+collisions while transmitting. Under the Distributed Coordination
+Function (DCF) a station senses the channel; if idle for DIFS it waits a
+random <strong>back-off</strong> number of slots, then transmits. The
+receiver replies with an <strong>ACK</strong> after SIFS (shorter than
+DIFS, so ACKs win the medium). No ACK means retry with a doubled
+contention window.</p>
+<p>Optional <strong>RTS/CTS</strong> reserves the medium and mitigates
+the <strong>hidden node</strong> problem. Because Wi-Fi is half duplex
+and contention-based, throughput falls as clients and co-channel
+neighbours increase; <strong>airtime</strong>, not bandwidth, is the
+scarce resource. EDCA adds four access categories (voice, video, best
+effort, background) for QoS.</p>
+<figure>
+<img src="../assets/img/wireless-fig1.webp"
+alt="Figure 1: Wi-Fi medium access: sense, back off, transmit, ACK." />
+<figcaption aria-hidden="true">Figure 1: Wi-Fi medium access: sense,
+back off, transmit, ACK.</figcaption>
+</figure>
+<h3 id="q2-compare-802.11n-ac-ax-wi-fi-4-5-66e-and-be-wi-fi-7.">Q2:
+Compare 802.11n, ac, ax (Wi-Fi 4, 5, 6/6E) and be (Wi-Fi 7).</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Generation</th>
+<th>Bands</th>
+<th>Max channel</th>
+<th>Key features</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Wi-Fi 4 (11n)</td>
+<td>2.4 / 5</td>
+<td>40 MHz</td>
+<td>MIMO, 64-QAM</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi 5 (11ac)</td>
+<td>5</td>
+<td>160 MHz</td>
+<td>256-QAM, downlink MU-MIMO</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi 6 (11ax)</td>
+<td>2.4 / 5</td>
+<td>160 MHz</td>
+<td>OFDMA, UL/DL MU-MIMO, 1024-QAM, BSS colouring, TWT</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi 6E</td>
+<td>+ 6 GHz</td>
+<td>160 MHz</td>
+<td>clean spectrum, WPA3 required</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi 7 (11be)</td>
+<td>2.4 / 5 / 6</td>
+<td>320 MHz</td>
+<td>4096-QAM, Multi-Link Operation, Multi-RU, preamble puncturing</td>
+</tr>
+</tbody>
+</table>
+<p>Headline speeds are theoretical; real throughput depends on spatial
+streams, client capability, RF quality and airtime.</p>
+<figure>
+<img src="../assets/img/wireless-fig2.webp"
+alt="Figure 2: Wi-Fi generations at a glance." />
+<figcaption aria-hidden="true">Figure 2: Wi-Fi generations at a
+glance.</figcaption>
+</figure>
+<h3
+id="q3-what-are-the-main-benefits-of-wi-fi-6-for-dense-environments">Q3:
+What are the main benefits of Wi-Fi 6 for dense environments?</h3>
+<p>Wi-Fi 6 focuses on <strong>efficiency</strong>, not just peak speed:
+<strong>OFDMA</strong> splits a channel into resource units so several
+clients (especially small packets such as IoT or voice) share one
+transmission; <strong>UL and DL MU-MIMO</strong>; <strong>BSS</strong>
+<strong>colouring</strong> lets stations ignore co-channel frames from
+distant cells; <strong>Target Wake Time</strong> schedules client
+sleep/wake to save battery and contention; 1024-QAM raises peak rate.
+Gains appear only when clients also support Wi-Fi 6.</p>
+<figure>
+<img src="../assets/img/wireless-fig3.webp"
+alt="Figure 3: Wi-Fi 6 efficiency features." />
+<figcaption aria-hidden="true">Figure 3: Wi-Fi 6 efficiency
+features.</figcaption>
+</figure>
+<h3 id="q4-what-is-new-in-wi-fi-7">Q4: What is new in Wi-Fi 7?</h3>
+<p><strong>Multi-Link Operation (MLO)</strong> lets a device use several
+bands/links simultaneously for higher throughput and lower latency;
+<strong>320 MHz</strong> channels in 6 GHz; <strong>4096-QAM</strong>;
+<strong>Multi-RU</strong> and preamble puncturing to use fragmented
+spectrum; improved scheduling for latency-sensitive traffic. It depends
+on 6 GHz availability and client support, and the design must provide
+wired uplinks of 2.5/5/10 Gbps (mGig) at the access layer.</p>
+<h3
+id="q5-what-are-the-2.4-ghz-5-ghz-and-6-ghz-bands-and-how-do-you-plan-channels">Q5:
+What are the 2.4 GHz, 5 GHz and 6 GHz bands and how do you plan
+channels?</h3>
+<p><strong>2.4 GHz:</strong> only three non-overlapping 20 MHz channels
+(1, 6, 11 in the US); long range, heavy interference (microwaves,
+Bluetooth). Use 20 MHz and consider turning many radios off or to 5 GHz
+in dense sites. <strong>5</strong> <strong>GHz:</strong> many channels;
+<strong>UNII-2/2e require DFS</strong> (radar detection, a radar hit
+forces a channel change); use 20 or 40 MHz in dense designs, 80 MHz only
+where spectrum is plentiful. <strong>6 GHz:</strong> up to 59 x 20 MHz
+channels in the US (5.925-7.125 GHz), no legacy devices, WPA3/OWE only.
+Plan channel reuse so co-channel cells are separated by at least one
+cell.</p>
+<figure>
+<img src="../assets/img/wireless-fig4.webp"
+alt="Figure 4: Channel planning across the three bands." />
+<figcaption aria-hidden="true">Figure 4: Channel planning across the
+three bands.</figcaption>
+</figure>
+<h3
+id="q6-what-is-co-channel-interference-vs-adjacent-channel-interference">Q6:
+What is co-channel interference vs adjacent-channel interference?</h3>
+<p><strong>Co-channel interference (CCI):</strong> APs on the same
+channel hear each other and <strong>share airtime</strong> (they defer,
+they do not corrupt each other), so too many same-channel APs reduces
+capacity. <strong>Adjacent-channel interference (ACI):</strong>
+overlapping partial channels (such as 2.4 GHz channels 1, 4, 8) corrupt
+frames and are far worse. Hence the 1/6/11 rule; and prefer controlled
+CCI over any ACI.</p>
+<h3 id="q7-what-rssi-and-snr-targets-do-you-design-for">Q7: What RSSI
+and SNR targets do you design for?</h3>
+<p>Common Cisco guidance: <strong>-67 dBm</strong> (or better) at the
+cell edge for voice/video and real-time apps, <strong>-72 dBm</strong>
+typical for data; <strong>SNR of at least 25 dB</strong> for voice (20
+dB for data); noise floor around -90 to -95 dBm; <strong>15-20% cell
+overlap</strong> for roaming. Always validate with a predictive plan and
+a post-install survey using the real client devices, since client
+antennas and transmit power are weaker than APs.</p>
+<h3
+id="q8-what-is-the-difference-between-a-site-survey-types-predictive-passive-active">Q8:
+What is the difference between a site survey types: predictive, passive,
+active?</h3>
+<p><strong>Predictive:</strong> software model of the floor plan,
+materials and AP placement before install. <strong>Passive:</strong> a
+walking survey that measures RSSI, SNR, channel and interference from
+APs without joining. <strong>Active:</strong> the surveyor client joins
+the SSID and measures throughput, latency and retries, validating real
+experience. Use predictive for BoM, then validate with passive plus
+active surveys. Tools: Ekahau, Hamina, Cisco Catalyst Center
+planning.</p>
+<h3 id="q9-what-is-airtime-fairness-and-why-disable-low-data-rates">Q9:
+What is airtime fairness and why disable low data rates?</h3>
+<p>A slow client (low data rate) occupies the channel for longer to send
+the same data, reducing everybody else's throughput. <strong>Disable low
+mandatory rates</strong> (for example 1, 2, 5.5, 11 Mbps on 2.4 GHz;
+6/9/12 on 5 GHz in dense sites) to shrink cell size, force sticky
+clients to roam and speed up beacons and multicast. Airtime fairness
+features try to give clients equal time rather than equal packets. Check
+legacy client needs before raising the minimum rate.</p>
+<h3 id="q10-what-are-mimo-mu-mimo-beamforming-and-spatial-streams">Q10:
+What are MIMO, MU-MIMO, beamforming and spatial streams?</h3>
+<p><strong>MIMO</strong> uses multiple antennas to send multiple
+<strong>spatial streams</strong> at once. <strong>Beamforming</strong>
+focuses energy toward a client by adjusting phase.
+<strong>MU-MIMO</strong> transmits to multiple clients simultaneously
+(downlink in Wi-Fi 5, both directions in Wi-Fi 6). Gains depend on
+client antenna count (most phones are 1x1 or 2x2) and on enough spatial
+separation of clients.</p>
+<h3
+id="q11-what-is-the-difference-between-a-bss-ess-ssid-bssid-and-ds">Q11:
+What is the difference between a BSS, ESS, SSID, BSSID and DS?</h3>
+<p>A <strong>BSS</strong> is an AP with its associated clients;
+<strong>BSSID</strong> is the AP radio's MAC (one per SSID per radio).
+An <strong>SSID</strong> is the network name. An <strong>ESS</strong> is
+multiple BSSs sharing an SSID connected by the <strong>distribution
+system</strong> (wired LAN), enabling roaming. An <strong>IBSS</strong>
+is ad-hoc (no AP).</p>
+<h3
+id="q12-what-does-dtim-do-and-how-does-it-affect-multicast-and-battery-life">Q12:
+What does DTIM do and how does it affect multicast and battery
+life?</h3>
+<p>APs buffer multicast/broadcast for power-saving clients and deliver
+it after a beacon that carries a <strong>DTIM</strong>. The DTIM period
+(every N beacons) is a trade-off: low values reduce multicast latency
+but wake clients more often; high values save battery but delay
+multicast (and break some applications). Typical setting: 1 or 2 for
+multicast apps.</p>
+<h3 id="q13-what-are-common-sources-of-wi-fi-performance-problems">Q13:
+What are common sources of Wi-Fi performance problems?</h3>
+<p>High channel utilization and CCI, low SNR or coverage holes, sticky
+clients, rogue/neighbour APs, non-Wi-Fi interference (microwaves,
+Bluetooth, cameras, DECT), low data rates enabled, too many SSIDs (each
+SSID adds beacon overhead; keep to 3-4), DFS events, poor wired uplink
+or DHCP/DNS/RADIUS latency, and client driver issues. Tools: spectrum
+analysis (CleanAir), Wi-Fi analytics, client packet captures.</p>
+<h3 id="q14-how-many-ssids-should-you-run-and-why">Q14: How many SSIDs
+should you run and why?</h3>
+<p>Every SSID transmits its own beacons at the lowest basic rate,
+consuming airtime; many SSIDs (beyond about 3-5 per radio) noticeably
+reduce capacity. Consolidate using <strong>dynamic VLAN and
+policy</strong> <strong>assignment</strong> (802.1X) instead of one SSID
+per department, and use features like multiple PSK (iPSK),
+Passpoint/OpenRoaming and Flex profiles to keep a single SSID per use
+case.</p>
+<h3 id="q15-compare-wep-wpa-wpa2-and-wpa3.">Q15: Compare WEP, WPA, WPA2
+and WPA3.</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Standard</th>
+<th>Encryption / key</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>WEP</td>
+<td>RC4, weak IV</td>
+<td>broken, never use</td>
+</tr>
+<tr class="even">
+<td>WPA</td>
+<td>TKIP (RC4-based)</td>
+<td>deprecated</td>
+</tr>
+<tr class="odd">
+<td>WPA2</td>
+<td>AES-CCMP; PSK or 802.1X</td>
+<td>still common, 4-way handshake offline crackable (PSK)</td>
+</tr>
+<tr class="even">
+<td>WPA3-Personal</td>
+<td>SAE (Dragonfly), AES-CCMP/GCMP</td>
+<td>forward secrecy, resists offline attacks, PMF mandatory</td>
+</tr>
+<tr class="odd">
+<td>WPA3-Enterprise</td>
+<td>802.1X; optional 192-bit (CNSA) mode</td>
+<td>required for 6 GHz Enterprise</td>
+</tr>
+<tr class="even">
+<td>OWE (Enhanced Open)</td>
+<td>unauthenticated encryption for open networks</td>
+<td>replaces open guest</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q16-how-does-wpa3-sae-improve-security-over-wpa2-psk">Q16: How
+does WPA3-SAE improve security over WPA2-PSK?</h3>
+<p>WPA2-PSK derives keys from the passphrase; an attacker who captures
+the 4-way handshake can brute-force passphrases
+<strong>offline</strong>, and compromise of the passphrase decrypts
+recorded traffic. <strong>SAE</strong> (Simultaneous Authentication of
+Equals) is a password-authenticated key exchange: each side proves
+knowledge without revealing it, the exchange cannot be attacked offline
+(an attacker must interact per guess), and each session gets unique
+keys, giving <strong>forward secrecy</strong>. SAE-H2E (hash-to-element)
+fixes early side-channel problems. WPA3 also mandates <strong>PMF
+(802.11w)</strong> to protect management frames from deauthentication
+attacks.</p>
+<figure>
+<img src="../assets/img/wireless-fig5.webp"
+alt="Figure 5: WPA2 four-way handshake versus WPA3 SAE." />
+<figcaption aria-hidden="true">Figure 5: WPA2 four-way handshake versus
+WPA3 SAE.</figcaption>
+</figure>
+<h3 id="q17-walk-through-the-wpa2-four-way-handshake.">Q17: Walk through
+the WPA2 four-way handshake.</h3>
+<p>After authentication/association both sides hold a
+<strong>PMK</strong> (from the PSK or from 802.1X). 1) AP sends
+<strong>ANonce</strong>. 2) Client generates <strong>SNonce</strong>,
+derives the <strong>PTK</strong> (from PMK, nonces, MACs) and sends
+SNonce with a MIC. 3) AP derives the PTK, verifies the MIC and sends the
+<strong>GTK</strong> (group key) with install instructions. 4) Client
+acknowledges and both install keys. The PTK encrypts unicast; the GTK
+encrypts broadcast/multicast. KRACK attacked message 3 retransmission;
+patched in clients.</p>
+<h3 id="q18-explain-802.1x-and-the-eap-methods-used-in-wlans.">Q18:
+Explain 802.1X and the EAP methods used in WLANs.</h3>
+<p>802.1X defines the <strong>supplicant</strong> (client),
+<strong>authenticator</strong> (AP/WLC) and <strong>authentication
+server</strong> (RADIUS: Cisco ISE, Microsoft NPS, ClearPass). The AP
+blocks all but EAPOL until RADIUS approves. Methods:
+<strong>EAP-TLS</strong> (mutual certificates, strongest),
+<strong>PEAP-MSCHAPv2</strong> (server cert + password, common),
+<strong>EAP-TTLS</strong>, <strong>EAP-FAST</strong> (PAC based). RADIUS
+authorization can return VLAN, ACL, SGT, session timeout. Use
+<strong>CoA</strong> (UDP 1700/3799) to change a session after posture
+or compromise. A typical failure is clients not trusting the RADIUS
+server certificate.</p>
+<figure>
+<img src="../assets/img/wireless-fig6.webp"
+alt="Figure 6: 802.1X / EAP flow with RADIUS." />
+<figcaption aria-hidden="true">Figure 6: 802.1X / EAP flow with
+RADIUS.</figcaption>
+</figure>
+<h3
+id="q19-what-are-pmksa-caching-okc-and-802.11r-ft-and-why-do-they-matter">Q19:
+What are PMKSA caching, OKC and 802.11r (FT) and why do they
+matter?</h3>
+<p>They avoid a full 802.1X authentication at each roam. <strong>PMK
+caching</strong> re-uses the PMK with a previously visited AP;
+<strong>OKC</strong> (opportunistic key caching) shares the PMK between
+APs on the same controller/RF group; <strong>802.11r Fast
+Transition</strong> pre-derives key hierarchy (PMK-R0/R1) so the client
+re-associates in one exchange (over-the-air or over-the-DS). Check
+client support (some older clients fail with 11r enabled; use
+<strong>Adaptive 11r</strong> or mixed mode).</p>
+<h3
+id="q20-what-is-802.11w-protected-management-frames-and-why-is-it-important">Q20:
+What is 802.11w (Protected Management Frames) and why is it
+important?</h3>
+<p>PMF protects deauthentication, disassociation and robust action
+frames with integrity/replay checks (and encryption after keying). It
+stops simple deauth DoS attacks and evil-twin disconnects. It is
+<strong>required</strong> for WPA3 and 6 GHz, optional/capable for WPA2.
+Set to 'required' only when all clients support it; use 'optional'
+during transition.</p>
+<h3 id="q21-what-is-wpa3-transition-mode">Q21: What is WPA3 transition
+mode?</h3>
+<p>Transition mode advertises both WPA2 and WPA3 on one SSID (SAE and
+PSK) so older clients can still join. Security is limited to the weakest
+mode (downgrade risk), so plan migration to WPA3-only, use separate
+SSIDs for legacy IoT where needed, and never use transition mode on 6
+GHz (WPA3 only there).</p>
+<h3 id="q22-how-do-you-design-guest-wireless-securely">Q22: How do you
+design guest wireless securely?</h3>
+<p>Isolate guest traffic: a dedicated VLAN/VRF, preferably
+<strong>anchored</strong> to a controller in the DMZ (tunnel from
+foreign WLC to anchor) so guest traffic is separated from the internal
+network at layer 3; client isolation (peer-to-peer blocking); captive
+portal (<strong>central web auth</strong> with ISE or local web auth),
+sponsor or self-registration; bandwidth limits; DNS filtering; OWE for
+encryption; time-limited accounts and logging for legal compliance.</p>
+<h3
+id="q23-what-are-rogue-aps-and-how-are-they-detected-and-contained">Q23:
+What are rogue APs and how are they detected and contained?</h3>
+<p>A rogue AP is an unauthorized AP on or near your network. WLC/AP
+monitor radios or <strong>monitor-mode APs</strong> scan for unknown
+BSSIDs, classify them (friendly, malicious, rogue on wire via MAC/ARP
+correlation) using <strong>Rogue Location Discovery</strong> and wIPS,
+then alert or contain by sending deauth frames to clients (with legal
+caution on neighbour networks). Also consider <strong>Evil twin</strong>
+and honeypot detection, and enforce PMF.</p>
+<h3 id="q24-how-do-you-secure-iot-and-headless-devices-on-wi-fi">Q24:
+How do you secure IoT and headless devices on Wi-Fi?</h3>
+<p>Use dedicated SSIDs (or iPSK / Multiple PSK per device group) mapped
+to segmented VLANs/SGTs, MAC-based profiling with ISE (device
+fingerprinting), MAB with strict ACLs, WPA2/3 with unique keys per
+device where possible, limited internet destinations via firewall or
+Umbrella/Zscaler, and monitoring for anomalous behaviour. Avoid shared
+PSK across all devices.</p>
+<h3
+id="q25-compare-autonomous-controller-based-capwap-and-cloud-managed-wlan-architectures.">Q25:
+Compare autonomous, controller-based (CAPWAP) and cloud-managed WLAN
+architectures.</h3>
+<ul>
+<li><strong>Autonomous:</strong> each AP is configured individually; no
+central RRM or mobility; legacy.</li>
+<li><strong>Controller-based (lightweight AP + WLC):</strong> AP tunnels
+control and (in local mode) data to the controller with
+<strong>CAPWAP</strong>; central policy, RRM, roaming, security.
+Examples: Cisco Catalyst 9800, Embedded Wireless Controller on APs.</li>
+<li><strong>Cloud-managed:</strong> APs data-switch locally;
+configuration/monitoring in the cloud (Cisco Meraki, Catalyst with cloud
+management); simple to scale, limited deep-feature control.</li>
+</ul>
+<p>Pick by scale, feature needs, WAN dependence and operations
+model.</p>
+<figure>
+<img src="../assets/img/wireless-fig7.webp"
+alt="Figure 7: WLAN architectures and where traffic is switched." />
+<figcaption aria-hidden="true">Figure 7: WLAN architectures and where
+traffic is switched.</figcaption>
+</figure>
+<h3
+id="q26-how-does-capwap-work-and-how-does-an-ap-join-a-controller">Q26:
+How does CAPWAP work and how does an AP join a controller?</h3>
+<p>CAPWAP (RFC 5415) uses <strong>UDP 5246 for control</strong>
+(DTLS-protected) and <strong>UDP 5247 for data</strong>. AP join: get an
+IP (DHCP) &gt; <strong>discover</strong> a controller (DHCP option 43,
+DNS name CISCO-CAPWAP-CONTROLLER, broadcast, previously known or primed
+controllers) &gt; send Join Request over <strong>DTLS</strong>
+(certificate auth) &gt; download image if mismatched &gt; receive
+configuration &gt; enter run state. Common join failures: no route/ACL
+blocks 5246/5247, DHCP option 43 wrong, regulatory-domain mismatch,
+certificate/time problems, license limits.</p>
+<h3
+id="q27-what-are-local-mode-flexconnect-monitor-sniffer-and-bridge-modes">Q27:
+What are local mode, FlexConnect, monitor, sniffer and bridge
+modes?</h3>
+<p><strong>Local:</strong> all client traffic tunnelled to the WLC
+(central switching). <strong>FlexConnect:</strong> AP can <strong>switch
+locally</strong> (local switching) and authenticate locally if the WAN
+is down (standalone mode); ideal for branches. <strong>Monitor:</strong>
+dedicated scanning (rogue/wIPS/location). <strong>Sniffer:</strong>
+packet capture. <strong>Bridge/Mesh:</strong> wireless backhaul. Newer:
+<strong>Flex+Bridge</strong>, and APs with an <strong>embedded
+controller (EWC)</strong> for small sites.</p>
+<h3
+id="q28-explain-the-catalyst-9800-configuration-model-profiles-and-tags.">Q28:
+Explain the Catalyst 9800 configuration model (profiles and tags).</h3>
+<p>9800 uses <strong>profiles</strong> applied through
+<strong>tags</strong>: a <strong>WLAN profile</strong> (SSID and
+security), a <strong>policy profile</strong> (VLAN, QoS, AAA override,
+switching mode), an <strong>RF profile</strong> (radio settings) and
+<strong>site profile</strong>. A <strong>policy tag</strong> maps WLAN
+profiles to policy profiles; a <strong>site tag</strong> defines AP join
+and Flex settings; an <strong>RF tag</strong> defines radio profiles.
+Each AP gets one of each tag (default or custom). This replaces the
+AireOS WLAN-centric model and allows granular per-site and per-AP-group
+control.</p>
+<h3 id="q29-what-is-rrm-and-what-do-dca-tpc-and-chd-do">Q29: What is RRM
+and what do DCA, TPC and CHD do?</h3>
+<p><strong>Radio Resource Management</strong> (RF group leader selected
+among controllers) optimizes the RF environment: <strong>Dynamic Channel
+Assignment</strong> picks channels based on interference and load;
+<strong>Transmit</strong> <strong>Power Control</strong> sets power to
+keep neighbour signal around -70 dBm; <strong>Coverage Hole
+Detection</strong> raises power if clients see poor signal. It works
+best with static design (correct AP count and placement) and stable RF
+groups; do not mask a bad design with RRM. Newer <strong>AI-enhanced
+RRM</strong> and <strong>Flexible Radio</strong>
+<strong>Assignment</strong> (using 2.4 GHz radio as monitor or second 5
+GHz) improve results.</p>
+<figure>
+<img src="../assets/img/wireless-fig8.webp"
+alt="Figure 8: Radio Resource Management algorithms." />
+<figcaption aria-hidden="true">Figure 8: Radio Resource Management
+algorithms.</figcaption>
+</figure>
+<h3
+id="q30-explain-layer-2-and-layer-3-roaming-and-the-anchorforeign-model.">Q30:
+Explain Layer 2 and Layer 3 roaming and the anchor/foreign model.</h3>
+<p>A <strong>Layer 2 roam</strong> keeps the client in the same
+VLAN/subnet; the new AP (same controller or via mobility) just takes
+over. A <strong>Layer 3 roam</strong> crosses subnets: to preserve the
+IP, the controller where the client now sits (<strong>foreign</strong>)
+tunnels the client's traffic to the controller that owns the original
+VLAN (<strong>anchor</strong>). The mobility tunnel uses CAPWAP. Guest
+anchoring uses the same mechanism intentionally. Large flat VLANs reduce
+L3 roaming but increase broadcast domains; trade-off.</p>
+<figure>
+<img src="../assets/img/wireless-fig9.webp"
+alt="Figure 9: Roaming standards and L2/L3 roams." />
+<figcaption aria-hidden="true">Figure 9: Roaming standards and L2/L3
+roams.</figcaption>
+</figure>
+<h3 id="q31-what-are-802.11k-802.11v-and-802.11r">Q31: What are 802.11k,
+802.11v and 802.11r?</h3>
+<p><strong>11k:</strong> neighbour reports and beacon requests so
+clients scan efficiently. <strong>11v:</strong> BSS Transition
+Management lets the AP suggest/steer a client to a better AP (and
+sleep/WNM features). <strong>11r:</strong> Fast BSS Transition for
+sub-50 ms roams that voice needs. Together, they reduce sticky-client
+problems. Test on the actual client mix; behaviour of clients
+varies.</p>
+<h3 id="q32-how-is-qos-implemented-on-wireless">Q32: How is QoS
+implemented on wireless?</h3>
+<p>Wi-Fi QoS uses <strong>WMM</strong> (four access categories mapped
+from 802.1p/DSCP: voice AC_VO, video AC_VI, best effort, background).
+Trust and map DSCP/CoS correctly end to end (AP-to-WLC CAPWAP preserves
+DSCP), enable WMM, set per-SSID QoS profile
+(platinum/gold/silver/bronze), use <strong>Fastlane/Apple QoS</strong>
+or <strong>Application Visibility and Control</strong> for
+per-application markings, and apply <strong>Call Admission
+Control</strong> for voice. QoS only helps when the air is congested;
+correct coverage and rate design come first.</p>
+<h3 id="q33-how-do-you-design-wi-fi-for-voice-and-video">Q33: How do you
+design Wi-Fi for voice and video?</h3>
+<p>Cell edge -67 dBm, SNR above 25 dB, 15-20% overlap, 5 GHz (and 6 GHz)
+preferred, disable low rates, 11k/v/r enabled, WMM and QoS marking,
+consider low DTIM, check roaming delay under 50 ms, avoid DFS issues in
+critical areas, provide capacity (clients per AP limit), and verify with
+active testing using the real handsets.</p>
+<h3
+id="q34-how-do-you-design-for-high-density-environments-like-auditoriums-or-stadiums">Q34:
+How do you design for high-density environments like auditoriums or
+stadiums?</h3>
+<p>Plan <strong>capacity first, not coverage</strong>: client count and
+throughput per client determine AP count. Use directional or
+under-seat/small-cell antennas, 20 MHz channels at 5/6 GHz, controlled
+power, aggressive minimum data rates, OFDMA and BSS colouring (Wi-Fi
+6/7), band steering to 5/6 GHz, limited SSIDs, mGig uplinks, strong DHCP
+scopes and RADIUS capacity, and thorough load testing. Disable or
+minimize 2.4 GHz.</p>
+<h3 id="q35-how-does-flexconnect-handle-a-wan-outage">Q35: How does
+FlexConnect handle a WAN outage?</h3>
+<p>In <strong>standalone</strong> mode the AP keeps serving existing
+clients, performs <strong>local authentication</strong> (with cached
+credentials/local EAP/ or backup RADIUS) and local switching; new 802.1X
+clients may fail if RADIUS is unreachable (unless local authentication
+is configured). Plan with FlexConnect groups (shared PMK cache for fast
+roaming), a local VLAN-to-WLAN mapping, backup RADIUS and DHCP at the
+site.</p>
+<h3
+id="q36-what-tools-do-you-use-to-troubleshoot-wireless-client-issues">Q36:
+What tools do you use to troubleshoot wireless client issues?</h3>
+<p>On Catalyst 9800: <strong>Radioactive Tracing</strong>
+(<code>debug wireless mac &lt;client&gt;</code>), client detail
+(<code>show wireless client</code>
+<code>mac-address &lt;mac&gt; detail</code>), embedded packet capture,
+<strong>Intelligent Capture</strong>; Catalyst Center Assurance (client
+360, onboarding timeline); ISE live logs for authentication; CleanAir /
+spectrum analysis; over-the-air sniffer captures (Wireshark, Omnipeek);
+site-survey tools. Method: identify scope (one client, AP, SSID,
+building), onboarding stage (association, auth, DHCP, DNS), then RF vs
+network vs server.</p>
+<h3 id="q37-what-are-common-wireless-onboarding-failures-and-fixes">Q37:
+What are common wireless onboarding failures and fixes?</h3>
+<p><strong>Association:</strong> wrong security settings, 11r/PMF
+incompatibility, data-rate or regulatory mismatch.
+<strong>Authentication:</strong> RADIUS unreachable, shared secret,
+certificate trust (client does not trust the RADIUS cert), expired
+user/computer account, ISE policy. <strong>DHCP:</strong> scope
+exhausted, VLAN not trunked, DHCP relay missing, snooping.
+<strong>DNS/internet:</strong> captive portal, firewall policy. Use
+onboarding timeline in Assurance and RADIUS/DHCP logs to see which stage
+fails.</p>
+<h3
+id="q38-what-is-location-services-and-what-technologies-are-used">Q38:
+What is location services and what technologies are used?</h3>
+<p>Location can use <strong>RSSI trilateration</strong> from APs,
+<strong>FastLocate</strong>, <strong>BLE</strong> beacons and AoA
+antennas, and UWB; analytics platforms such as <strong>Cisco
+Spaces</strong> provide presence, occupancy, wayfinding and asset
+tracking. Plan AP density, antennas and calibration, and address privacy
+(hashed MACs, MAC randomization, consent).</p>
+<h3
+id="q39-how-does-mac-address-randomization-affect-wireless-networks">Q39:
+How does MAC address randomization affect wireless networks?</h3>
+<p>Modern clients use private/random MACs per SSID (or per connection),
+which breaks MAC-based identity (MAB, DHCP reservations, analytics,
+guest recognition). Mitigate: use 802.1X certificates or iPSK/identity
+rather than MAC, expect a new MAC after SSID forget/rotate (per-network
+fixed MAC is common), and review ISE profiling and location analytics
+for randomized MACs.</p>
+<h3 id="q40-what-are-the-latest-enterprise-wireless-trends">Q40: What
+are the latest enterprise wireless trends?</h3>
+<p><strong>Wi-Fi 6E/7 and 6 GHz</strong> (AFC for standard-power outdoor
+use), mandatory <strong>WPA3</strong>,
+<strong>OpenRoaming/Passpoint</strong> for seamless secure guest and
+cellular offload, <strong>private 5G</strong> alongside Wi-Fi,
+<strong>AI/ML-driven RF optimization and assurance</strong>,
+cloud-managed and <strong>EWC</strong> simplification,
+<strong>multi-gig</strong> wired access, <strong>IoT</strong> (BLE,
+Zigbee, Thread) integration on APs, and <strong>Zero Trust</strong>
+policy (SGT, ISE) for wireless users.</p>
+<h3
+id="q41-why-use-multicast-and-how-does-it-compare-with-unicast-and-broadcast">Q41:
+Why use multicast and how does it compare with unicast and
+broadcast?</h3>
+<p>Multicast sends <strong>one stream to many interested
+receivers</strong>; routers replicate only where paths diverge. Unicast
+sends N copies (bandwidth and CPU grow with receivers); broadcast
+reaches every host in a subnet whether interested or not. Use cases:
+IPTV/video distribution, market data feeds, software distribution,
+conferencing, routing protocol hellos, discovery (mDNS), clustering.
+Trade-offs: UDP (unreliable) in most cases, group state in routers, and
+complex troubleshooting.</p>
+<h3 id="q42-explain-ipv4-multicast-address-ranges.">Q42: Explain IPv4
+multicast address ranges.</h3>
+<p>Class D <strong>224.0.0.0/4</strong>. Key ranges:
+<strong>224.0.0.0/24</strong> link-local control (never forwarded; .1
+all hosts, .2 all routers, .5/.6 OSPF, .9 RIPv2, .10 EIGRP, .13 PIM, .18
+VRRP, .22 IGMPv3); <strong>224.0.1.0/24</strong> internetwork control
+(NTP .1, Auto-RP .39/.40); <strong>232.0.0.0/8</strong> SSM;
+<strong>233.0.0.0/8</strong> GLOP; <strong>239.0.0.0/8</strong>
+administratively scoped (private use; 239.255/16 local, 239.192/14
+organization-local). Use 239/8 for internal applications.</p>
+<figure>
+<img src="../assets/img/wireless-fig10.webp"
+alt="Figure 10: Multicast ranges and MAC mapping." />
+<figcaption aria-hidden="true">Figure 10: Multicast ranges and MAC
+mapping.</figcaption>
+</figure>
+<h3
+id="q43-how-are-multicast-ip-addresses-mapped-to-ethernet-macs-and-what-is-the-321-ambiguity">Q43:
+How are multicast IP addresses mapped to Ethernet MACs and what is the
+32:1 ambiguity?</h3>
+<p>The MAC is <strong>01:00:5e</strong> followed by 0 plus the
+<strong>low 23 bits</strong> of the group address. Since a group address
+has 28 significant bits, 5 bits are lost, so <strong>32 groups map to
+one MAC</strong> (e.g. 224.1.1.1 and 239.129.1.1 both map to
+01:00:5e:01:01:01). Consequence: a host joined to one group may receive
+traffic of another sharing the MAC at layer 2 (filtered by IP in the
+host). Avoid overlapping groups in the same VLAN and in
+224.0.0.x/224.128.0.x ranges, which flood on many switches.</p>
+<h3 id="q44-what-is-igmp-and-how-do-versions-1-2-and-3-differ">Q44: What
+is IGMP and how do versions 1, 2 and 3 differ?</h3>
+<p>IGMP lets hosts tell the local router which groups they want.
+<strong>v1:</strong> report and timeout only. <strong>v2:</strong> adds
+<strong>Leave</strong> <strong>Group</strong> (to 224.0.0.2) and
+group-specific queries for fast leave, querier election (lowest IP).
+<strong>v3:</strong> reports to <strong>224.0.0.22</strong> with
+<strong>source filtering</strong> (include/exclude) enabling
+<strong>SSM</strong>. General queries are sent every <strong>125
+s</strong>, with a membership timeout of about <strong>260 s</strong>.
+IPv6 uses <strong>MLDv1/v2</strong> (equivalent to IGMPv2/v3).</p>
+<figure>
+<img src="../assets/img/wireless-fig11.webp"
+alt="Figure 11: IGMP with snooping switch and router." />
+<figcaption aria-hidden="true">Figure 11: IGMP with snooping switch and
+router.</figcaption>
+</figure>
+<h3
+id="q45-what-is-igmp-snooping-and-why-does-a-switch-need-an-igmp-querier">Q45:
+What is IGMP snooping and why does a switch need an IGMP querier?</h3>
+<p>Without snooping, switches flood multicast to all ports in the VLAN.
+<strong>IGMP snooping</strong> listens to IGMP reports and queries to
+build a table of ports with members, forwarding only to them (and the
+mrouter port). If no PIM router is present in the VLAN (for example an
+isolated video VLAN), no queries are generated and snooping entries time
+out; configure an <strong>IGMP snooping querier</strong> on the switch.
+Related: <strong>PIM snooping</strong>, fast-leave, and static joins for
+receivers that never send IGMP.</p>
+<h3 id="q46-how-does-a-host-leave-a-group-in-igmpv2">Q46: How does a
+host leave a group in IGMPv2?</h3>
+<p>The host sends a <strong>Leave Group</strong> to 224.0.0.2. The
+querier sends a <strong>group-specific query</strong> (default 1 s
+interval, 2 retries) to see if any member remains. If none replies, the
+group is removed and the router stops forwarding. In IGMPv1 the group
+simply times out. Switches with <strong>fast leave</strong> remove the
+port immediately (use only with one host per port).</p>
+<h3 id="q47-what-is-ipv6-multicast-and-how-is-it-different">Q47: What is
+IPv6 multicast and how is it different?</h3>
+<p>IPv6 replaces broadcast with multicast: prefix
+<strong>ff00::/8</strong> with flags and scope bits. Examples:
+<strong>ff02::1</strong> all nodes, <strong>ff02::2</strong> all
+routers, <strong>ff02::5/6</strong> OSPFv3, <strong>ff02::d</strong> PIM
+routers, <strong>solicited-node ff02::1:ffXX:XXXX</strong> used by
+Neighbor Discovery (replacing ARP). MAC mapping is
+<strong>33:33</strong> plus the low 32 bits. Group membership uses
+<strong>MLD</strong>; routing uses PIM (SM/SSM) with
+<strong>embedded-RP</strong> (RFC 3956) as an option.</p>
+<h3
+id="q48-what-is-the-difference-between-a-multicast-source-tree-and-a-shared-tree">Q48:
+What is the difference between a multicast source tree and a shared
+tree?</h3>
+<p>A <strong>source tree (SPT)</strong> is rooted at the source: each
+(S,G) has a shortest path to receivers, giving optimal latency but more
+state. A <strong>shared tree</strong> is rooted at an RP for
+<code>(*,G)</code>: less state, but sources and receivers meet at the
+RP, so paths may be suboptimal. PIM-SM starts on the shared tree and
+<strong>switches to the SPT</strong> once traffic arrives.</p>
+<h3 id="q49-what-are-multicast-ttl-and-scoping-used-for">Q49: What are
+multicast TTL and scoping used for?</h3>
+<p>Multicast packets are forwarded only while TTL exceeds interface
+<strong>ip multicast ttl-threshold</strong>; TTL scoping (TTL 1 stays on
+the local segment, small TTLs stay local). The modern way is
+<strong>administrative scoping</strong> (<code>ip</code>
+<code>multicast boundary</code> with ACL) using 239/8 addresses to
+confine groups within a site or organization. A common application bug:
+sender uses TTL 1 so multicast never crosses a router.</p>
+<h3
+id="q50-how-is-multicast-used-for-routing-protocols-and-infrastructure">Q50:
+How is multicast used for routing protocols and infrastructure?</h3>
+<p>OSPF hellos (224.0.0.5/6), EIGRP (224.0.0.10), VRRP/HSRPv2
+(224.0.0.18 / .102), PIM (224.0.0.13), mDNS (224.0.0.251), SSDP
+(239.255.255.250), IPv6 Neighbor Discovery. These link-local groups are
+never routed but are flooded by switches, so control-plane multicast
+must be allowed on trunks and storm control must not drop them.</p>
+<h3 id="q51-explain-pim-and-its-modes-dm-sm-ssm-bidir.">Q51: Explain PIM
+and its modes (DM, SM, SSM, BiDir).</h3>
+<p>PIM (protocol 103, 224.0.0.13) uses the <strong>unicast routing
+table</strong> (RPF) to build trees, independent of the routing
+protocol. <strong>Dense mode:</strong> flood and prune, no RP, only for
+small labs. <strong>Sparse mode (SM):</strong> receivers explicitly
+join; RP-based shared tree then SPT. <strong>SSM:</strong> (S,G) only
+for 232/8 with IGMPv3, no RP, simplest and most secure.
+<strong>BiDir:</strong> <code>(*,G)</code> shared bidirectional tree, no
+source state or registration, best for many-to-many with many
+sources.</p>
+<figure>
+<img src="../assets/img/wireless-fig12.webp"
+alt="Figure 12: PIM modes compared." />
+<figcaption aria-hidden="true">Figure 12: PIM modes
+compared.</figcaption>
+</figure>
+<h3
+id="q52-walk-through-pim-sm-operation-register-join-spt-switchover.">Q52:
+Walk through PIM-SM operation: register, join, SPT switchover.</h3>
+<ol type="1">
+<li>A receiver sends an IGMP join; its <strong>DR</strong> sends a PIM
+<code>(*,G)</code>** join** toward the RP. 2) A source sends traffic;
+its</li>
+</ol>
+<p>DR encapsulates packets in unicast <strong>PIM Register</strong>
+messages to the RP. 3) The RP sends an <strong>(S,G) join</strong>
+toward the source so traffic arrives natively, then sends
+<strong>Register-Stop</strong>. 4) Traffic flows source &gt; RP &gt;
+receivers on the shared tree. 5) The receiver's DR sees the source
+address and, when rate exceeds the <strong>SPT threshold</strong>
+(default: first packet), sends an <strong>(S,G) join</strong> toward the
+source and prunes the (S,G,rpt) from the shared tree. The SPT bit (T
+flag) is set.</p>
+<figure>
+<img src="../assets/img/wireless-fig13.webp"
+alt="Figure 13: PIM-SM: register, shared tree, SPT switchover." />
+<figcaption aria-hidden="true">Figure 13: PIM-SM: register, shared tree,
+SPT switchover.</figcaption>
+</figure>
+<h3 id="q53-what-is-rpf-and-what-happens-on-an-rpf-failure">Q53: What is
+RPF and what happens on an RPF failure?</h3>
+<p>The <strong>Reverse Path Forwarding</strong> check accepts a
+multicast packet only if it arrives on the interface the router would
+use to reach the <strong>source</strong> (for shared trees: the RP).
+Packets arriving elsewhere are dropped; this prevents loops.
+Troubleshoot with <code>show ip rpf &lt;source&gt;</code>; fix with
+correct unicast routing, symmetric paths, <strong>static mroute</strong>
+(<code>ip mroute</code>), or multicast multipath. Typical culprits:
+asymmetric routing, ECMP, tunnels, or a static default pointing to the
+wrong interface.</p>
+<figure>
+<img src="../assets/img/wireless-fig14.webp"
+alt="Figure 14: RPF check." />
+<figcaption aria-hidden="true">Figure 14: RPF check.</figcaption>
+</figure>
+<h3 id="q54-what-are-the-rp-discovery-methods">Q54: What are the RP
+discovery methods?</h3>
+<ul>
+<li><strong>Static RP:</strong> configure the RP address on all routers
+(simple, but manual).</li>
+<li><strong>Auto-RP (Cisco proprietary):</strong> candidate RPs announce
+on 224.0.1.39; mapping agents advertise on 224.0.1.40; the
+chicken-and-egg problem requires <strong>sparse-dense mode or
+</strong><code>ip pim autorp listener</code>.</li>
+<li><strong>BSR (RFC 5059, standard):</strong> candidate BSRs elect a
+BSR; candidate RPs advertise to it; BSR floods RP-sets in PIM
+messages.</li>
+<li><strong>Anycast RP</strong> with <strong>MSDP</strong> or PIM
+Anycast RP (RFC 4610), plus <strong>Phantom RP</strong> for BiDir.</li>
+<li>IPv6: <strong>Embedded RP</strong>.</li>
+</ul>
+<h3 id="q55-what-is-anycast-rp-and-how-does-msdp-work">Q55: What is
+Anycast RP and how does MSDP work?</h3>
+<p>Two or more RPs share the <strong>same loopback address</strong>;
+each router uses the nearest by IGP metric, giving load sharing and fast
+failover. Because sources register to one RP and receivers join another,
+RPs exchange <strong>MSDP Source-Active (SA) messages</strong> over TCP
+639 so every RP knows all active sources (peer-RPF check on SA messages
+prevents loops; use mesh groups). PIM Anycast RP (RFC 4610) does this
+without MSDP using PIM Register forwarding. MSDP is also used to connect
+separate PIM domains.</p>
+<figure>
+<img src="../assets/img/wireless-fig15.webp"
+alt="Figure 15: Anycast RP with MSDP." />
+<figcaption aria-hidden="true">Figure 15: Anycast RP with
+MSDP.</figcaption>
+</figure>
+<h3 id="q56-what-is-pim-ssm-and-how-do-you-deploy-it">Q56: What is
+PIM-SSM and how do you deploy it?</h3>
+<p>SSM uses <strong>(S,G) channels</strong>; receivers must know the
+source (via the application or IGMPv3 include). No RP or shared tree, so
+no registration traffic, less state and attack surface (spoofed sources
+cannot hijack a group). Configure <code>ip pim ssm default</code>
+(232/8), enable PIM sparse-mode on interfaces, IGMPv3 on receiver-facing
+interfaces. For IGMPv1/2 hosts use <strong>SSM mapping</strong>. Best
+choice for new one-to-many applications (IPTV, market data).</p>
+<h3 id="q57-what-is-bidirectional-pim-and-when-do-you-use-it">Q57: What
+is Bidirectional PIM and when do you use it?</h3>
+<p>BiDir PIM builds only <code>(*,G)</code>** shared trees** that carry
+traffic in both directions; a <strong>Designated Forwarder</strong>
+<strong>(DF)</strong> per link ensures loop-free forwarding toward the
+RP (the RP can be a <strong>phantom</strong> address, not a real
+router). There is no source registration and no (S,G) state, so it
+scales for many-to-many applications such as trading floors, video
+conferencing or data-centre multicast with many sources. Requires all
+routers in the domain to support BiDir and path-via-RP only (no
+SPT).</p>
+<h3
+id="q58-how-is-the-pim-designated-router-elected-and-what-does-it-do">Q58:
+How is the PIM Designated Router elected and what does it do?</h3>
+<p>On multi-access segments, PIM neighbors elect a <strong>DR</strong>
+by highest priority (default 1), then highest IP. The DR on the receiver
+segment sends joins toward the RP; the DR on the source segment sends
+<strong>Registers</strong>. DR failover relies on hello hold time (105 s
+default; tune hello interval or use BFD for PIM). Do not confuse it with
+<strong>IGMP querier</strong> (lowest IP) or <strong>DF</strong> in
+BiDir.</p>
+<h3 id="q59-what-is-the-pim-assert-mechanism">Q59: What is the PIM
+Assert mechanism?</h3>
+<p>When two routers on the same multi-access LAN both forward a
+multicast stream (duplicate packets seen), they exchange
+<strong>Assert</strong> messages; the router with the best route metric
+(AD then metric then highest IP) becomes the <strong>forwarder</strong>
+and the other stops. It prevents duplicate traffic on LANs with parallel
+routers.</p>
+<h3 id="q60-how-do-you-configure-basic-multicast-on-cisco-ios">Q60: How
+do you configure basic multicast on Cisco IOS?</h3>
+<pre><code>ip multicast-routing
+!
+interface GigabitEthernet0/1
+ ip pim sparse-mode
+ ip igmp version 3
+!
+ip pim rp-address 10.0.0.1
+! or:  ip pim ssm default</code></pre>
+<p>Then verify:</p>
+<pre><code>show ip pim neighbor
+show ip pim rp mapping
+show ip igmp groups
+show ip mroute
+show ip rpf 10.1.1.10</code></pre>
+<p>Use <code>ip pim sparse-mode</code> on every interface in the path
+(including loopback of the RP) and keep unicast routing consistent.</p>
+<h3 id="q61-explain-the-multicast-routing-table-show-ip-mroute.">Q61:
+Explain the multicast routing table (show ip mroute).</h3>
+<p>Entries are <code>(*,G)</code> (shared tree) and
+<strong>(S,G)</strong> (source tree). Each shows the <strong>incoming
+interface (IIF) with</strong> <strong>RPF neighbour</strong> and the
+<strong>outgoing interface list (OIL)</strong>. Flags:
+<strong>S</strong> sparse, <strong>D</strong> dense, <strong>C</strong>
+connected receiver, <strong>L</strong> local, <strong>P</strong> pruned,
+<strong>T</strong> SPT-bit set (traffic on SPT), <strong>J</strong> join
+SPT, <strong>F</strong> register flag (source), <strong>R</strong>
+RP-bit, <strong>s</strong> SSM group. An empty OIL with Null means no
+receivers (pruned); an incoming interface 'Null' for <code>(*,G)</code>
+at the RP means RP-address owner.</p>
+<h3 id="q62-what-are-the-pim-timers-worth-knowing">Q62: What are the PIM
+timers worth knowing?</h3>
+<p>Hello <strong>30 s</strong>, neighbour hold <strong>105 s</strong>,
+join/prune refresh <strong>60 s</strong> with hold time 210 s, IGMP
+query <strong>125 s</strong>, IGMP membership timeout about <strong>260
+s</strong>, Register-Suppression 60 s, MSDP SA cache entries about 6
+minutes (SA advertisement every 60 s). These timers drive convergence;
+BFD for PIM and shorter query intervals speed failure detection in
+latency-sensitive designs.</p>
+<h3
+id="q63-how-is-multicast-carried-across-mpls-vpns-and-data-centre-fabrics">Q63:
+How is multicast carried across MPLS VPNs and data centre fabrics?</h3>
+<p><strong>mVPN:</strong> original Rosen design uses a default MDT built
+with PIM in the core (GRE encapsulation), plus data MDTs for heavy
+flows. <strong>Next-gen mVPN</strong> uses BGP for customer signaling
+with <strong>mLDP</strong>, <strong>P2MP RSVP-TE</strong> or ingress
+replication for the core. In <strong>VXLAN EVPN</strong> fabrics, BUM
+and multicast use an underlay multicast (PIM sparse or BiDir) or
+<strong>ingress replication</strong>, with IGMP snooping and EVPN route
+types for multicast (Type 6 SMET).</p>
+<h3
+id="q64-how-does-multicast-work-with-sd-wan-and-across-the-internet">Q64:
+How does multicast work with SD-WAN and across the internet?</h3>
+<p>In Cisco SD-WAN, run <strong>PIM on service-side interfaces</strong>
+and OMP carries multicast routes and receiver state; replicators (hubs)
+distribute streams over the unicast IPsec overlay (the underlay isn't
+multicast-aware). Across the internet, native multicast is generally
+unavailable, so use <strong>GRE/IPsec tunnels</strong> <strong>with
+PIM</strong>, <strong>ingress replication</strong>, or application-level
+solutions (e.g. CDN, WebRTC). Plan for replication load and
+bandwidth.</p>
+<h3 id="q65-what-are-multicast-design-best-practices">Q65: What are
+multicast design best practices?</h3>
+<p>Use <strong>PIM-SM with Anycast RP (MSDP)</strong> or
+<strong>SSM</strong> for new designs; <strong>BiDir</strong> for
+many-to-many. Allocate groups from <strong>239/8</strong> with scoping
+boundaries; keep RP placement central and redundant; enable IGMP
+snooping and a querier on every VLAN; use <strong>IGMPv3</strong>;
+ensure symmetric unicast routing for RPF; enable PIM on all transit
+interfaces; limit state (<code>ip multicast route-limit</code>); apply
+storm control and rate limiting; document groups and sources; monitor
+with SNMP/telemetry.</p>
+<h3 id="q66-how-do-you-secure-a-multicast-network">Q66: How do you
+secure a multicast network?</h3>
+<p>Filter who can be an RP
+(<code>ip pim rp-address ... group-list ACL</code>, accept-rp), who can
+be a PIM neighbour (<code>ip</code> <code>pim neighbor-filter</code>)
+and who can register (<code>ip pim accept-register</code>), limit IGMP
+joins (<code>ip igmp access-group</code>, <code>ip igmp limit</code>),
+use MSDP SA filters and password, apply SSM to avoid unknown sources,
+protect the control plane (CoPP), limit mroute state, and use multicast
+boundaries/scoping. Rogue sources or RPs are the main attack
+surface.</p>
+<h3
+id="q67-what-causes-no-multicast-traffic-and-how-do-you-troubleshoot-it">Q67:
+What causes 'no multicast traffic' and how do you troubleshoot it?</h3>
+<p>Work in order:</p>
+<ol type="1">
+<li><p><strong>Source:</strong> is it sending, with a TTL above 1,
+correct group and interface?</p></li>
+<li><p><strong>Receiver:</strong> IGMP join seen?
+(<code>show ip igmp groups</code>, snooping table)</p></li>
+<li><p><strong>PIM neighbours</strong> up on every hop; PIM enabled on
+all interfaces.</p></li>
+<li><p><strong>RP:</strong> known and reachable
+(<code>show ip pim rp mapping</code>); registers arriving.</p></li>
+<li><p><strong>mroute:</strong> <code>(*,G)</code> and (S,G) with
+correct IIF and non-empty OIL.</p></li>
+<li><p><strong>RPF:</strong> <code>show ip rpf &lt;source&gt;</code>,
+mismatched interface?</p></li>
+<li><p><strong>Boundaries/ACLs/filters,</strong> firewall, MTU, rate
+limiters.</p></li>
+</ol>
+<p>Tools: <code>mtrace</code>, <code>show ip mroute count</code>,
+<code>debug ip mpacket</code> (carefully), packet capture.</p>
+<h3 id="q68-what-is-mtrace-and-how-do-you-use-it">Q68: What is mtrace
+and how do you use it?</h3>
+<p><code>mtrace &lt;source&gt; &lt;receiver&gt; &lt;group&gt;</code>
+traces the reverse path of a multicast tree hop by hop (from receiver to
+source), reporting incoming interface, TTL thresholds, packet counts and
+errors (RPF failures, no route). <code>mstat</code> also shows loss and
+rates. It requires routers to support mtrace and relies on the RPF path,
+making it the best first tool for 'where does the tree break?'</p>
+<h3
+id="q69-what-is-the-multicast-storm-or-flooding-problem-and-how-do-you-prevent-it">Q69:
+What is the 'multicast storm' or flooding problem and how do you prevent
+it?</h3>
+<p>Without IGMP snooping, multicast floods all ports; loops or
+misconfigured PIM dense mode can amplify traffic. Prevent with IGMP
+snooping + querier, PIM-SM/SSM instead of dense, loop-free topology
+(STP), <strong>storm control</strong> thresholds (careful not to drop
+control-plane groups like 224.0.0.x), RPF checks, and rate-limiters on
+unknown sources.</p>
+<h3
+id="q70-how-does-multicast-affect-wi-fi-networks-and-what-are-the-options">Q70:
+How does multicast affect Wi-Fi networks and what are the options?</h3>
+<p>Multicast over the air is sent at the lowest mandatory rate without
+ACKs, consuming large airtime and being unreliable. Options: enable
+<strong>IGMP snooping</strong> on the WLC;
+<strong>multicast-to-unicast</strong> conversion (Multicast
+Direct/VideoStream) for reliable delivery to members; use the
+<strong>multicast CAPWAP group</strong> mode instead of replicating to
+every AP; raise the minimum data rate; restrict multicast to the VLANs
+that require it; <strong>mDNS gateway</strong> for Bonjour; and tune
+DTIM.</p>
+<figure>
+<img src="../assets/img/wireless-fig16.webp"
+alt="Figure 16: Multicast on a WLAN." />
+<figcaption aria-hidden="true">Figure 16: Multicast on a
+WLAN.</figcaption>
+</figure>
+<h3
+id="q71-what-is-source-specific-multicast-mapping-for-legacy-receivers">Q71:
+What is Source-Specific Multicast mapping for legacy receivers?</h3>
+<p>IGMPv1/v2 hosts cannot specify a source. <strong>SSM mapping</strong>
+statically or via DNS maps a group (232/8 range) to a source address so
+the router converts the host's <code>(*,G)</code> join into an (S,G)
+join. It lets old receivers use SSM without upgrading hosts.</p>
+<h3 id="q72-what-is-multicast-nat-and-when-do-you-need-it">Q72: What is
+multicast NAT and when do you need it?</h3>
+<p>Used to translate multicast group addresses (and sources) between
+domains, for example connecting a partner or financial feed with
+overlapping group addresses, or when migrating address plans.
+Implemented with multicast NAT (service reflection) on supported
+routers/firewalls; remember checksum/timing and PIM interplay. Prefer
+clean addressing with 239/8 scopes to avoid NAT.</p>
+<h3
+id="q73-how-do-financial-and-broadcast-networks-design-multicast-for-high-availability">Q73:
+How do financial and broadcast networks design multicast for high
+availability?</h3>
+<p>They typically run <strong>A and B feeds</strong> on separate
+physical networks (A/B isolation), PIM-SSM with IGMPv3 or static (S,G)
+joins, <strong>non-blocking</strong> paths, BFD for fast failure
+detection, precise RPF and no ECMP surprises, <strong>Anycast
+RP</strong> where ASM is used, <strong>hardware replication</strong>
+with line-rate switches, ultra-low latency monitoring, and
+<strong>packet capture and PTP time</strong> for analysis. Sequence-gap
+arbitration is done by the receiving application.</p>
+<h3 id="q74-what-are-the-latest-multicast-developments-to-know">Q74:
+What are the latest multicast developments to know?</h3>
+<p>IPv6 multicast adoption with <strong>MLDv2 and SSM</strong>,
+<strong>EVPN multicast</strong> (IGMP/MLD proxy, optimized inter-subnet
+multicast, Type 6-8 routes) in data-centre fabrics, <strong>mLDP/BGP
+mVPN</strong> replacing Rosen, <strong>BIER</strong> (Bit Index Explicit
+Replication, stateless core multicast), SD-WAN and cloud multicast
+limitations (AWS Transit Gateway multicast supports IGMPv2 in VPCs;
+Azure has no native multicast in VNets), <strong>telemetry</strong>
+(streaming mroute and counters), and <strong>multicast over Wi-Fi 6/7
+improvements</strong> in scheduling.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

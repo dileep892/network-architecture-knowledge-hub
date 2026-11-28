@@ -1,0 +1,1067 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>AWS Networking Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="VPC, Transit Gateway, Direct Connect, VPN, endpoints, DNS and governance."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/aws.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/aws">Open the interactive version</a> · <a href="../">Home</a></p><h1>AWS Networking</h1><p>VPC, Transit Gateway, Direct Connect, VPN, endpoints, DNS and governance.</p>
+<h3
+id="q1-how-does-longest-prefix-match-work-in-aws-vpc-route-tables">Q1:
+How does longest-prefix match work in AWS VPC route tables?</h3>
+<p>AWS always selects the most specific CIDR block (longest subnet mask)
+that matches the destination IP, regardless of rule order in the route
+table.</p>
+<h3 id="q2-why-cant-two-peering-connections-overlap-in-cidr-blocks">Q2:
+Why can't two peering connections overlap in CIDR blocks?</h3>
+<p>VPC Peering relies on non-overlapping IPv4/IPv6 routes to prevent
+routing loops and ambiguity across the AWS backbone.</p>
+<h3
+id="q3-how-do-you-resolve-overlapping-on-premises-and-aws-cidrs-at-scale">Q3:
+How do you resolve overlapping on-premises and AWS CIDRs at scale?</h3>
+<p>Use <strong>AWS Transit Gateway</strong> route tables with
+overlapping-CIDR support (via GRE/appliance/NAT/Private NAT) or
+<strong>AWS PrivateLink</strong> to expose services without routing
+overlapping CIDRs.</p>
+<h3
+id="q4-what-is-the-difference-between-a-nat-gateway-and-a-nat-instance-for-lead-scale-architectures">Q4:
+What is the difference between a NAT Gateway and a NAT Instance for
+lead-scale architectures?</h3>
+<p>NAT Gateways are AWS-managed, scale up to 100 Gbps, require no
+patching, and run per AZ; NAT Instances require manual HA/scaling but
+allow custom filtering, logging, or static egress via EIPs when
+needed.</p>
+<h3
+id="q5-why-does-a-nat-gateway-require-an-elastic-ip-eip-and-a-public-subnet">Q5:
+Why does a NAT Gateway require an Elastic IP (EIP) and a public
+subnet?</h3>
+<p>It translates private source IPs to a stable public IP and routes
+outbound traffic through the VPC's <strong>Internet</strong>
+<strong>Gateway</strong>.</p>
+<div class="accuracy">
+<p>That is true for a <strong>public</strong> NAT gateway. A
+<strong>private</strong> NAT gateway (no EIP, no IGW route) also exists
+for translating between overlapping CIDRs or reaching on-premises over
+TGW/VGW. Public NAT must sit in a public subnet and have a route to the
+IGW; always deploy one per AZ.</p>
+</div>
+<h3 id="q6-how-do-you-prevent-single-az-outages-with-nat-gateways">Q6:
+How do you prevent single-AZ outages with NAT Gateways?</h3>
+<p>Deploy one NAT Gateway per Availability Zone and point each AZ's
+private route table to its local NAT Gateway.</p>
+<h3
+id="q7-what-is-the-maximum-mtu-inside-a-vpc-and-over-the-internet">Q7:
+What is the maximum MTU inside a VPC and over the internet?</h3>
+<p>Standard VPC MTU is <strong>1500 bytes</strong>; jumbo frames support
+up to <strong>8500 bytes</strong> on supported instance types within a
+VPC or across supported peering/TGW paths, while internet paths
+typically cap around 1500 bytes due to Path MTU Discovery (PMTUD).</p>
+<div class="accuracy">
+<p>Corrected values: the ENI MTU on current-generation instances is
+<strong>9001 bytes</strong> (jumbo) inside a VPC; traffic through an
+Internet Gateway, and between Regions over VPC peering, is limited to
+<strong>1500</strong>. Transit Gateway supports up to
+<strong>8500</strong> bytes between VPC attachments (and TGW peering),
+Direct Connect supports 9001 on private/transit VIFs where enabled (1500
+default on public VIFs), and VPN is about 1500 minus IPsec overhead.
+Always test with DF-bit pings, because ICMP 'fragmentation needed' must
+be allowed for PMTUD to work.</p>
+</div>
+<h3 id="q8-how-does-aws-handle-ipv6-inside-a-vpc">Q8: How does AWS
+handle IPv6 inside a VPC?</h3>
+<p>AWS assigns a /56 VPC IPv6 CIDR and /64 subnet prefixes; instances
+use <strong>Egress-Only Internet Gateways</strong> for outbound-only
+IPv6 traffic from private subnets.</p>
+<h3
+id="q9-what-is-a-prefix-list-and-why-use-it-in-lead-level-designs">Q9:
+What is a Prefix List, and why use it in lead-level designs?</h3>
+<p>A Managed or Customer Prefix List groups CIDRs into a single object
+for reuse in Security Groups, Route Tables, and Transit Gateway route
+domains, reducing rule sprawl and quota limits.</p>
+<h3
+id="q10-how-do-vpc-flow-logs-work-and-what-fields-help-diagnose-dropped-packets">Q10:
+How do VPC Flow Logs work, and what fields help diagnose dropped
+packets?</h3>
+<p>Flow Logs capture IP traffic metadata asynchronously via ENIs; action
+(REJECT), pkt-srcaddr/pkt-dstaddr, flow-direction, and tcp-flags help
+isolate Security Group, NACL, or routing drops.</p>
+<h3
+id="q11-why-might-a-packet-be-accepted-by-a-security-group-yet-dropped-by-a-nacl">Q11:
+Why might a packet be accepted by a Security Group yet dropped by a
+NACL?</h3>
+<p>Security Groups are stateful and evaluated at the ENI, whereas NACLs
+are stateless and evaluated at the subnet boundary—requiring explicit
+allow rules for both ephemeral return ports and outbound/inbound
+paths.</p>
+<h3
+id="q12-what-is-the-difference-between-0.0.0.00-in-a-public-vs.-private-subnet-route-table">Q12:
+What is the difference between 0.0.0.0/0 in a public vs. private subnet
+route table?</h3>
+<p>A public subnet routes 0.0.0.0/0 to an <strong>Internet
+Gateway</strong>; a private subnet routes 0.0.0.0/0 to a
+<strong>NAT</strong> <strong>Gateway</strong>, firewall appliance, or
+omits default internet routing entirely.</p>
+<h3 id="q13-how-does-vpc-reachability-analyzer-test-connectivity">Q13:
+How does VPC Reachability Analyzer test connectivity?</h3>
+<p>It performs static configuration analysis of route tables, Security
+Groups, NACLs, gateways, and endpoints without sending live packets.</p>
+<h3
+id="q14-what-happens-if-you-delete-a-route-table-associated-with-a-subnet">Q14:
+What happens if you delete a route table associated with a subnet?</h3>
+<p>AWS automatically re-associates the subnet with the VPC's
+<strong>main route table</strong> so routing does not break.</p>
+<h3
+id="q15-how-do-you-design-egress-control-across-hundreds-of-vpcs">Q15:
+How do you design egress control across hundreds of VPCs?</h3>
+<p>Centralize egress into a dedicated Security/Egress VPC via
+<strong>Transit Gateway</strong> paired with <strong>AWS
+Network</strong> <strong>Firewall</strong> or proxy appliances and
+<strong>VPC Flow Logs</strong> / DNS firewall inspection. [1, 2, 3]</p>
+<h3
+id="q16-when-should-you-choose-aws-transit-gateway-over-vpc-peering">Q16:
+When should you choose AWS Transit Gateway over VPC Peering?</h3>
+<p>Choose <strong>Transit Gateway</strong> for hub-and-spoke topologies
+across many VPCs and on-premises links; use <strong>VPC</strong>
+<strong>Peering</strong> for low-cost, ultra-low-latency point-to-point
+links between a small number of VPCs.</p>
+<h3 id="q17-does-transit-gateway-support-transitive-routing">Q17: Does
+Transit Gateway support transitive routing?</h3>
+<p>Yes, through Transit Gateway route tables—unlike VPC Peering, which
+is strictly non-transitive.</p>
+<h3
+id="q18-how-do-transit-gateway-route-tables-enable-segmentation">Q18:
+How do Transit Gateway route tables enable segmentation?</h3>
+<p>You can isolate environments (e.g., Prod, Non-Prod, Shared Services)
+using separate route tables and selectively share routes between
+them.</p>
+<div class="update">
+<p>Remember the two verbs: <strong>association</strong> (which route
+table a VPC attachment uses for lookup) and <strong>propagation</strong>
+(which tables learn that attachment's routes). Blackhole routes and
+separate route tables give segment isolation; AWS Network Manager and
+TGW Route Analyzer help validate.</p>
+</div>
+<figure>
+<img src="../assets/img/aws-fig1.webp"
+alt="Figure 1: Association decides the route-table lookup; propagation decides what is advertised." />
+<figcaption aria-hidden="true">Figure 1: Association decides the
+route-table lookup; propagation decides what is advertised.</figcaption>
+</figure>
+<h3 id="q19-what-is-appliance-mode-on-a-transit-gateway-attachment">Q19:
+What is Appliance Mode on a Transit Gateway attachment?</h3>
+<p>It pins bidirectional flows of a given session to the same
+Availability Zone attachment so asymmetric routing does not break
+stateful firewalls or appliances.</p>
+<div class="update">
+<p>Enable appliance mode on the <strong>inspection VPC</strong>
+attachment so both directions of a flow use the same AZ firewall
+endpoint. Without it, TGW can pick different AZs per direction and a
+stateful firewall drops the return traffic.</p>
+</div>
+<figure>
+<img src="../assets/img/aws-fig2.webp"
+alt="Figure 2: Appliance mode keeps both directions of a flow in the same AZ firewall." />
+<figcaption aria-hidden="true">Figure 2: Appliance mode keeps both
+directions of a flow in the same AZ firewall.</figcaption>
+</figure>
+<h3
+id="q20-how-does-equal-cost-multi-path-ecmp-routing-work-on-transit-gateway">Q20:
+How does Equal-Cost Multi-Path (ECMP) routing work on Transit
+Gateway?</h3>
+<p>When multiple equal-cost paths (such as multiple VPN tunnels or DX
+VIFs) advertise the same prefix, TGW distributes flows across them using
+a hash of flow tuples.</p>
+<h3 id="q21-how-do-you-connect-transit-gateways-across-aws-regions">Q21:
+How do you connect Transit Gateways across AWS Regions?</h3>
+<p>Create an <strong>Inter-Region Transit Gateway Peering</strong>
+attachment over the AWS backbone and add static routes in each TGW's
+route table.</p>
+<h3
+id="q22-what-is-a-common-pitfall-with-inter-region-transit-gateway-peering">Q22:
+What is a common pitfall with Inter-Region Transit Gateway Peering?</h3>
+<p>Inter-Region TGW peering does not support dynamic BGP route
+propagation across regions—you must configure static routes.</p>
+<h3
+id="q23-how-do-you-share-a-transit-gateway-across-multiple-aws-accounts">Q23:
+How do you share a Transit Gateway across multiple AWS accounts?</h3>
+<p>Use <strong>AWS Resource Access Manager (RAM)</strong> to share the
+TGW with target accounts or an AWS Organization OU.</p>
+<h3
+id="q24-how-does-vpc-ip-address-manager-ipam-help-at-enterprise-scale">Q24:
+How does VPC IP Address Manager (IPAM) help at enterprise scale?</h3>
+<p>IPAM automates IPv4/IPv6 CIDR allocation, tracks utilization across
+accounts and regions, prevents overlaps, and audits historical IP
+assignments.</p>
+<figure>
+<img src="../assets/img/aws-fig3.webp"
+alt="Figure 3: VPC IPAM: scopes, pools and allocations across an AWS Organization." />
+<figcaption aria-hidden="true">Figure 3: VPC IPAM: scopes, pools and
+allocations across an AWS Organization.</figcaption>
+</figure>
+<h3
+id="q25-how-do-you-isolate-blast-radius-in-a-multi-account-network-architecture">Q25:
+How do you isolate blast radius in a multi-account network
+architecture?</h3>
+<p>Separate network infrastructure into a dedicated Network account,
+segment workloads into distinct VPCs/accounts, enforce SCPs on network
+changes, and inspect cross-zone/egress traffic.</p>
+<h3 id="q26-why-should-transit-gateway-subnets-be-sized-carefully">Q26:
+Why should Transit Gateway subnets be sized carefully?</h3>
+<p>TGW creates an ENI in each attached subnet; insufficient IPs or
+misconfigured subnets in an AZ can block attachments or cause cross-AZ
+traffic.</p>
+<h3 id="q27-how-does-transit-gateway-handle-multicast">Q27: How does
+Transit Gateway handle multicast?</h3>
+<p>TGW supports IGMPv2 multicast within a single Region across attached
+VPCs when multicast is enabled on the TGW.</p>
+<h3
+id="q28-how-do-you-migrate-from-full-mesh-vpc-peering-to-transit-gateway-with-minimal-downtime">Q28:
+How do you migrate from full-mesh VPC Peering to Transit Gateway with
+minimal downtime?</h3>
+<p>Attach VPCs to the TGW, validate routing in non-prod first, update
+route tables incrementally toward TGW, verify flows, and decommission
+redundant peering links.</p>
+<h3 id="q29-what-is-a-transit-gateway-connect-attachment">Q29: What is a
+Transit Gateway Connect attachment?</h3>
+<p>It uses a high-throughput GRE tunnel over an existing VPC or Direct
+Connect attachment to support SD-WAN appliances and BGP dynamic routing
+at higher bandwidth than standard IPsec VPN.</p>
+<figure>
+<img src="../assets/img/aws-fig4.webp"
+alt="Figure 4: TGW Connect: GRE tunnels with BGP over a transport attachment." />
+<figcaption aria-hidden="true">Figure 4: TGW Connect: GRE tunnels with
+BGP over a transport attachment.</figcaption>
+</figure>
+<h3
+id="q30-how-do-you-enforce-least-privilege-routing-between-spoke-vpcs">Q30:
+How do you enforce least-privilege routing between spoke VPCs?</h3>
+<p>Avoid a single flat route table; use dedicated route tables per trust
+zone and only propagate specific prefixes needed for shared
+services.</p>
+<h3
+id="q31-what-happens-if-a-route-table-has-both-a-specific-vpc-route-and-a-broader-tgw-route">Q31:
+What happens if a route table has both a specific VPC route and a
+broader TGW route?</h3>
+<p>Longest-prefix match wins for IP traffic, while local VPC CIDR routes
+always take precedence over propagated or static routes for the local
+VPC.</p>
+<h3
+id="q32-how-do-you-monitor-transit-gateway-congestion-or-packet-drops">Q32:
+How do you monitor Transit Gateway congestion or packet drops?</h3>
+<p>Monitor BytesDropCountBlackhole, BytesDropCountNoRoute,
+PacketDropCountBlackhole, and PacketDropCountNoRoute metrics in
+CloudWatch. [1, 2]</p>
+<h3
+id="q33-what-is-the-difference-between-aws-site-to-site-vpn-and-aws-direct-connect">Q33:
+What is the difference between AWS Site-to-Site VPN and AWS Direct
+Connect?</h3>
+<p>Site-to-Site VPN encrypts traffic over the public internet using
+IPsec; <strong>Direct Connect</strong> provides a dedicated physical
+connection to an AWS Direct Connect location for consistent throughput
+and lower latency. [1]</p>
+<h3
+id="q34-why-do-enterprise-architectures-often-pair-direct-connect-with-site-to-site-vpn">Q34:
+Why do enterprise architectures often pair Direct Connect with
+Site-to-Site VPN?</h3>
+<p>VPN provides encrypted failover or encrypted transit over Direct
+Connect public/transit paths when end-to-end encryption is required.</p>
+<h3
+id="q35-what-are-private-public-and-transit-virtual-interfaces-vifs-in-direct-connect">Q35:
+What are Private, Public, and Transit Virtual Interfaces (VIFs) in
+Direct Connect?</h3>
+<ul>
+<li><strong>Private VIF:</strong> Connects on-premises to one or more
+VPCs via a VGW.</li>
+<li><strong>Public VIF:</strong> Connects on-premises to AWS public
+endpoints (e.g., S3, EC2 public APIs).</li>
+<li><strong>Transit VIF:</strong> Connects on-premises to one or more
+<strong>Transit Gateways</strong> via a Direct Connect Gateway.</li>
+</ul>
+<h3 id="q36-what-is-a-direct-connect-gateway">Q36: What is a Direct
+Connect Gateway?</h3>
+<p>It acts as a global routing construct that lets Direct Connect
+connections attach to Transit Gateways across multiple AWS Regions.</p>
+<h3 id="q37-how-does-bgp-work-over-direct-connect">Q37: How does BGP
+work over Direct Connect?</h3>
+<p>AWS and your on-premises router exchange routes dynamically via eBGP
+over the VIF, allowing automatic failover and path selection via AS-PATH
+prepending, local preference, or communities.</p>
+<h3
+id="q38-how-do-you-influence-inbound-traffic-from-aws-to-on-premises-over-direct-connect">Q38:
+How do you influence inbound traffic from AWS to on-premises over Direct
+Connect?</h3>
+<p>Use <strong>BGP AS-PATH prepending</strong> on your on-premises
+router for backup links or adjust <strong>Direct Connect</strong>
+<strong>routing policies</strong> (e.g., local vs. regional
+preference).</p>
+<div class="accuracy">
+<p>The wording is easily confused. Traffic <strong>from AWS to
+on-premises</strong> is steered by what you advertise to AWS: AWS
+prefers the longest prefix, then the <strong>local-preference BGP
+communities</strong> you attach (7224:7100 low, 7224:7200 medium,
+7224:7300 high within a Region), then shortest AS-path. AS-path
+prepending on your side also works for the same prefix. Prepending that
+you apply to routes sent to AWS does not influence how on-premises sends
+to AWS (that is controlled by your own local-pref and the AS-path of AWS
+advertisements).</p>
+</div>
+<h3
+id="q39-how-do-you-influence-outbound-traffic-from-aws-to-on-premises">Q39:
+How do you influence outbound traffic from AWS to on-premises?</h3>
+<p>Use <strong>BGP communities</strong> (such as AWS
+local/regional/global communities) or adjust route priorities/metrics on
+your on-premises advertisements.</p>
+<h3
+id="q40-what-is-bidirectional-forwarding-detection-bfd-on-direct-connect">Q40:
+What is Bidirectional Forwarding Detection (BFD) on Direct Connect?</h3>
+<p>BFD detects link or forwarding path failures in sub-second
+intervals—much faster than standard BGP hold timers—accelerating
+failover.</p>
+<h3 id="q41-what-is-macsec-on-direct-connect">Q41: What is MACsec on
+Direct Connect?</h3>
+<p>MACsec provides wire-speed Layer 2 encryption on dedicated 10 Gbps
+and 100 Gbps Direct Connect connections.</p>
+<div class="accuracy">
+<p>MACsec is available on dedicated connections (10 / 100 Gbps, and some
+400 Gbps) at selected Direct Connect locations; it protects only the
+Layer-2 link between your device and the AWS device, not end-to-end. Use
+IPsec (VPN over DX) or application TLS for end-to-end confidentiality,
+and note that <strong>hosted</strong> <strong>connections do not support
+MACsec</strong>.</p>
+</div>
+<h3
+id="q42-how-do-you-achieve-high-availability-for-direct-connect">Q42:
+How do you achieve high availability for Direct Connect?</h3>
+<p>Use redundant connections across multiple Direct Connect locations
+and/or multiple routers/devices with diverse physical paths and BGP
+failover.</p>
+<h3 id="q43-what-is-a-direct-connect-sitelink">Q43: What is a Direct
+Connect SiteLink?</h3>
+<p>SiteLink enables direct data plane routing between on-premises
+locations connected to Direct Connect across different edge locations
+without transiting VPCs.</p>
+<figure>
+<img src="../assets/img/aws-fig5.webp"
+alt="Figure 5: Direct Connect: resilient locations, Direct Connect gateway, SiteLink and encryption options." />
+<figcaption aria-hidden="true">Figure 5: Direct Connect: resilient
+locations, Direct Connect gateway, SiteLink and encryption
+options.</figcaption>
+</figure>
+<h3
+id="q44-why-is-ipsec-encryption-over-direct-connect-important-for-regulated-workloads">Q44:
+Why is IPsec encryption over Direct Connect important for regulated
+workloads?</h3>
+<p>Direct Connect is private and dedicated, not encrypted by default—so
+regulated workloads use IPsec (or MACsec on supported ports) for
+encryption in transit.</p>
+<h3
+id="q45-how-do-you-troubleshoot-bgp-flapping-over-direct-connect">Q45:
+How do you troubleshoot BGP flapping over Direct Connect?</h3>
+<p>Check optical light levels, port status, BFD logs, BGP hold/keepalive
+timers, route-map filters, and prefix limits.</p>
+<div class="update">
+<p>Check BFD (enable on both sides: AWS supports it on Direct Connect
+VIFs and 3 x 300 ms is typical), MTU mismatch on the VIF (1500 vs 9001),
+BGP keepalive/hold timers (AWS 30 s / 90 s default), prefix limit (the
+VIF session resets above the allowed prefix count) and optical levels
+via the DX provider.</p>
+</div>
+<h3
+id="q46-what-happens-if-on-premises-advertises-a-default-route-0.0.0.00-over-bgp-to-a-vgw-or-tgw">Q46:
+What happens if on-premises advertises a default route (0.0.0.0/0) over
+BGP to a VGW or TGW?</h3>
+<p>It can blackhole or misroute AWS internet/service traffic if
+propagated broadly—always filter or control default route propagation
+carefully.</p>
+<h3
+id="q47-how-does-direct-connect-scale-beyond-a-single-10-gbps-port">Q47:
+How does Direct Connect scale beyond a single 10 Gbps port?</h3>
+<p>Use <strong>Link Aggregation Groups (LAGs)</strong> to bundle
+multiple 1 Gbps, 10 Gbps, or 100 Gbps connections into a single logical
+interface.</p>
+<div class="accuracy">
+<p>LAGs bundle up to <strong>4</strong> connections of the same speed at
+one location (an active/active ECMP bundle for one VIF). Scaling beyond
+that: multiple LAGs or connections with several VIFs and BGP
+<strong>ECMP</strong> across them, or 100/400 Gbps ports. Hosted
+connections cannot be placed in a LAG.</p>
+</div>
+<h3
+id="q48-what-is-the-role-of-an-aws-transit-gateway-vs.-virtual-private-gateway-for-hybrid-routing">Q48:
+What is the role of an AWS Transit Gateway vs. Virtual Private Gateway
+for hybrid routing?</h3>
+<p>VGWs suit simple single-VPC hybrid setups; TGWs scale hybrid routing
+across many VPCs, regions, and SD-WAN/VPN connections.</p>
+<h3 id="q49-when-should-you-choose-alb-vs.-nlb-vs.-gwlb">Q49: When
+should you choose ALB vs. NLB vs. GWLB?</h3>
+<ul>
+<li><strong>ALB:</strong> Layer 7 HTTP/HTTPS routing, host/path rules,
+gRPC, WebSockets.</li>
+<li><strong>NLB:</strong> Layer 4 TCP/UDP/TLS, ultra-low latency, static
+IPs per AZ, extreme throughput, PrivateLink backends.</li>
+<li><strong>GWLB:</strong> Inline deployment and scaling of third-party
+virtual appliances (firewalls, IDS/IPS) using GENEVE encapsulation.</li>
+</ul>
+<h3
+id="q50-how-does-gateway-load-balancer-gwlb-preserve-sourcedestination-context-for-appliances">Q50:
+How does Gateway Load Balancer (GWLB) preserve source/destination
+context for appliances?</h3>
+<p>GWLB encapsulates packets in <strong>GENEVE</strong> headers carrying
+flow metadata to appliances and strips/returns them cleanly.</p>
+<figure>
+<img src="../assets/img/aws-fig6.webp"
+alt="Figure 6: Gateway Load Balancer: transparent inline inspection using GENEVE." />
+<figcaption aria-hidden="true">Figure 6: Gateway Load Balancer:
+transparent inline inspection using GENEVE.</figcaption>
+</figure>
+<h3 id="q51-how-do-nlb-static-ips-work-across-availability-zones">Q51:
+How do NLB static IPs work across Availability Zones?</h3>
+<p>You can assign one Elastic IP per enabled AZ, giving clients
+predictable allowlistable IP addresses with zonal isolation.</p>
+<div class="update">
+<p>NLB now supports <strong>security groups</strong> (2023), so you can
+restrict client sources at the NLB itself; keep the target security
+group allowing the NLB SG. EIPs per AZ remain the method to provide
+fixed IPs to clients.</p>
+</div>
+<h3
+id="q52-why-should-cross-zone-load-balancing-be-evaluated-carefully-on-nlb-and-alb">Q52:
+Why should cross-zone load balancing be evaluated carefully on NLB and
+ALB?</h3>
+<p>Enabling cross-zone load balancing balances requests evenly across
+all targets regardless of AZ, while disabling it keeps traffic local to
+the AZ to reduce cross-AZ data transfer costs and isolate AZ
+failures.</p>
+<h3
+id="q53-how-does-aws-global-accelerator-improve-performance-over-dns-based-routing">Q53:
+How does AWS Global Accelerator improve performance over DNS-based
+routing?</h3>
+<p>It provides two static anycast IPs that route user traffic onto the
+AWS global network at the nearest edge location, avoiding public
+internet congestion and enabling instant TCP/UDP failover without DNS
+TTL delays.</p>
+<h3 id="q54-when-do-you-use-cloudfront-vs.-global-accelerator">Q54: When
+do you use CloudFront vs. Global Accelerator?</h3>
+<p>Use <strong>CloudFront</strong> for caching and accelerating
+HTTP/HTTPS web/media content at edge locations; use <strong>Global
+Accelerator</strong> for non-HTTP/TCP/UDP workloads, dynamic APIs, or
+instant anycast IP failover.</p>
+<h3
+id="q55-how-does-route-53-latency-based-routing-differ-from-geoproximity-routing">Q55:
+How does Route 53 latency-based routing differ from geoproximity
+routing?</h3>
+<p>Latency-based routing directs users to the AWS Region with the lowest
+measured network latency; geoproximity routing directs traffic based on
+geographic location and optional bias values.</p>
+<h3
+id="q56-how-do-route-53-health-checks-prevent-blackholing-traffic">Q56:
+How do Route 53 health checks prevent blackholing traffic?</h3>
+<p>Route 53 can probe endpoints from multiple global health-checkers and
+remove unhealthy records or fail over to backup targets.</p>
+<h3
+id="q57-what-is-route-53-resolver-and-why-are-inboundoutbound-endpoints-needed">Q57:
+What is Route 53 Resolver, and why are inbound/outbound endpoints
+needed?</h3>
+<p>Route 53 Resolver enables bidirectional DNS resolution between VPCs
+and on-premises networks—inbound endpoints let on-premises query VPC
+private hosted zones, and outbound endpoints forward VPC queries to
+on-premises DNS.</p>
+<figure>
+<img src="../assets/img/aws-fig7.webp"
+alt="Figure 7: Hybrid DNS with Resolver endpoints and shared forwarding rules." />
+<figcaption aria-hidden="true">Figure 7: Hybrid DNS with Resolver
+endpoints and shared forwarding rules.</figcaption>
+</figure>
+<h3
+id="q58-how-do-you-use-route-53-resolver-forwarding-rules-at-scale">Q58:
+How do you use Route 53 Resolver forwarding rules at scale?</h3>
+<p>Share Resolver rules via RAM across accounts and route specific
+domain suffixes (e.g., corp.internal) to on-premises DNS while keeping
+amazonaws.com or public domains local.</p>
+<h3
+id="q59-what-is-dns-hijacking-cache-poisoning-mitigation-in-route-53-and-resolver">Q59:
+What is DNS hijacking / cache poisoning mitigation in Route 53 and
+Resolver?</h3>
+<p>Use <strong>Route 53 Resolver DNS Firewall</strong> to block
+malicious domains, enforce allow/block lists, and prevent data
+exfiltration via DNS tunneling.</p>
+<h3
+id="q60-how-does-tls-termination-at-alb-vs.-pass-through-at-nlb-affect-security-and-observability">Q60:
+How does TLS termination at ALB vs. pass-through at NLB affect security
+and observability?</h3>
+<p>ALB terminates TLS and inspects HTTP headers/WAF rules (requiring
+re-encryption to backend if end-to-end TLS is needed); NLB can pass TLS
+straight through to backend instances.</p>
+<h3 id="q61-what-is-proxy-protocol-on-nlb-and-why-is-it-used">Q61: What
+is Proxy Protocol on NLB, and why is it used?</h3>
+<p>Proxy Protocol prepends client connection metadata (such as real
+client IP) to TCP/TLS streams when TLS is terminated on the backend
+instance.</p>
+<h3
+id="q62-how-do-you-handle-connection-draining-deregistration-delay-during-deployments">Q62:
+How do you handle connection draining (deregistration delay) during
+deployments?</h3>
+<p>Configure an appropriate deregistration delay so in-flight requests
+finish cleanly before targets are removed or scaled in.</p>
+<h3 id="q63-how-does-aws-waf-integrate-with-alb-and-cloudfront">Q63: How
+does AWS WAF integrate with ALB and CloudFront?</h3>
+<p>WAF inspects Layer 7 requests at CloudFront edge locations or on ALBs
+to block SQLi, XSS, rate spikes, and bad bots before traffic reaches
+application servers.</p>
+<h3
+id="q64-what-is-the-difference-between-aws-shield-standard-and-aws-shield-advanced">Q64:
+What is the difference between AWS Shield Standard and AWS Shield
+Advanced?</h3>
+<p>Shield Standard protects automatically against common Layer 3/4 DDoS
+attacks; Shield Advanced adds 24/7 SRT access, enhanced Layer 7
+visibility, cost protection against DDoS scaling charges, and custom
+mitigations.</p>
+<h3
+id="q65-how-do-you-design-active-active-multi-region-architectures-with-route-53">Q65:
+How do you design active-active multi-Region architectures with Route
+53?</h3>
+<p>Use weighted or latency-based routing with active health checks
+across Regions, paired with active-active or resilient data replication
+layers.</p>
+<h3
+id="q66-why-can-dns-ttls-cause-failover-lag-even-when-health-checks-trigger">Q66:
+Why can DNS TTLs cause failover lag even when health checks
+trigger?</h3>
+<p>Recursive resolvers and clients may cache records up to the
+configured TTL—so keep failover TTLs low (e.g., 30–60 seconds) while
+balancing query volume and cost.</p>
+<h3 id="q67-what-are-the-three-types-of-vpc-endpoints">Q67: What are the
+three types of VPC Endpoints?</h3>
+<p><strong>Gateway endpoints</strong> (for S3 and DynamoDB),
+<strong>Interface endpoints</strong> powered by PrivateLink, and
+<strong>Gateway Load Balancer endpoints</strong>.</p>
+<h3
+id="q68-how-does-a-gateway-endpoint-differ-from-an-interface-endpoint">Q68:
+How does a Gateway Endpoint differ from an Interface Endpoint?</h3>
+<p>Gateway endpoints add a prefix-list route in the VPC route table with
+no ENI cost; Interface endpoints place elastic network interfaces (ENIs)
+in subnets with Private DNS and Security Group controls.</p>
+<h3 id="q69-how-does-aws-privatelink-work">Q69: How does AWS PrivateLink
+work?</h3>
+<p>It exposes services hosted in a provider VPC over an NLB and VPC
+Endpoint Service to consumer VPCs privately over the AWS network without
+peering or public IPs.</p>
+<h3
+id="q70-why-is-privatelink-preferred-over-vpc-peering-for-saas-or-cross-org-service-exposure">Q70:
+Why is PrivateLink preferred over VPC Peering for SaaS or cross-org
+service exposure?</h3>
+<p>It avoids CIDR overlap issues, prevents full network reachability
+between consumer and provider VPCs, and exposes only the intended
+service port.</p>
+<h3 id="q71-how-do-vpc-endpoint-policies-restrict-access">Q71: How do
+VPC Endpoint Policies restrict access?</h3>
+<p>They act as resource-like IAM policies on the endpoint to control
+which principals, actions, or resources can traverse that specific
+endpoint.</p>
+<h3
+id="q72-what-is-a-common-mistake-with-s3-gateway-endpoints-and-bucket-policies">Q72:
+What is a common mistake with S3 Gateway Endpoints and bucket
+policies?</h3>
+<p>Forgetting to scope aws:SourceVpce or aws:SourceVpc properly in
+bucket policies, which can either over-allow access or accidentally
+block legitimate traffic.</p>
+<h3 id="q73-how-does-aws-network-firewall-inspect-traffic">Q73: How does
+AWS Network Firewall inspect traffic?</h3>
+<p>It deploys stateful and stateless inspection engines into dedicated
+firewall subnets using Suricata-compatible rules, domain lists, and
+IP/port rules.</p>
+<h3
+id="q74-why-do-you-place-network-firewall-in-dedicated-firewall-subnets">Q74:
+Why do you place Network Firewall in dedicated firewall subnets?</h3>
+<p>It isolates inspection ENIs and allows clean routing steering between
+ingress/egress gateways, TGW, and workload subnets.</p>
+<h3
+id="q75-how-do-you-prevent-bypassing-a-central-firewall-in-a-vpc">Q75:
+How do you prevent bypassing a central firewall in a VPC?</h3>
+<p>Lock down workload route tables so all north-south or cross-trust
+traffic must pass through the firewall/TGW, and restrict Security Groups
+and NACLs.</p>
+<h3
+id="q76-what-is-the-difference-between-stateful-and-stateless-rule-groups-in-aws-network-firewall">Q76:
+What is the difference between stateful and stateless rule groups in AWS
+Network Firewall?</h3>
+<p>Stateless rules evaluate individual packets independently (e.g., fast
+drop/forward); stateful rules track connection state, application
+protocols, and domain/TLS inspection.</p>
+<h3 id="q77-how-does-tls-inspection-in-aws-network-firewall-work">Q77:
+How does TLS inspection in AWS Network Firewall work?</h3>
+<p>It decrypts/inspects supported TLS traffic using a managed or
+customer-provided CA certificate so rules can evaluate full URLs/domains
+rather than SNI alone.</p>
+<h3
+id="q78-how-do-security-group-referencing-rules-work-across-vpcs">Q78:
+How do Security Group referencing rules work across VPCs?</h3>
+<p>You can reference a Security Group ID from a peered VPC or across a
+Transit Gateway/PrivateLink path where supported, avoiding brittle IP
+allowlists.</p>
+<h3
+id="q79-what-is-an-eni-and-how-does-moving-an-eni-differ-from-assigning-a-secondary-ip">Q79:
+What is an ENI, and how does moving an ENI differ from assigning a
+secondary IP?</h3>
+<p>An ENI is a virtual network interface that can be detached/reattached
+to another instance in the same AZ; secondary IPs are additional IP
+addresses bound to an existing ENI.</p>
+<h3
+id="q80-how-does-enhanced-networking-ena-improve-ec2-network-performance">Q80:
+How does Enhanced Networking (ENA) improve EC2 network performance?</h3>
+<p>ENA uses single root I/O virtualization (SR-IOV) to bypass hypervisor
+software switching, delivering higher PPS, lower latency, and lower CPU
+overhead.</p>
+<h3 id="q81-what-is-placement-group-impact-on-network-performance">Q81:
+What is placement group impact on network performance?</h3>
+<p><strong>Cluster</strong> placement groups pack instances close
+together for low-latency, high-throughput intra-AZ communication;
+<strong>Spread</strong> and <strong>Partition</strong> groups isolate
+hardware failure domains.</p>
+<h3
+id="q82-how-do-you-audit-network-security-posture-across-an-aws-organization">Q82:
+How do you audit network security posture across an AWS
+Organization?</h3>
+<p>Combine AWS Config rules, Security Hub, VPC Flow Logs, Network
+Firewall logs, Route 53 Resolver DNS query logs, and Reachability
+Analyzer.</p>
+<h3
+id="q83-why-should-you-avoid-overly-broad-0.0.0.00-sshrdp-rules-even-in-private-subnets">Q83:
+Why should you avoid overly broad 0.0.0.0/0 SSH/RDP rules even in
+private subnets?</h3>
+<p>Compromised adjacent hosts or lateral movement can exploit open
+management ports—use <strong>AWS</strong> <strong>Systems Manager
+Session Manager</strong> instead of inbound SSH/RDP.</p>
+<h3
+id="q84-how-do-you-protect-against-lateral-movement-between-environments">Q84:
+How do you protect against lateral movement between environments?</h3>
+<p>Segment VPCs/accounts, enforce separate TGW route tables, restrict
+Security Groups to explicit source SGs/CIDRs, and inspect east-west
+traffic where required.</p>
+<h3
+id="q85-how-do-you-troubleshoot-intermittent-packet-loss-between-two-ec2-instances-in-different-azs">Q85:
+How do you troubleshoot intermittent packet loss between two EC2
+instances in different AZs?</h3>
+<p>Check CPU/network throttling metrics (NetworkPacketsOut/In,
+EBS/instance limits), ENA driver status, placement group layout, VPC
+Flow Logs for drops, and OS-level socket/conntrack limits.</p>
+<h3
+id="q86-what-are-the-biggest-hidden-drivers-of-aws-data-transfer-costs">Q86:
+What are the biggest hidden drivers of AWS data transfer costs?</h3>
+<p>Cross-AZ traffic, inter-Region traffic, NAT Gateway processing/hourly
+charges, and internet egress—often exceeding compute costs in data-heavy
+systems.</p>
+<h3 id="q87-how-can-you-reduce-nat-gateway-data-processing-costs">Q87:
+How can you reduce NAT Gateway data processing costs?</h3>
+<p>Use <strong>Gateway Endpoints</strong> for S3/DynamoDB,
+<strong>Interface Endpoints</strong> for AWS APIs, and keep AZ-local
+traffic within the same AZ instead of crossing AZs.</p>
+<h3
+id="q88-how-do-you-optimize-cross-az-data-transfer-costs-without-hurting-high-availability">Q88:
+How do you optimize cross-AZ data transfer costs without hurting high
+availability?</h3>
+<p>Enable AZ-aware routing/affinity where safe (such as AZ-local client
+routing, zonal caching, or disabling NLB cross-zone when targets are
+balanced per AZ) while keeping multi-AZ failover active.</p>
+<h3
+id="q89-what-is-traffic-mirroring-and-when-should-you-use-it-instead-of-vpc-flow-logs">Q89:
+What is Traffic Mirroring, and when should you use it instead of VPC
+Flow Logs?</h3>
+<p>Traffic Mirroring copies full packet payloads from ENIs to
+monitoring/IDS appliances for deep packet inspection, whereas Flow Logs
+only capture metadata summaries.</p>
+<h3
+id="q90-why-must-you-be-cautious-with-traffic-mirroring-in-high-throughput-production-workloads">Q90:
+Why must you be cautious with Traffic Mirroring in high-throughput
+production workloads?</h3>
+<p>Mirroring full packet streams consumes bandwidth, increases target
+appliance load, and can add cost if not filtered carefully.</p>
+<h3
+id="q91-how-do-you-enforce-network-governance-using-infrastructure-as-code-iac">Q91:
+How do you enforce network governance using Infrastructure as Code
+(IaC)?</h3>
+<p>Manage VPCs, TGWs, route tables, firewalls, and endpoint policies via
+Terraform/CloudFormation modules in CI/CD with automated drift detection
+and policy checks.</p>
+<h3
+id="q92-how-do-service-control-policies-scps-support-lead-level-network-governance">Q92:
+How do Service Control Policies (SCPs) support lead-level network
+governance?</h3>
+<p>SCPs can block unauthorized creation of public subnets/IGWs,
+disabling Flow Logs, modifying shared network infrastructure, or
+attaching unapproved VPCs.</p>
+<h3
+id="q93-what-is-your-approach-to-designing-a-zero-downtime-ipv4-cidr-expansion-or-migration">Q93:
+What is your approach to designing a zero-downtime IPv4 CIDR expansion
+or migration?</h3>
+<p>Add a secondary CIDR block to the VPC if space permits, provision new
+subnets, migrate workloads/ENIs or deploy new fleets with updated
+routes/DNS, and verify reachability before retiring old ranges.</p>
+<h3
+id="q94-how-do-you-plan-ip-address-space-for-a-new-enterprise-cloud-landing-zone">Q94:
+How do you plan IP address space for a new enterprise cloud landing
+zone?</h3>
+<p>Allocate a large contiguous supernet (e.g., /16 or /12 per region) in
+IPAM, reserve growth buffers, avoid 10.0.0.0/8 collisions with
+on-premises ranges, and assign sized /20–/24 blocks per VPC/AZ.</p>
+<h3
+id="q95-what-happens-when-an-ec2-instance-hits-its-network-bandwidth-or-pps-limit">Q95:
+What happens when an EC2 instance hits its network bandwidth or PPS
+limit?</h3>
+<p>Packets are queued or dropped at the host/ENA layer, causing latency
+spikes, retransmissions, or timeouts even if Security Groups and routes
+are valid.</p>
+<h3
+id="q96-how-do-you-distinguish-between-an-application-timeout-a-load-balancer-timeout-and-a-network-drop">Q96:
+How do you distinguish between an application timeout, a load balancer
+timeout, and a network drop?</h3>
+<p>Inspect ALB/NLB access logs and CloudWatch metrics (HTTPCode_ELB_5XX,
+TargetResponseTime, ClientTLSNegotiationErrorCount) alongside VPC Flow
+Logs and app logs.</p>
+<h3
+id="q97-what-is-a-blackhole-route-in-a-route-table-and-how-do-you-fix-it">Q97:
+What is a "blackhole route" in a route table, and how do you fix
+it?</h3>
+<p>A route pointing to a target (like a deleted peering connection, TGW
+attachment, or ENI) that no longer exists—fix by updating or deleting
+the stale route.</p>
+<h3
+id="q98-how-do-you-design-resilient-dns-for-hybrid-and-multi-vpc-environments">Q98:
+How do you design resilient DNS for hybrid and multi-VPC
+environments?</h3>
+<p>Deploy Route 53 Resolver inbound/outbound endpoints across at least
+two AZs, share forwarding rules via RAM, and maintain redundant
+on-premises DNS forwarders.</p>
+<h3
+id="q99-how-do-you-balance-security-inspection-with-latency-budgets-in-lead-architectures">Q99:
+How do you balance security inspection with latency budgets in lead
+architectures?</h3>
+<p>Only route traffic that requires inspection (such as untrusted
+ingress, internet egress, or cross-trust east-west traffic) through
+firewalls/proxies, bypassing inspection for trusted internal paths when
+safe.</p>
+<h3
+id="q100-as-a-leadprincipal-engineer-how-do-you-evaluate-a-proposed-networking-architecture-in-a-design-review">Q100:
+As a Lead/Principal engineer, how do you evaluate a proposed networking
+architecture in a design review?</h3>
+<p>Verify IP scalability and non-overlap, multi-AZ/multi-Region
+resilience, least-privilege segmentation, observability (Flow
+Logs/metrics/alarms), cost predictability, and operational
+simplicity.</p>
+<h3
+id="n1-what-is-aws-cloud-wan-and-when-would-you-choose-it-over-transit-gateway-peering">N1:
+What is AWS Cloud WAN and when would you choose it over Transit Gateway
+peering?</h3>
+<p>Cloud WAN builds a <strong>global core network</strong> from a single
+<strong>JSON core network policy</strong>: segments (isolation domains),
+a <strong>core network edge (CNE)</strong> in each chosen Region,
+attachments (VPC, VPN, Connect, TGW route-table attachments) mapped to
+segments by tags, and routing/segment-sharing policy. Compared with
+manual TGW peering and static routes per Region, it gives dynamic
+routing between edges, centrally defined segmentation, versioned policy
+changes and Network Manager visibility. Choose it for multi-Region,
+multi-account estates (and SD-WAN integration); TGW is still fine for
+single-Region hubs.</p>
+<figure>
+<img src="../assets/img/aws-fig8.webp"
+alt="Figure 8: AWS Cloud WAN: one policy, core network edges per Region, segments across them." />
+<figcaption aria-hidden="true">Figure 8: AWS Cloud WAN: one policy, core
+network edges per Region, segments across them.</figcaption>
+</figure>
+<h3
+id="n2-explain-tgw-route-table-association-versus-propagation-with-an-example.">N2:
+Explain TGW route table association versus propagation with an
+example.</h3>
+<p>A spoke VPC attachment is associated with one TGW route table (the
+table used when traffic <strong>enters</strong> the TGW from that
+attachment). Its CIDR is propagated (or statically added) into one or
+more tables that should be able to <strong>reach</strong> it. Example:
+Prod spokes associate with <code>rt-prod</code> and propagate into
+<code>rt-shared</code>; the shared-services VPC associates with
+<code>rt-shared</code> and propagates into <code>rt-prod</code>. Prod
+can reach shared services but Prod cannot reach Dev because no
+propagation exists between them.</p>
+<h3
+id="n3-how-do-you-build-centralized-egress-and-east-west-inspection-with-tgw-and-gateway-load-balancer">N3:
+How do you build centralized egress and east-west inspection with TGW
+and Gateway Load Balancer?</h3>
+<ul>
+<li>Spokes attach to TGW; the <strong>inspection VPC</strong> attachment
+has appliance mode on.</li>
+<li>Spoke route table sends <code>0.0.0.0/0</code> to the inspection
+attachment.</li>
+<li>In the inspection VPC, TGW subnet route points to a <strong>GWLB
+endpoint</strong> per AZ; GWLB distributes to firewall appliances
+(GENEVE, UDP 6081) which return packets to the endpoint; then NAT
+gateways in public subnets provide egress.</li>
+<li>Return routes mirror the path: public subnet -&gt; GWLB endpoint
+-&gt; TGW subnet.</li>
+</ul>
+<p>Watch for: asymmetry (appliance mode), GWLB health checks, AZ-aware
+routes, and bandwidth/throughput limits of the appliances.</p>
+<h3
+id="n4-how-do-geneve-flow-stickiness-and-fail-open-work-on-a-gateway-load-balancer">N4:
+How do GENEVE, flow stickiness and fail-open work on a Gateway Load
+Balancer?</h3>
+<p>GWLB operates at layer 3 and <strong>encapsulates original packets in
+GENEVE</strong> to the appliance target, keeping the original
+source/destination. Flow stickiness uses a 5-tuple hash (3-tuple or
+2-tuple configurable) so a flow stays with one appliance; if the
+appliance fails, existing flows are rehashed (stateful firewalls will
+reset). Health checks use TCP/HTTP on the appliance, and target failover
+options allow rebalancing or keeping flows; design for N+1 appliances
+per AZ.</p>
+<h3
+id="n5-what-are-the-direct-connect-resiliency-models-and-how-would-you-design-a-maximum-resiliency-setup">N5:
+What are the Direct Connect resiliency models and how would you design a
+maximum-resiliency setup?</h3>
+<p>AWS defines <strong>Maximum</strong>, <strong>High</strong> and
+<strong>Development/Test</strong> models. Maximum: two or more Direct
+Connect locations, each with two connections on separate devices,
+terminating on different customer routers; one <strong>Direct Connect
+gateway</strong> with VIFs on every connection; BGP with BFD and
+consistent local-pref communities; and a Site-to-Site VPN as backup. Use
+<strong>SiteLink</strong> for site-to-site traffic across the AWS
+backbone, and MACsec or IPsec for encryption requirements.</p>
+<h3
+id="n6-how-do-direct-connect-site-to-site-vpn-and-transit-gateway-route-preference-interact">N6:
+How do Direct Connect, Site-to-Site VPN and Transit Gateway route
+preference interact?</h3>
+<p>AWS picks routes in this order: <strong>longest prefix
+match</strong>, then for equal prefixes: local routes,
+<strong>Direct</strong> <strong>Connect</strong> (preferred over VPN),
+static VPN, then BGP VPN, with AS-path and other BGP attributes inside
+each class. On the TGW, VPN attachments support <strong>ECMP</strong>
+across tunnels (each tunnel 1.25 Gbps) to scale beyond one tunnel, while
+Direct Connect does not ECMP with VPN. Use more-specific prefixes on DX
+to keep VPN as pure backup.</p>
+<h3
+id="n7-what-is-the-difference-between-privatelink-vpc-lattice-vpc-peering-and-transit-gateway">N7:
+What is the difference between PrivateLink, VPC Lattice, VPC peering and
+Transit Gateway?</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Layer</th>
+<th>Best for</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPC peering</td>
+<td>L3</td>
+<td>Simple 1:1 reachability</td>
+<td>non-transitive, no overlapping CIDRs</td>
+</tr>
+<tr class="even">
+<td>Transit Gateway</td>
+<td>L3 hub</td>
+<td>Many VPCs / hybrid</td>
+<td>central routing, per-GB cost, needs routing design</td>
+</tr>
+<tr class="odd">
+<td>PrivateLink</td>
+<td>L4 service exposure</td>
+<td>Publish one service to consumers, SaaS</td>
+<td>overlapping CIDRs OK, one-way initiation</td>
+</tr>
+<tr class="even">
+<td>VPC Lattice</td>
+<td>L7 service network</td>
+<td>Service-to-service with auth policies</td>
+<td>HTTP/HTTPS/gRPC, IAM auth, no routing between VPCs</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<img src="../assets/img/aws-fig9.webp"
+alt="Figure 9: VPC Lattice: an application-layer service network across VPCs and accounts." />
+<figcaption aria-hidden="true">Figure 9: VPC Lattice: an
+application-layer service network across VPCs and accounts.</figcaption>
+</figure>
+<h3
+id="n8-what-is-vpc-lattice-and-how-does-it-simplify-service-to-service-connectivity">N8:
+What is VPC Lattice and how does it simplify service-to-service
+connectivity?</h3>
+<p>VPC Lattice provides an <strong>application-layer service
+network</strong>: you register services (targets: instances, IPs,
+Lambda, ALB, ECS/EKS), associate VPCs to the service network, and
+Lattice handles discovery (DNS), load balancing, <strong>IAM-based auth
+policies</strong> and observability across VPCs and accounts, regardless
+of overlapping CIDRs. It avoids hub-and-spoke routing design for
+east-west application traffic; you still need TGW/peering for non-HTTP
+and L3 traffic.</p>
+<h3
+id="n9-how-do-route-53-resolver-endpoints-forwarding-rules-and-profiles-work-for-hybrid-dns">N9:
+How do Route 53 Resolver endpoints, forwarding rules and Profiles work
+for hybrid DNS?</h3>
+<ul>
+<li><strong>Inbound endpoint:</strong> ENIs in your VPC that on-premises
+DNS servers forward to for AWS private zones.</li>
+<li><strong>Outbound endpoint + forwarding rules:</strong> the VPC
+resolver forwards matching domains (for example
+<code>corp.example.com</code>) to on-premises DNS over DX/VPN.</li>
+<li>Rules are shared across accounts with <strong>AWS RAM</strong> and
+associated to VPCs; <strong>Route 53 Profiles</strong> bundle private
+hosted zones, rules, and DNS Firewall groups so they can be applied to
+many VPCs consistently.</li>
+<li>Place endpoints in at least two AZs; budget for query limits (~1024
+packets/s per ENI).</li>
+</ul>
+<h3
+id="n10-how-do-ipv6-only-subnets-work-and-what-are-dns64-and-nat64">N10:
+How do IPv6-only subnets work, and what are DNS64 and NAT64?</h3>
+<p>An IPv6-only subnet has no IPv4 addresses. For IPv4-only
+destinations, enable <strong>DNS64</strong> on the subnet (Resolver
+synthesises AAAA records in <code>64:ff9b::/96</code>) and route that
+prefix to a <strong>NAT gateway</strong>, which performs NAT64.
+Outbound-only IPv6 internet uses an <strong>egress-only internet
+gateway</strong>. Benefits: no address exhaustion and avoiding the
+public IPv4 charge (AWS bills each public IPv4 address hourly since
+2024).</p>
+<figure>
+<img src="../assets/img/aws-fig10.webp"
+alt="Figure 10: IPv6-only workloads reaching IPv4 services through DNS64 and NAT64." />
+<figcaption aria-hidden="true">Figure 10: IPv6-only workloads reaching
+IPv4 services through DNS64 and NAT64.</figcaption>
+</figure>
+<h3
+id="n11-how-does-vpc-ipam-help-govern-ip-space-across-an-aws-organization">N11:
+How does VPC IPAM help govern IP space across an AWS Organization?</h3>
+<p>IPAM defines <strong>scopes</strong> (private and public), a
+hierarchy of <strong>pools</strong> per Region/environment, and
+<strong>allocation</strong> <strong>rules</strong> (allowed netmask
+range, tags, locale). New VPCs request a CIDR from a pool instead of
+hard-coding one; IPAM tracks utilisation, detects overlaps and
+non-compliant allocations, and integrates with RAM and Organizations.
+Plan top-level pools (for example /8 split by Region), reserve ranges
+for on-premises and M&amp;A, and monitor via CloudWatch/EventBridge.</p>
+<h3
+id="n12-what-are-the-guardrails-for-overlapping-cidrs-after-an-acquisition">N12:
+What are the guardrails for overlapping CIDRs after an acquisition?</h3>
+<p>Options: renumber (cleanest), <strong>private NAT gateway</strong> at
+the boundary, <strong>PrivateLink</strong> to expose only specific
+services, VPC Lattice, or a NAT'd partner VPC via a TGW with separate
+route tables and a firewall. Avoid peering or TGW routing between
+overlapping ranges; document the NAT mappings and manage DNS
+(split-horizon) carefully.</p>
+<h3
+id="n13-how-does-aws-network-firewall-work-and-how-do-you-size-and-deploy-it">N13:
+How does AWS Network Firewall work, and how do you size and deploy
+it?</h3>
+<p>Managed, Suricata-compatible, stateful and stateless rule engine
+deployed through <strong>firewall endpoints</strong> in dedicated
+subnets per AZ (traffic is routed to the endpoint and back). Features:
+domain/URL allow-lists, Suricata IPS rules, managed rule groups,
+<strong>TLS inspection</strong>, flow logs. Use centralized inspection
+with TGW appliance mode or distributed endpoints per VPC; scale is
+automatic, billed per endpoint-hour and per GB. Firewall Manager can
+deploy policies at Organization scale.</p>
+<h3 id="n14-what-is-vpc-block-public-access-bpa">N14: What is VPC Block
+Public Access (BPA)?</h3>
+<p>BPA is an account-level control (introduced in late 2024) that blocks
+internet traffic through internet gateways and egress-only gateways to
+VPCs in a Region, in <strong>bidirectional</strong> or
+<strong>ingress-only</strong> mode, with <strong>exclusions</strong> for
+chosen VPCs/subnets. It lets security teams enforce 'no public exposure'
+independent of individual route tables and security groups.</p>
+<h3
+id="n15-what-is-aws-verified-access-and-how-does-it-differ-from-client-vpn">N15:
+What is AWS Verified Access and how does it differ from Client VPN?</h3>
+<p>Verified Access provides <strong>VPN-less, zero-trust access</strong>
+to HTTP(S) and (now) TCP applications: each request is evaluated against
+identity (IAM Identity Center/OIDC) and device posture (CrowdStrike,
+Jamf and others) using Cedar policies, with logging. Client VPN is
+network-level access (OpenVPN) to the VPC; Verified Access is
+application-level per request.</p>
+<h3
+id="n16-how-do-you-use-vpc-flow-logs-reachability-analyzer-and-network-access-analyzer-together">N16:
+How do you use VPC Flow Logs, Reachability Analyzer and Network Access
+Analyzer together?</h3>
+<ul>
+<li><strong>Flow Logs</strong> (custom format with
+<code>pkt-srcaddr</code>, <code>flow-direction</code>,
+<code>tcp-flags</code>, <code>traffic-path</code>) to S3/CloudWatch,
+queried with Athena: shows ACCEPT/REJECT but not reasons.</li>
+<li><strong>Reachability Analyzer:</strong> static analysis of
+configuration between two endpoints; tells you the blocking component
+(route, SG, NACL, TGW).</li>
+<li><strong>Network Access Analyzer:</strong> finds unintended paths
+(for example internet to database) against a scope definition.</li>
+<li><strong>Traffic Mirroring</strong> for packet-level detail,
+<strong>CloudWatch Network Monitor / Internet Monitor</strong> for path
+health.</li>
+</ul>
+<h3
+id="n17-which-ena-metrics-tell-you-that-an-ec2-instance-hit-a-network-limit">N17:
+Which ENA metrics tell you that an EC2 instance hit a network
+limit?</h3>
+<p>On the instance run <code>ethtool -S eth0</code> and look for
+<code>bw_in_allowance_exceeded</code>,
+<code>bw_out_allowance_exceeded</code>,
+<code>pps_allowance_exceeded</code>,
+<code>conntrack_allowance_exceeded</code> and
+<code>linklocal_allowance_exceeded</code>; non-zero and rising counters
+mean packets were queued or dropped by the instance limits. CloudWatch
+exposes the same via the CloudWatch agent (<code>ethtool</code> plugin).
+Remedies: larger instance, spread flows, enhanced networking with ENA
+Express, or tune connection usage.</p>
+<h3
+id="n18-how-would-you-reduce-aws-data-transfer-and-nat-costs-in-a-hub-and-spoke-network">N18:
+How would you reduce AWS data-transfer and NAT costs in a hub-and-spoke
+network?</h3>
+<p>Approximate list prices (verify for your Region): NAT gateway about
+0.045 USD per GB processed plus hourly; TGW about 0.02 USD per GB plus
+attachment-hours; cross-AZ 0.01 USD per GB each direction; PrivateLink
+about 0.01 USD per GB plus endpoint-hours.</p>
+<ul>
+<li>Use <strong>gateway endpoints</strong> (free) for S3 and DynamoDB;
+interface endpoints for heavy AWS API traffic.</li>
+<li>Keep chatty tiers in one AZ where resilience allows, and disable
+cross-zone LB when safe.</li>
+<li>Avoid hairpinning through TGW for traffic that can stay local; use
+VPC peering for very high-volume pairs.</li>
+<li>One NAT gateway per AZ, route S3 around NAT, use IPv6 egress-only
+gateways.</li>
+</ul>
+<h3
+id="n19-how-do-you-structure-a-multi-account-network-landing-zone">N19:
+How do you structure a multi-account network landing zone?</h3>
+<p>A dedicated <strong>Network account</strong> owns TGW or Cloud WAN,
+inspection VPCs, Direct Connect gateways, Route 53 Resolver rules and
+IPAM, shared through <strong>RAM</strong>; workload accounts get VPCs or
+<strong>shared subnets (VPC</strong> <strong>sharing)</strong>.
+Guardrails: SCPs (deny IGW creation, deny peering outside of approved),
+<strong>AWS Firewall</strong> <strong>Manager</strong> and Config rules,
+IaC modules (Terraform/CloudFormation) with CI checks, and centralised
+logging (Flow Logs, DNS query logs, firewall logs) to a log-archive
+account.</p>
+<h3
+id="n20-how-do-you-troubleshoot-intermittent-connectivity-between-two-instances-in-different-vpcs">N20:
+How do you troubleshoot intermittent connectivity between two instances
+in different VPCs?</h3>
+<ol type="1">
+<li>Confirm the path with Reachability Analyzer (routes both ways, SGs,
+NACLs, TGW association and</li>
+</ol>
+<p>propagation).</p>
+<ol start="2" type="1">
+<li><p>Flow Logs on both ENIs: REJECT vs missing records (asymmetry,
+firewall in the middle).</p></li>
+<li><p>Appliance mode and AZ affinity for inspected paths.</p></li>
+<li><p>MTU / PMTUD (ICMP type 3 code 4 blocked?) with DF pings.</p></li>
+<li><p>Instance limits: ENA allowance counters, conntrack, ephemeral
+port exhaustion on NAT</p></li>
+</ol>
+<p>(ErrorPortAllocation metric).</p>
+<ol start="6" type="1">
+<li>Packet capture with Traffic Mirroring, and OS-level
+firewall/<code>ss -s</code>.</li>
+</ol>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

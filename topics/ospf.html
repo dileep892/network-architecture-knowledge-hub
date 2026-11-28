@@ -1,0 +1,1742 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>OSPF Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="LSAs, areas, network types, DR/BDR, stub areas, OSPFv3, convergence and design."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/ospf.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/ospf">Open the interactive version</a> · <a href="../">Home</a></p><h1>OSPF</h1><p>LSAs, areas, network types, DR/BDR, stub areas, OSPFv3, convergence and design.</p>
+<h3 id="q1-what-is-the-ospf-routing-protocol">Q1: What is the OSPF
+routing protocol?</h3>
+<p><strong>Answer –</strong> OSPF stands for Open Shortest Path First.
+It is a link-state routing protocol that uses the Shortest Path First
+(SPF) algorithm to find the best path between the source and the
+destination router.</p>
+<p>It was developed by Internet Engineering Task Force (IETF). It was
+developed as an Interior Gateway Protocol (IGP). A protocol has a
+primary aim to move the packets within a large autonomous system or
+routing domain.</p>
+<p>It is a network layer protocol.</p>
+<h3 id="q2-what-is-the-area-in-ospf">Q2: What is the area in OSPF?</h3>
+<p><strong>Answer –</strong> The term “area” refers to a collection of
+OSPF routers, networks, and links with the same identification for the
+area. The router in an area has to keep an operational database of the
+area it is part of.</p>
+<h3 id="q3-what-is-the-backbone-area">Q3: What is the Backbone
+area?</h3>
+<p><strong>Answer –</strong> The area known as the backbone (Area 0) is
+the center of an OSPF network. The other areas are linked to it, and all
+communication between the areas has to pass through it. The entire route
+between regions is carried out through the backbone region.</p>
+<h3 id="q4-what-is-an-autonomous-system-boundary-router-asbr">Q4: What
+is an Autonomous System Boundary Router ASBR?</h3>
+<p><strong>Answer –</strong> An Autonomous System Boundary Router (ASBR)
+is a type of router that is capable of running multiple protocols. It
+also acts as a gateway for the routers that are placed outside the OSPF
+domain and to the routers too that operate on different protocols.</p>
+<p>An Autonomous System Boundary Router is capable of importing and
+translating various protocol routes into OSPF via a process called
+redistribution.</p>
+<h3 id="q5-what-is-a-designated-router-dr">Q5: What is a Designated
+Router (DR)?</h3>
+<p><strong>Answer –</strong> A <strong>Designated Router</strong> (DR)
+is used to reduce the number of adjacencies created. A DR has the
+responsibility of distributing the LSAs to all the other routers. In a
+broadcast network, a DR is chosen, and all the other routers share their
+DBD to this DR.</p>
+<p>In a broadcast network, routers make a request to the DR for an
+update, to which DR answers with an update.</p>
+<figure>
+<img src="../assets/img/ospf-fig1.webp"
+alt="Figure 1: DR / BDR on a broadcast segment: DROthers form Full only with DR and BDR." />
+<figcaption aria-hidden="true">Figure 1: DR / BDR on a broadcast
+segment: DROthers form Full only with DR and BDR.</figcaption>
+</figure>
+<h3 id="q6-how-ospf-dr-and-bdr-are-elected">Q6: How OSPF DR and BDR are
+elected?</h3>
+<p><strong>Answer –</strong> The election between OSPF DR and BDR takes
+place in the broadcast network or a multiaccess network. The criteria
+for the selection are as follows:</p>
+<ul>
+<li>DR is declared on the basis of the router priority. The router with
+the highest priority becomes the DR.</li>
+<li>However, if both routers have the same priority, then the router
+with the highest router ID is selected.</li>
+</ul>
+<p>Firstly, the loopback address (highest) is taken into consideration.
+However, if, in any case, the loopback is not configured, then the
+active IP address on the router interface is taken into consideration,
+and the highest active IP address takes it.</p>
+<h3 id="q7-what-are-the-ospf-packet-types">Q7: What are the OSPF packet
+types?</h3>
+<p><strong>Answer –</strong> OSPF uses packets to send and receive
+requests, ensure delivery of Link-state advertisements and establish
+&amp; maintain adjacencies. Packets are also used to describe the
+link-state databases. The OSPF packet types are as follows:</p>
+<ul>
+<li><strong>Hello</strong> – The Hello packet type is used to discover
+neighbors, build adjacencies and maintain them.</li>
+<li><strong>DBD (Database Description)</strong>– is used to determine
+whether the LSDB between two routers is identical. The DBD is like an
+overview of LSDB.</li>
+<li><strong>LSR (Link-state request)</strong> – It is used to request
+link-state records of a specific type from an OSPF neighbour.</li>
+<li><strong>LSU (Link-state update)</strong>– This packet sends specific
+links-state records to those who requested them. This packet is similar
+to an envelope that has multiple LSAs inside.</li>
+<li><strong>LSAck (Link-state acknowledgements)</strong>– This packet is
+used to acknowledge others as OSPF is a very reliable protocol.</li>
+</ul>
+<h3 id="q8-what-are-the-ospf-network-types">Q8: What are the OSPF
+network types?</h3>
+<p><strong>Answer –</strong> The default OSPF network type is based on
+the media used for the connection, and it can be changed independently
+of the media used. Cisco provides five OSPF network types, as listed in
+the table below.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Description</th>
+<th>DR/BDR Field OSPF Hellos</th>
+<th>Timers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Broadcast</td>
+<td>Default setting on OSPF-enabled Ethernet Links</td>
+<td>Yes</td>
+<td>Hello: 10, Wait: 40, Dead: 40</td>
+</tr>
+<tr class="even">
+<td>Non Broadcast</td>
+<td>Default setting on OSPF-enabled Frame Relay main interface or Frame
+Relay multipoint subinterfaces</td>
+<td>Yes</td>
+<td>Hello: 30, Wait: 120, Dead: 120</td>
+</tr>
+<tr class="odd">
+<td>Point-to-Point</td>
+<td>Default setting on OSPF-enabled Frame Relay Point-to-Point
+subinterfaces</td>
+<td>No</td>
+<td>Hello: 10, Wait: 40, Dead: 40</td>
+</tr>
+<tr class="even">
+<td>Point-to-Multip oint</td>
+<td>Not enabled by default on any interface type. Interface advertised
+as a host route. Sets the next-hop address to the outbound
+interface.</td>
+<td>No</td>
+<td>Hello: 30, Wait: 120, Dead: 120</td>
+</tr>
+<tr class="odd">
+<td>Loopback</td>
+<td>Default setting on OSPF-enabled loop-back interfaces. Interfaces is
+advertised as a host route(/32)</td>
+<td>N/A</td>
+<td>N/A</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q9-explain-ospf-virtual-link">Q9: Explain OSPF Virtual
+Link?</h3>
+<p><strong>Answer –</strong> The term “virtual link” does not refer to a
+physical connection. In fact, it is an intelligent link that uses the
+cheapest route connecting both the ABR of the area that is not connected
+to the backbone region and the backbone ABR of the transit zone.</p>
+<p>A virtual adjacency along the link is created and routing data will
+be exchanged.</p>
+<figure>
+<img src="../assets/img/ospf-fig2.webp"
+alt="Figure 2: A virtual link stitches a disconnected area to the backbone through a transit area." />
+<figcaption aria-hidden="true">Figure 2: A virtual link stitches a
+disconnected area to the backbone through a transit area.</figcaption>
+</figure>
+<h3 id="q10-explain-the-stub-area-and-different-types-of-stub-area">Q10:
+Explain the Stub Area and different types of Stub area?</h3>
+<p><strong>Answer –</strong> Sometimes, we need to control the
+advertisement of external routes into an area. This area is called the
+stub area, and Stub areas are not capable of importing routes external
+to OSPF.</p>
+<p>LSAs Type 4 &amp; Type 5 get filtered from the stub areas. ABR
+injects a default route into that area in place of external routes.</p>
+<p><strong>There are 3 restrictions that</strong> <strong>apply to the
+OSPF stub area: –</strong></p>
+<ol type="1">
+<li><p>Virtual links are not allowed in the stub area.</p></li>
+<li><p>The stub area is not allowed to be a backbone area.</p></li>
+<li><p>Autonomous System Boundary Routers are not allowed.</p></li>
+</ol>
+<p><strong>Different types of Stub areas are:</strong></p>
+<ul>
+<li><strong>Totally Stubby Area</strong></li>
+</ul>
+<p>Like stub areas, the totally stubby area does not receive type4 and
+type5 LSA from their ABRs. However, they also do not receive type 3
+LSAs, and it allows the advertisement of the internal router in that
+area.</p>
+<ul>
+<li><strong>Not-So-Stubby Areas</strong></li>
+</ul>
+<p>The motivation behind NSSA is to allow the OSPF stub area to carry
+external routes. The external router is imported into OSPF NSSA as Type
+7 LSA by ASBR. Now, ABR converts the Type 7 LSA back into Type 5 LSA as
+Type 7 LSA is not allowed to go into area 0.</p>
+<ul>
+<li><strong>Totally NSSA</strong></li>
+</ul>
+<p>In Totally NSSA, the Type3 also gets filtered with Type4 &amp;
+Type5.</p>
+<p>These are the best OSPF Interview Questions and Answers for Freshers.
+Let’s move on and see the advanced OSPF Interview Questions for
+Experienced Candidates.</p>
+<p>Advanced OSPF Interview Questions and Answers</p>
+<p>Here is a list of most asked advanced OSPF Interview Questions and
+Answers.</p>
+<figure>
+<img src="../assets/img/ospf-fig3.webp"
+alt="Figure 3: Area types and which LSAs each one accepts." />
+<figcaption aria-hidden="true">Figure 3: Area types and which LSAs each
+one accepts.</figcaption>
+</figure>
+<h3
+id="q11-can-you-filter-the-routes-using-the-distribute-list-inout-of-the-command-in-ospf">Q11:
+Can you filter the routes using the distribute-list in/out of the
+command in OSPF?</h3>
+<p><strong>Answer –</strong> OSPF supports distributing list
+instructions, but only under certain conditions. It differs from
+distance vector routing protocols such as the Routing Information
+Protocol and the Enhanced Interior Gateway Routing Protocol. It is also
+worth noting that OSPF routes cannot be filtered when they enter the
+OSPF database. The distribute list in the command merely prevents the
+information from entering the route. It does not prevent link-state
+packets from propagating.</p>
+<p>As a result, the route memory is not preserved in this process. This
+spread may also damage other routers. It would also assist if you were
+cautious, as the distribution list in the command must be implemented
+correctly. Loops are possible if this is not done. This command only
+applies to the routes of Autonomous System boundary Routers.</p>
+<h3
+id="q12-what-exactly-is-the-link-state-retransmit-interval-which-command-is-used-to-configure-it">Q12:
+What exactly is the Link State Retransmit Interval? Which command is
+used to configure it?</h3>
+<p><strong>Answer –</strong> In OSPF, an acknowledgment is required of
+every new link state advertisement. This is carried out by sending LS
+packets. These packets continue to transit until they are acknowledged,
+and this Link State Retransmit Interval defines retransmissions. The
+command IP OSPF is used to retransmit the interval and its by default
+value is 5 seconds.</p>
+<h3
+id="q13-to-run-ospf-on-asynchronous-links-do-you-need-any-special-command">Q13:
+To run OSPF on asynchronous links do you need any special command?</h3>
+<p><strong>Answer –</strong> To run OSPF on asynchronous links we
+require special commands when they do not occur at a certain
+predetermined time. In this scenario, we can use the async default
+routing command on the asynchronous interfaces. This allows the router
+to keep sending updates to other routers with the same interfaces.</p>
+<div class="accuracy">
+<p>There is no 'async default routing' command for OSPF. For serial or
+dial links run PPP and <code>ip</code>
+<code>ospf network point-to-point</code>; for ISDN/dial-on-demand use
+<code>ip ospf demand-circuit</code> (RFC 1793), which suppresses
+periodic Hellos and LSA refreshes once the adjacency is formed.</p>
+</div>
+<h3 id="q14-what-is-the-importance-of-ospf-area-0">Q14: What is the
+importance of OSPF Area 0?</h3>
+<p><strong>Answer –</strong> In OSPF, Area 0 is referred to as the
+backbone area. In simple words, we can say, all other areas send their
+transfers through this Area 0. It is not possible to function without
+this as the entire routing area is distributed through the Area 0.</p>
+<h3
+id="q15-what-is-the-role-of-topology-routing-and-neighbour-tables-in-ospf">Q15:
+What is the role of topology, routing, and neighbour tables in
+OSPF?</h3>
+<p><strong>Answer –</strong> The role of all three are mentioned
+below:</p>
+<ul>
+<li>Topology table: A topology table comprises all the routes in a
+specific network area.</li>
+<li>Routing table: A routing table comprises all the best routes for
+each network.</li>
+<li>Neighbour Table: A neighbour table comprises a list of all
+neighboring routers.</li>
+</ul>
+<h3 id="q16-what-are-the-different-lsa-types-in-ospf">Q16: What are the
+different LSA Types in OSPF?</h3>
+<p>Answer – Different types of OSPF LSAs are:</p>
+<ul>
+<li>Type 1 (Router LSA): Represents a router and its connected links
+within an area.</li>
+<li>Type 2 (Network LSA): Represents a multi-access network and is
+generated by the Designated Router (DR).</li>
+<li>Type 3 (Summary LSA): Used by ABRs to advertise networks between
+OSPF areas.</li>
+<li>Type 4 (ASBR Summary LSA): Advertises the location of an ASBR to
+other areas.</li>
+<li>Type 5 (External LSA): Used to advertise routes redistributed into
+OSPF from other routing protocols or external sources.</li>
+<li>Type 7 (NSSA External LSA): Used within NSSA areas to advertise
+external routes before they are translated into Type 5 LSAs.</li>
+</ul>
+<figure>
+<img src="../assets/img/ospf-fig4.webp"
+alt="Figure 4: LSA types and their flooding scope." />
+<figcaption aria-hidden="true">Figure 4: LSA types and their flooding
+scope.</figcaption>
+</figure>
+<h3
+id="q17-how-can-the-neighboring-ships-into-adjacency-be-changed">Q17:
+How can the neighboring ships into adjacency be changed?</h3>
+<p><strong>Answer –</strong> The steps to change neighbouring ships into
+adjacency are as follows:</p>
+<p><strong>Step 1</strong>: To create a link, we must make a state
+request and this link will relay information to packets.</p>
+<p><strong>Step 2</strong>: Then, both routers will send database
+description packets to each other, and this will ensure that the
+databases are synchronized.</p>
+<p><strong>Step 3</strong>: Once the database is synchronized, the two
+routers can be measured as adjacent routers.</p>
+<div class="accuracy">
+<p>Correct sequence: Down, Init (Hello received), 2-Way (own Router-ID
+seen in neighbour Hello), ExStart (master/slave elected by Router-ID,
+initial DBD sequence number), Exchange (DBD packets list LSA headers),
+Loading (LSR requests missing LSAs, neighbour answers with LSU,
+acknowledged by LSAck), Full. On broadcast and NBMA networks only the DR
+and BDR become Full with each router; DROthers stay at 2-Way with each
+other. 'Link' and 'state request' in the original text are not the
+correct terms.</p>
+</div>
+<figure>
+<img src="../assets/img/ospf-fig5.webp"
+alt="Figure 5: Neighbour to adjacency: Hello, DBD exchange, LSR / LSU, Full." />
+<figcaption aria-hidden="true">Figure 5: Neighbour to adjacency: Hello,
+DBD exchange, LSR / LSU, Full.</figcaption>
+</figure>
+<h3 id="q18-what-are-the-advantages-of-ospf-summarization">Q18: What are
+the advantages of OSPF summarization?</h3>
+<p><strong>Answer –</strong> The advantages of the OSPF summarization
+are given below:</p>
+<ul>
+<li>OSPF minimizes update messages.</li>
+<li>OSPF takes OSPF to a higher level.</li>
+<li>OSPF limits the amount of information stored in the routing
+table.</li>
+<li>OSPF minimizes the load on the router processor.</li>
+<li>OSPF minimizes bandwidth usage.</li>
+</ul>
+<h3
+id="q19-is-it-possible-in-ospf-to-allocate-a-number-to-one-party-and-leave-the-other-party-without-a-number">Q19:
+Is it possible in OSPF to allocate a number to one party and leave the
+other party without a number?</h3>
+<p><strong>Answer –</strong> No, in OSPF, it is not possible to assign a
+number to one party and leave the other party without a number. If you
+attempt to do this, the OSPF database will become inconsistent, and
+routes will not be entered into the steering table.</p>
+<div class="accuracy">
+<p>The wording is unclear. If it means the OSPF process ID: it is only
+locally significant and may differ between routers. If it means the area
+ID: both ends of a link must use the same area ID, otherwise the Hello
+is rejected and no adjacency forms. Router-IDs must be unique across the
+domain; a duplicate Router-ID makes the LSDB inconsistent.</p>
+</div>
+<h3 id="q20-what-multicast-addresses-does-ospf-allow">Q20: What
+multicast addresses does OSPF allow?</h3>
+<p><strong>Answer –</strong> OSPF allows two multicast addresses, which
+are 224.0.0.5 and 224.0.0.6</p>
+<div class="update">
+<p>AllSPFRouters 224.0.0.5 (all OSPF routers) and AllDRouters 224.0.0.6
+(DR and BDR). OSPFv3 uses FF02::5 and FF02::6. OSPF runs directly over
+IP protocol 89, with TTL 1 (except virtual links, which are
+unicast).</p>
+</div>
+<h3 id="q21-how-can-the-reference-bandwidth-be-changed-in-ospf">Q21: How
+can the reference bandwidth be changed in OSPF?</h3>
+<p><strong>Answer –</strong> Cisco IOS Software Release 11.2 is used to
+change the bandwidth. You can modify this via the OSPF
+auto-cost-reference bandwidth command under “Router OSPF”. Bandwidth is
+100 Mbps by default and OSPF link expenditure is a 16-bit number. Thus,
+65,535 is the high price for this change.</p>
+<h3 id="q22-why-is-ip-ospf--transmit-delay-used">Q22: Why is IP-OSPF-
+transmit-delay used?</h3>
+<p><strong>Answer –</strong> It is used to add a specified time to the
+age field of the update, which is important before sharing any link. If
+not, LSA propagation time will not be allowed. The default value is 1
+second and this is more important on low-speed links for some
+factors.</p>
+<div class="accuracy">
+<p><code>ip ospf transmit-delay</code> adds the configured time (default
+1 s, range 1-65535 s) to the LS Age of every LSA flooded out of that
+interface, to account for the transmission and propagation delay on slow
+links. It does not 'permit' propagation; without it the LSA would look
+younger than it really is.</p>
+</div>
+<h3 id="q23-how-many-types-of-ospf-timers-are-there">Q23: How many types
+of OSPF timers are there?</h3>
+<p><strong>Answer –</strong> There are two types of OSPF timers:</p>
+<ul>
+<li><strong>Dead Interval Timer:</strong> It allows you to specify how
+long the extended router holds a Hello packet before declaring the
+neighbour dead.</li>
+<li><strong>Hello Interval Timer:</strong> It allows you to specify how
+typically an OSPF router shares Hello packets with other OSPF
+routers.</li>
+</ul>
+<div class="accuracy">
+<p>More than two timers exist. Besides Hello and Dead, there are the
+retransmit interval (default 5 s), transmit delay (1 s), LSA refresh (30
+min), MaxAge (60 min), MinLSInterval (5 s), MinLSArrival (1 s), wait
+timer (equal to the dead interval) and the SPF/LSA throttle timers.
+Defaults: Hello/Dead 10/40 s on broadcast and point-to-point, 30/120 s
+on non-broadcast and point-to-multipoint (non-broadcast). The dead
+interval is the time without Hellos after which the neighbour is
+declared down, not time that a router 'holds a Hello packet'.</p>
+</div>
+<h3 id="q24-why-does-ospf-refer-to-a-loop-free-protocol">Q24: Why does
+OSPF refer to a loop-free protocol?</h3>
+<p><strong>Answer –</strong> OSPF refers to a loop-free protocol due to
+the existence of a link-state database. In OSPF, the database provides a
+full view of the network and prevents the routing loops common in
+distance vector protocols. OSPF avoids loops by implementing an
+inter-area loop-free topology, which is why it is known as a loop-free
+protocol.</p>
+<div class="accuracy">
+<p>Inside an area every router holds an identical LSDB and runs SPF, so
+the result is a loop-free shortest-path tree. Between areas OSPF behaves
+like distance-vector through the ABR, which is why the mandatory
+hub-and-spoke area topology (all areas attach to Area 0) and the ABR
+rule of not advertising an inter-area route back into the area it was
+learned from keep the domain loop-free. Misconfigurations such as
+redistribution in two places can still produce loops.</p>
+</div>
+<h3 id="q25-what-are-the-main-attributes-of-ospf">Q25: What are the main
+attributes of OSPF?</h3>
+<p><strong>Answer –</strong> Following are some of the key attributes of
+OSPF:</p>
+<ul>
+<li>Equal Cost Route Management: CEF Load Compatible</li>
+<li>Protocol Type of OSPF: Link State</li>
+<li>Transport: Give IP (port89) to the Network Walk website</li>
+<li>Metric of OSPF: Cost (Bandwidth)</li>
+<li>Standard: RFC2328 (OSPFv2), RFC2740 (OSPFv3/IPv6)</li>
+</ul>
+<h3
+id="q26-what-is-the-difference-between-ospf-intra-area-inter-area-and-external-routes">Q26:
+What is the difference between OSPF Intra-Area, Inter-Area, and External
+Routes?</h3>
+<p><strong>Answer –</strong> OSPF classifies routes into different
+categories based on their origin:</p>
+<ul>
+<li>Intra-Area Routes (O): These are learned from routers within the
+same OSPF area.</li>
+<li>Inter-Area Routes (O IA): These are learned from another OSPF area
+through an ABR.</li>
+<li>External Routes (O E1/E2): These are redistributed into OSPF from
+another routing protocol or static routes through an ASBR.</li>
+</ul>
+<h3 id="q27-how-does-ospf-calculate-the-best-path-to-a-destination">Q27:
+How does OSPF calculate the best path to a destination?</h3>
+<p><strong>Answer –</strong> OSPF uses the Shortest Path First algorithm
+to calculate the best path to a destination. It was developed by Edsger
+Dijkstra. The path with the lowest cumulative OSPF cost is selected as
+the best route.</p>
+<p>The OSPF cost is calculated using a formula, which is:</p>
+<p>Cost = Reference Bandwidth / Interface Bandwidth</p>
+<p>OSPF then builds the shortest path tree and installs the best routes
+into the routing table.</p>
+<h3
+id="q28-what-is-the-difference-between-ospf-external-type-1-e1-and-type-2-e2-routes">Q28:
+What is the difference between OSPF External Type 1 (E1) and Type 2 (E2)
+routes?</h3>
+<p><strong>Answer –</strong> Both E1 and E2 routes are external routes
+redistributed into OSPF.</p>
+<ul>
+<li><strong>E1 Route:</strong> These routes include both the external
+metric and the internal OSPF cost to reach the ASBR.</li>
+<li><strong>E2 Route:</strong> This one uses only the external metric
+and ignores the internal OSPF cost.</li>
+</ul>
+<p>By default, redistributed routes are advertised as E2 routes.</p>
+<div class="accuracy">
+<p>E1 metric = external metric + cumulative internal cost to the ASBR
+(so it grows hop by hop). E2 keeps the external metric constant (default
+20, 1 for BGP-redistributed routes on IOS) and the internal cost is only
+used as a tie-breaker. If the same prefix is available as E1 and E2, the
+E1 route is preferred. Prefer E1 when multiple ASBRs advertise the same
+prefix and the closest exit matters.</p>
+</div>
+<h3 id="q29-what-is-the-purpose-of-ospf-lsa-throttling">Q29: What is the
+purpose of OSPF LSA throttling?</h3>
+<p><strong>Answer –</strong> LSA throttling helps control how frequently
+Link-State Advertisements are generated and flooded. Some of the
+benefits of OSPF LSA throttling are:</p>
+<ul>
+<li>Reduced CPU utilization</li>
+<li>Improved network stability</li>
+<li>Faster convergence during large topology changes</li>
+<li>Prevention of excessive SPF recalculations</li>
+</ul>
+<p>It is very useful in large enterprise networks.</p>
+<figure>
+<img src="../assets/img/ospf-fig6.webp"
+alt="Figure 6: SPF/LSA throttle: fast first reaction, exponential back-off." />
+<figcaption aria-hidden="true">Figure 6: SPF/LSA throttle: fast first
+reaction, exponential back-off.</figcaption>
+</figure>
+<h3 id="q30-what-is-ospf-graceful-restart-and-why-is-it-important">Q30:
+What is OSPF Graceful Restart and why is it important?</h3>
+<p><strong>Answer –</strong> OSPF Graceful Restart allows a router to
+restart its OSPF process without immediately disrupting neighboring
+adjacencies. It is important because:</p>
+<ul>
+<li>It can reduce routing downtime</li>
+<li>It improves network stability</li>
+<li>It also minimizes traffic disruption</li>
+<li>It also provides faster recovery after maintenance activities</li>
+</ul>
+<p>The OSPF Graceful Restart is commonly used in service provider and
+enterprise networks.</p>
+<p>These are the most asked OSPF Interview Questions and Answers for
+Experienced. Now, it is time to see some scenario-based OSPF Interview
+Questions and Answers.</p>
+<p>Scenario-Based OSPF Interview Questions and Answers</p>
+<p>Here are some most-asked scenario-based OSPF Interview Questions with
+their answers:</p>
+<figure>
+<img src="../assets/img/ospf-fig7.webp"
+alt="Figure 7: Graceful restart: grace LSAs let neighbours keep forwarding." />
+<figcaption aria-hidden="true">Figure 7: Graceful restart: grace LSAs
+let neighbours keep forwarding.</figcaption>
+</figure>
+<h3
+id="q31-assume-you-have-a-network-with-multiple-routers-in-a-single-area.-one-of-these-routers-is-advertising-incorrect-routes.-how-would-you-troubleshoot-this-issue">Q31:
+Assume you have a network with multiple routers in a single area. One of
+these routers is advertising incorrect routes. How would you
+troubleshoot this issue?</h3>
+<p><strong>Answer –</strong> To troubleshoot this issue, you first need
+to check the OSPF neighbor adjacencies with the “show ip ospf neighbor”.
+After that, verify OSPF configurations and check if the router IDs are
+unique across the network.</p>
+<p>Use “show ip ospf database” to compare the OSPF LSAs and ensure they
+are consistent across all the routers. Now, you should check for
+incorrect router redistribution in OSPF configuration and confirm if
+OSPF areas are correctly defined. You can also use commands like “show
+ip route” and “debug ip ospf events” to troubleshoot issues further.</p>
+<h3
+id="q32-two-routers-in-the-same-ospf-area-are-not-able-to-form-a-neighbor-adjacency.-how-to-troubleshoot-this-issue">Q32:
+Two routers in the same OSPF area are not able to form a neighbor
+adjacency. How to troubleshoot this issue?</h3>
+<p><strong>Answer –</strong> First, you need to verify the connectivity
+between layer 2 and layer 3 of the two routers. After that, check
+whether the IP Addresses are correctly assigned and it is reachable
+using the command “ping”.</p>
+<p>Now, use the command “show ip ospf interface” to verify that the
+Hello and Dead Timers are the same on both sides. Also, ensure that both
+the routers have compatible network types. Lastly, if OSPF
+authentication is configured on both routers, and if yes, it is
+consistent on both routers.</p>
+<div class="update">
+<p><strong>Suppose that the OSPF routers in your network are generating
+LSAs of type 1</strong></p>
+</div>
+<h3
+id="q33-and-3-but-suddenly-some-type-5-lsas-start-appearing.-what-could-be-the-reason-for-that-and-how-can-this-issue-be-addressed">Q33:
+and 3, but suddenly, some type 5 LSAs start appearing. What could be the
+reason for that, and how can this issue be addressed?</h3>
+<p><strong>Answer –</strong> Type 5 LSAs are external routes injected by
+ASBRs and are used to advertise routes learned from the redistribution
+of other routing protocols, such as BGP. If you see unexcepted type 5
+LSAs in your network, you should check for the routers that are acting
+as ASBRs. Use the command “show ip ospf border-routers” to do so.</p>
+<p>To resolve this issue, you should use route filtering or control
+redistribution using route maps.</p>
+<div class="update">
+<p><strong>You have to configure OSPF over a Frame Relay Network. What
+consideration</strong></p>
+</div>
+<h3
+id="q34-should-you-undertake-when-configuring-ospf-on-non-broadcast-multi-access-networks">Q34:
+should you undertake when configuring OSPF on non-broadcast multi-access
+networks?</h3>
+<p><strong>Answer –</strong> OSPF has the ability to run on various
+network types, including broadcast, non-broadcast, point-to-point, or
+point-to-multicast. OSPF treats Frame Relay or other NBMA networks as
+non-broadcast networks. So, it requires manual neighbor configuration
+using the “neighbor” command.</p>
+<p>Now, you can choose to configure the OSPF network type as
+point-to-point or point-to-multicast as per your requirement. It will
+simplify the neighbor discovering process. You need to use “ip ospf
+network” to configure the network type on the interface. Now, make sure
+to define OSPF neighbors manually in NBMA Configurations to a suitable
+network type as per your topology.</p>
+<div class="accuracy">
+<p>The text says 'point-to-multicast', which is a typo for
+<strong>point-to-multipoint</strong>. Frame Relay is end-of-life; the
+same logic applies today to NBMA-like overlays (DMVPN, Metro-E
+hub-and-spoke): choose point-to-multipoint (no DR) or point-to-point per
+tunnel interface to avoid DR placement problems.</p>
+</div>
+<h3
+id="q35-you-have-to-advertise-a-default-route-from-an-ospf-router-to-the-rest-of-the-ospf-domain.-how-will-you-achieve-it">Q35:
+You have to advertise a default route from an OSPF router to the rest of
+the OSPF Domain. How will you achieve it?</h3>
+<p><strong>Answer –</strong> To advertise a default route throughout the
+OSPF Domain, you should configure the router with a static default route
+(ip route 0.0.0.0 0.0.0.0 [next-hop]) and use the “default-information
+originate” in the OSPF Configuration. It will tell the router to
+advertise the default route as a Type 5 LSA into other OSPF areas.</p>
+<p>However, suppose you want to advertise the default route only when
+the router has an active default route in its routing table. In that
+case, you need to use “default-information originate always”.</p>
+<h3
+id="q36-a-router-receives-ospf-routes-from-neighboring-routers-but-does-not-install-them-in-the-routing-table.-what-could-be-the-cause">Q36:
+A router receives OSPF routes from neighboring routers but does not
+install them in the routing table. What could be the cause?</h3>
+<p><strong>Answer –</strong> Some of the possible reasons that can cause
+this are:</p>
+<ul>
+<li>Another routing protocol has a lower administrative distance.</li>
+<li>The routes fail route selection criteria.</li>
+<li>Route filtering is applied.</li>
+<li>The next-hop address is unreachable.</li>
+</ul>
+<p>In this scenario, the routing table should always be checked
+alongside the OSPF database.</p>
+<h3
+id="q37-how-would-you-investigate-this-a-network-engineer-changes-the-ospf-cost-on-an-interface-but-traffic-continues-to-follow-the-old-path.">Q37:
+How would you investigate this? A network engineer changes the OSPF cost
+on an interface, but traffic continues to follow the old path.</h3>
+<p><strong>Answer –</strong> You should check these things to find the
+cause:</p>
+<ul>
+<li>Whether SPF recalculation has occurred.</li>
+<li>OSPF convergence status.</li>
+<li>Equal-cost load balancing.</li>
+<li>Route summarization.</li>
+<li>Existing routing table entries.</li>
+</ul>
+<p>Sometimes the routing table has not yet been updated despite
+configuration changes.</p>
+<h3
+id="q38-an-organization-plans-to-merge-two-ospf-domains.-what-design-considerations-should-be-kept-in-mind-before-implementation">Q38:
+An organization plans to merge two OSPF domains. What design
+considerations should be kept in mind before implementation?</h3>
+<p><strong>Answer –</strong> You should keep these things in mind before
+merging two OSPF domains:</p>
+<ul>
+<li>Area numbering strategy.</li>
+<li>Area 0 continuity.</li>
+<li>Route summarization policies.</li>
+<li>Redistribution requirements.</li>
+<li>LSA flooding impact.</li>
+<li>Network scalability.</li>
+</ul>
+<p>Proper planning prevents instability during migration.</p>
+<h3
+id="q39-during-a-network-expansion-the-spf-calculation-time-increases-significantly.-how-would-you-optimize-ospf-performance">Q39:
+During a network expansion, the SPF calculation time increases
+significantly. How would you optimize OSPF performance?</h3>
+<p><strong>Answer –</strong> To optimize OSPF performance during a
+network expansion, you should:</p>
+<ul>
+<li>Design multiple OSPF areas</li>
+<li>Implement route summarization</li>
+<li>Reduce unnecessary LSAs</li>
+<li>Use Stub or NSSA areas</li>
+<li>Optimize SPF and LSA timers</li>
+</ul>
+<p>These measures improve scalability and convergence performance.</p>
+<h3
+id="q40-which-ospf-features-would-you-consider-implementing-if-your-company-wants-to-reduce-routing-updates-across-a-wan-link">Q40:
+Which OSPF features would you consider implementing if your company
+wants to reduce routing updates across a WAN link?</h3>
+<p><strong>Answer –</strong> Some of the features you should consider
+are as follows:</p>
+<ul>
+<li>Route summarization.</li>
+<li>Stub areas.</li>
+<li>Totally stubby areas.</li>
+<li>NSSA areas.</li>
+<li>LSA throttling.</li>
+</ul>
+<p>These features reduce unnecessary routing information and improve
+efficiency.</p>
+<p>Let’s move on to some Troubleshooting-related OSPF Interview
+Questions and Answers.</p>
+<h3
+id="q41-a-network-with-300-ospf-routers-suddenly-starts-experiencing-frequent-spf-recalculations.-how-would-you-investigate-and-stabilize-the-network">Q41:
+A network with 300 OSPF routers suddenly starts experiencing frequent
+SPF recalculations. How would you investigate and stabilize the
+network?</h3>
+<p><strong>Answer –</strong> Frequent SPF recalculations in a large OSPF
+environment usually mean network instability. Your first step should be
+to identify what is triggering the SPF runs rather than immediately
+modifying OSPF timers.</p>
+<p>You should examine OSPF logs and use commands such as:</p>
+<pre><code>show ip ospf
+show ip ospf statistics
+show ip ospf database</code></pre>
+<p>to determine whether the SPF events are being triggered by interface
+flaps, LSA flooding, neighbor changes, or route updates.</p>
+<p>If you find a particular router or link generating excessive LSAs,
+you should investigate that device first. Some of the common things that
+can cause this are WAN links, faulty interfaces, incorrect OSPF
+configurations, or excessive route redistribution.</p>
+<p>To stabilize the network, you should do these things:</p>
+<ul>
+<li>Fix unstable interfaces.</li>
+<li>Implement route summarization.</li>
+<li>Reduce unnecessary redistribution.</li>
+<li>Use SPF throttling and LSA throttling.</li>
+<li>Review area design to limit LSA propagation.</li>
+</ul>
+<p>The objective is to eliminate the root cause rather than simply
+suppress SPF calculations.</p>
+<h3
+id="q42-how-would-you-troubleshoot-if-the-ospf-convergence-time-increased-significantly-after-a-new-branch-office-was-added">Q42:
+How would you troubleshoot if the OSPF convergence time increased
+significantly after a new branch office was added?</h3>
+<p><strong>Answer –</strong> The addition of a new branch can introduce
+new LSAs, routes, and topology changes that can impact convergence. You
+should first compare the OSPF database before and after the branch
+addition.</p>
+<p>After that, you should check for these things:</p>
+<ul>
+<li>Whether the branch was placed in the correct area.</li>
+<li>Whether route summarization is being used.</li>
+<li>The number of LSAs being generated.</li>
+<li>CPU utilization on ABRs and core routers.</li>
+<li>SPF calculation statistics.</li>
+</ul>
+<p>If the branch was added directly into Area 0 without proper
+summarization, it may increase SPF processing across the entire network.
+In large deployments, if you create additional areas and summarize
+routes, it can significantly reduce convergence times and improve
+scalability.</p>
+<h3
+id="q43-an-abr-is-receiving-routes-correctly-but-routers-in-another-area-are-not-learning-them.-how-would-you-resolve-the-issue">Q43:
+An ABR is receiving routes correctly, but routers in another area are
+not learning them. How would you resolve the issue?</h3>
+<p><strong>Answer –</strong> Since the ABR is already receiving routes
+correctly, the issue likely exists during route advertisement between
+areas.</p>
+<p>You should verify:</p>
+<ul>
+<li>Whether the routes exist in the ABR’s routing table.</li>
+<li>Whether the ABR is generating Type 3 Summary LSAs.</li>
+<li>Whether the destination area is configured as a Stub or Totally
+Stubby Area.</li>
+<li>Whether route filtering or summarization is suppressing the
+routes.</li>
+<li>Whether Area 0 connectivity exists.</li>
+</ul>
+<p>The OSPF database on both sides of the ABR is extremely useful during
+this process because it allows verification of whether LSAs are being
+generated, received, and installed correctly.</p>
+<h3
+id="q44-how-would-you-troubleshoot-an-issue-when-users-in-one-area-can-reach-local-resources-but-not-external-routes-redistributed-from-bgp">Q44:
+How would you troubleshoot an issue when users in one area can reach
+local resources, but not external routes redistributed from BGP?</h3>
+<p><strong>Answer –</strong> The first thing you should do is verify if
+the redistributed BGP routes exist in the OSPF domain. You should
+check:</p>
+<ul>
+<li>The ASBR configuration.</li>
+<li>Redistribution statements.</li>
+<li>Route maps or filtering policies.</li>
+<li>Type 5 External LSAs.</li>
+<li>Area type restrictions.</li>
+</ul>
+<p>A common issue that can cause this type of problem is that the
+affected area has been configured as a Stub Area. Since Stub Areas block
+external LSAs, users may be able to reach internal resources while
+failing to reach externally redistributed routes.</p>
+<p>You should also check whether the routes appear in the OSPF database
+but fail to enter the routing table because of administrative distance
+or route selection issues.</p>
+<h3
+id="q45-ospf-cpu-utilization-suddenly-spikes-to-90.-what-information-would-you-collect-before-making-configuration-changes">Q45:
+OSPF CPU utilization suddenly spikes to 90%. What information would you
+collect before making configuration changes?</h3>
+<p><strong>Answer –</strong> Making configuration changes in a hurry
+without understanding the cause of the sudden spike can cause additional
+problems. So, you should first collect this information:</p>
+<ul>
+<li>CPU utilization history.</li>
+<li>OSPF event logs.</li>
+<li>Neighbor state changes.</li>
+<li>SPF statistics.</li>
+<li>LSA generation statistics.</li>
+<li>Interface status information.</li>
+</ul>
+<p>From this information, look specifically for these things:</p>
+<ul>
+<li>Frequent SPF recalculations.</li>
+<li>Excessive LSA flooding.</li>
+<li>Route redistribution loops.</li>
+<li>Flapping interfaces.</li>
+<li>Neighbor instability.</li>
+</ul>
+<p>Once you understand the source of the CPU spike, you should consider
+solutions like route summarization, area redesign, SPF throttling, or
+redistribution optimization.</p>
+<h3
+id="q46-an-nssa-area-is-not-receiving-expected-external-routes.-how-would-you-verify-whether-the-issue-is-related-to-area-type-configuration">Q46:
+An NSSA area is not receiving expected external routes. How would you
+verify whether the issue is related to area type configuration?</h3>
+<p><strong>Answer –</strong> Since NSSA areas handle external routes
+differently from normal areas, you should first check if the area has
+been configured consistently on all routers.</p>
+<p>After that, you should check for:</p>
+<ul>
+<li>Whether the ASBR is generating Type 7 LSAs.</li>
+<li>Whether the ABR is translating Type 7 LSAs into Type 5 LSAs.</li>
+<li>Whether route filtering policies exist.</li>
+<li>Whether NSSA-specific options have been configured correctly.</li>
+</ul>
+<p>The OSPF database is mainly useful because it allows verification of
+whether Type 7 LSAs are being generated and propagated correctly. If the
+Type 7 LSAs are totally missing, the issue likely originates at the
+ASBR. If they exist but are not translated, then the ABR will become the
+main focus of troubleshooting.</p>
+<figure>
+<img src="../assets/img/ospf-fig8.webp"
+alt="Figure 8: NSSA: Type 7 inside the area, translated to Type 5 at the ABR." />
+<figcaption aria-hidden="true">Figure 8: NSSA: Type 7 inside the area,
+translated to Type 5 at the ABR.</figcaption>
+</figure>
+<h3
+id="q47-suppose-a-network-engineer-reports-excessive-lsa-flooding-after-a-maintenance-window.-how-would-you-determine-the-source-of-the-problem">Q47:
+Suppose a network engineer reports excessive LSA flooding after a
+maintenance window. How would you determine the source of the
+problem?</h3>
+<p><strong>Answer –</strong> LSA flooding mainly occurs because routers
+believe the network topology has changed. You should first check these
+things:</p>
+<ul>
+<li>Recently modified devices.</li>
+<li>Interface status changes.</li>
+<li>Routing protocol configuration changes.</li>
+<li>New route redistribution policies.</li>
+<li>Neighbor resets.</li>
+</ul>
+<p>You can find which router is originating the largest number of LSAs
+using OSPF debugging and database analysis. Our goal will be to
+find:</p>
+<ol type="1">
+<li><p>Which router is generating the LSAs?</p></li>
+<li><p>Why does that router believe the topology is changing?</p></li>
+</ol>
+<p>The maintenance window can itself provide valuable insights because
+the problem usually starts with a recently modified device.</p>
+<div class="update">
+<p><strong>Suppose route summarization was recently implemented, and
+some users lost</strong></p>
+</div>
+<h3
+id="q48-connectivity.-how-would-you-find-whether-summarization-is-responsible-for-it-or-not">Q48:
+connectivity. How would you find whether summarization is responsible
+for it or not?</h3>
+<p><strong>Answer –</strong> Route summarization has this problem where
+it can accidentally hide obvious routes and create black-hole routing
+scenarios.</p>
+<p>To ensure that this issue is related to summarization or not, you
+should check:</p>
+<ul>
+<li>Routing tables before and after summarization.</li>
+<li>OSPF databases.</li>
+<li>Traffic paths.</li>
+</ul>
+<p>After that, you should also verify:</p>
+<ul>
+<li>Whether the summary route accurately represents all underlying
+subnets.</li>
+<li>Whether any subnet has been excluded unintentionally.</li>
+<li>Whether traffic is being forwarded toward a summary route without a
+valid destination.</li>
+</ul>
+<p>There are three ways to find out whether the summarized route is
+causing traffic to be misdirected or not; these are: packet capture,
+traceroute, and routing table analysis.</p>
+<h3
+id="q49-how-would-you-troubleshoot-an-issue-where-a-virtual-link-was-configured-to-connect-a-disconnected-area-to-area-0-but-routes-are-still-not-propagating">Q49:
+How would you troubleshoot an issue where a virtual link was configured
+to connect a disconnected area to Area 0, but routes are still not
+propagating?</h3>
+<p><strong>Answer –</strong> Virtual links depend heavily on proper OSPF
+area design. You should check these things:</p>
+<ul>
+<li>The transit area is not a Stub Area.</li>
+<li>Area IDs are configured correctly.</li>
+<li>Router IDs are correct.</li>
+<li>The virtual link is in the FULL state.</li>
+<li>OSPF authentication settings match.</li>
+</ul>
+<p>You should run this command:</p>
+<p>“show ip ospf virtual-links”</p>
+<p>You should check whether the virtual link is operational or not. If
+the virtual link fails to reach FULL STATE, Area 0 connectivity will not
+be restored, and inter-area routes will fail to propagate.</p>
+<h3
+id="q50-ospf-neighbors-are-stable-but-traffic-is-following-an-unexpected-path.-how-would-you-find-out-why-ospf-selected-that-route">Q50:
+OSPF neighbors are stable, but traffic is following an unexpected path.
+How would you find out why OSPF selected that route?</h3>
+<p><strong>Answer –</strong> When OSPF selects an unexpected path, you
+should first focus on route calculation rather than adjacency formation
+because the neighbors are already stable.</p>
+<p>You should examine:</p>
+<ul>
+<li>OSPF interface costs.</li>
+<li>Reference bandwidth settings.</li>
+<li>Route types (Intra-Area, Inter-Area, E1, E2).</li>
+<li>Summarization effects.</li>
+<li>Equal-cost load balancing.</li>
+</ul>
+<p>After that, you should compare the actual routing table against the
+expected topology.</p>
+<p>Many engineers assume OSPF chooses the shortest physical path, but
+OSPF actually selects the path with the lowest cumulative cost. Two of
+the most common reasons for unexpected path selection are: Incorrect
+interface costs or inconsistent reference bandwidth settings.</p>
+<h3 id="q1-2-what-is-ospf-and-why-is-it-used">Q1-2: What is OSPF, and
+why is it used?</h3>
+<p>OSPF (Open Shortest Path First) is a <strong>link-state routing
+protocol</strong> that determines the shortest and most efficient path
+for data packets within an IP network. It’s preferred over RIP because
+it converges faster, scales better, and uses cost metrics rather than
+hop count.</p>
+<h3 id="q2-2-what-are-the-different-ospf-areas">Q2-2: What are the
+different OSPF areas?</h3>
+<ul>
+<li><strong>Backbone Area (Area 0):</strong> The central area to which
+all others must connect.</li>
+<li><strong>Standard Area:</strong> A regular area that maintains its
+own LSDB.</li>
+<li><strong>Stub Area:</strong> Does not accept external routes (Type 5
+LSAs).</li>
+<li><strong>Totally Stubby Area:</strong> Blocks both external and
+inter-area routes.</li>
+<li><strong>NSSA (Not-So-Stubby Area):</strong> Allows limited external
+routing via Type 7 LSAs.</li>
+</ul>
+<h3 id="q3-2-how-does-ospf-establish-neighbor-relationships">Q3-2: How
+does OSPF establish neighbor relationships?</h3>
+<p>Routers send <strong>Hello packets</strong> on OSPF-enabled
+interfaces. When two routers agree on parameters such as hello/dead
+intervals, area ID, and authentication, they form a <strong>neighbor
+adjacency</strong>.</p>
+<h3 id="q4-2-what-are-the-ospf-router-types">Q4-2: What are the OSPF
+router types?</h3>
+<ul>
+<li><strong>Internal Router:</strong> All interfaces within the same
+area.</li>
+<li><strong>Backbone Router:</strong> A minimum of one Area 0
+interface.</li>
+<li><strong>Area Border Router (ABR):</strong> Connects two or more
+areas.</li>
+<li><strong>Autonomous System Boundary Router (ASBR):</strong> Connects
+OSPF to external networks.</li>
+</ul>
+<h3 id="q5-2-what-algorithm-does-ospf-use-to-calculate-routes">Q5-2:
+What algorithm does OSPF use to calculate routes?</h3>
+<p>OSPF uses the Dijkstra <strong>Shortest Path First (SPF)</strong>
+algorithm to compute the optimal route based on link costs.</p>
+<h3 id="q6-2-what-is-an-lsa-in-ospf">Q6-2: What is an LSA in OSPF?</h3>
+<p>An <strong>LSA (Link-State Advertisement)</strong> is a packet that
+contains routing and topology information. LSAs are exchanged between
+OSPF routers to build a consistent link-state database.</p>
+<h3 id="q7-2-what-are-the-different-lsa-types-in-ospf">Q7-2: What are
+the different LSA types in OSPF?</h3>
+<ul>
+<li>Type 1: Router LSA</li>
+<li>Type 2: Network LSA</li>
+<li>Type 3: Summary LSA</li>
+<li>Type 4: ASBR Summary LSA</li>
+<li>Type 5: External LSA</li>
+<li>Type 7: NSSA LSA</li>
+</ul>
+<h3 id="q8-2-what-is-the-ospf-cost-metric">Q8-2: What is the OSPF cost
+metric?</h3>
+<p>The OSPF cost is derived from the reference bandwidth divided by the
+interface bandwidth. Lower costs indicate preferred paths.</p>
+<div class="update">
+<p>Cost = reference bandwidth / interface bandwidth. Cisco's default
+reference bandwidth is 100 Mbps, so all links of 100 Mbps and above get
+cost 1. Set <code>auto-cost reference-bandwidth 100000</code> (or
+higher) identically on every router in modern networks; Junos defaults
+to 100 Gbps.</p>
+</div>
+<h3 id="q9-2-how-can-ospf-authentication-be-configured">Q9-2: How can
+OSPF authentication be configured?</h3>
+<p>OSPF supports these types of authentication:</p>
+<ul>
+<li><strong>Null (No Authentication)</strong></li>
+<li><strong>Plain Text Authentication</strong></li>
+<li><strong>MD5 Authentication</strong> (most secure and commonly
+used)</li>
+</ul>
+<div class="update">
+<p>OSPFv2 supports null, simple password and MD5 (legacy); prefer
+HMAC-SHA with key chains (RFC 5709) in current IOS XE / NX-OS / Junos.
+OSPFv3 originally relied on IPsec AH/ESP; RFC 7166 adds a native
+authentication trailer. Add <code>ip ospf ttl-security</code> or
+passive-interface default to reduce exposure.</p>
+</div>
+<h3 id="q10-2-what-is-a-designated-router-dr-and-backup-dr">Q10-2: What
+is a Designated Router (DR) and Backup DR?</h3>
+<p>On broadcast or NBMA networks, a <strong>Designated Router
+(DR)</strong> reduces LSA flooding. A <strong>Backup DR (BDR)</strong>
+provides redundancy. Other routers form adjacencies only with the DR and
+BDR.</p>
+<h3 id="q11-2-how-does-ospf-prevent-routing-loops">Q11-2: How does OSPF
+prevent routing loops?</h3>
+<p>By using a <strong>link-state database</strong> with globally
+synchronized information, OSPF ensures each router has a consistent view
+of the network topology, eliminating loop possibilities.</p>
+<h3 id="q12-2-what-is-an-ospf-area-id">Q12-2: What is an OSPF Area
+ID?</h3>
+<p>The area ID identifies each OSPF area and can be represented in
+<strong>decimal</strong> or <strong>dotted-decimal format</strong>
+(e.g., 0 or 0.0.0.0 for Area 0).</p>
+<h3 id="q13-2-what-are-ospf-hello-and-dead-intervals">Q13-2: What are
+OSPF Hello and Dead Intervals?</h3>
+<ul>
+<li><strong>Hello Interval:</strong> Time between Hello packets (default
+10 seconds on broadcast links).</li>
+<li><strong>Dead Interval:</strong> Time before a neighbor is considered
+down (default 40 seconds).</li>
+</ul>
+<h3 id="q14-2-what-is-the-difference-between-ospfv2-and-ospfv3">Q14-2:
+What is the difference between OSPFv2 and OSPFv3?</h3>
+<ul>
+<li><strong>OSPFv2:</strong> Works with IPv4.</li>
+<li><strong>OSPFv3:</strong> Works with IPv6 and uses link-local
+addressing.</li>
+</ul>
+<figure>
+<img src="../assets/img/ospf-fig9.webp"
+alt="Figure 9: OSPFv3 differences from OSPFv2." />
+<figcaption aria-hidden="true">Figure 9: OSPFv3 differences from
+OSPFv2.</figcaption>
+</figure>
+<h3 id="q15-2-what-happens-when-the-ospf-database-changes">Q15-2: What
+happens when the OSPF database changes?</h3>
+<p>Routers trigger an <strong>SPF recalculation</strong>, updating their
+routing tables to reflect the new topology.</p>
+<h3 id="q16-2-what-is-an-ospf-adjacency-state-machine">Q16-2: What is an
+OSPF adjacency state machine?</h3>
+<p>OSPF adjacency progresses through the following states:</p>
+<ul>
+<li>Down</li>
+<li>Init</li>
+<li>2-Way</li>
+<li>ExStart</li>
+<li>Exchange</li>
+<li>Loading</li>
+<li>Full</li>
+</ul>
+<figure>
+<img src="../assets/img/ospf-fig10.webp"
+alt="Figure 10: Neighbour state machine from Down to Full." />
+<figcaption aria-hidden="true">Figure 10: Neighbour state machine from
+Down to Full.</figcaption>
+</figure>
+<h3 id="q17-2-what-are-virtual-links-in-ospf">Q17-2: What are virtual
+links in OSPF?</h3>
+<p><strong>A virtual</strong> link connects a non-backbone area to Area
+0 through another area, ensuring full OSPF area connectivity.</p>
+<h3 id="q18-2-what-are-ospf-network-types">Q18-2: What are OSPF network
+types?</h3>
+<ul>
+<li>Broadcast</li>
+<li>Non-Broadcast Multi-Access (NBMA)</li>
+<li>Point-to-Point</li>
+<li>Point-to-Multipoint</li>
+</ul>
+<h3 id="q19-2-how-does-ospf-handle-route-summarization">Q19-2: How does
+OSPF handle route summarization?</h3>
+<p>Route summarization can be configured on <strong>ABRs</strong> (for
+inter-area) and <strong>ASBRs</strong> (for external routes) to minimize
+routing table size.</p>
+<h3 id="q20-2-what-is-an-ospf-dead-timer-mismatch">Q20-2: What is an
+OSPF dead timer mismatch?</h3>
+<p>If two routers have different hello/dead interval settings, they will
+not form an adjacency, leading to neighbor failure.</p>
+<h3 id="q21-2-can-ospf-run-on-a-single-area">Q21-2: Can OSPF run on a
+single area?</h3>
+<p>Yes, a single-area OSPF (Area 0 only) design is common for small
+networks. However, multi-area OSPF is preferred for scalability.</p>
+<h3 id="q22-2-what-command-verifies-ospf-neighbor-relationships">Q22-2:
+What command verifies OSPF neighbor relationships?</h3>
+<p>Use the command: <strong>show ip ospf neighbor</strong> It displays
+neighbor IDs, priorities, states, and interfaces.</p>
+<h3 id="q23-2-how-can-you-check-the-ospf-routing-table">Q23-2: How can
+you check the OSPF routing table?</h3>
+<p>Use the command: <strong>show ip route ospf</strong> This command
+lists all OSPF-learned routes.</p>
+<h3 id="q24-2-what-is-external-route-redistribution-in-ospf">Q24-2: What
+is external route redistribution in OSPF?</h3>
+<p>It allows importing routes from other routing protocols (like EIGRP,
+RIP, BGP) into OSPF via an ASBR using the <strong>redistribute</strong>
+command.</p>
+<h3 id="q25-2-what-is-the-purpose-of-the-ospf-backbone-area">Q25-2: What
+is the purpose of the OSPF backbone area?</h3>
+<p>The <strong>backbone area (Area 0)</strong> is the core through which
+all other areas exchange routing information. It ensures hierarchical
+structure and efficient routing.</p>
+<p><strong>Table: OSPF Adjacency States and Descriptions</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>State</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Down</td>
+<td>No OSPF Hello packets received.</td>
+</tr>
+<tr class="even">
+<td>Init</td>
+<td>Router has received a Hello but not yet seen its own ID in the
+neighbor’s Hello.</td>
+</tr>
+<tr class="odd">
+<td>2-Way</td>
+<td>Bidirectional communication established.</td>
+</tr>
+<tr class="even">
+<td>ExStart</td>
+<td>Master-slave relationship was established for database
+exchange.</td>
+</tr>
+<tr class="odd">
+<td>Exchange</td>
+<td>Routers exchange LSAs.</td>
+</tr>
+<tr class="even">
+<td>Loading</td>
+<td>Routers request missing LSAs.</td>
+</tr>
+<tr class="odd">
+<td>Full</td>
+<td>Databases synchronized; adjacency established.</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="q26-2-what-are-the-different-ospf-lsa-link-state-advertisement-types-and-their-purposes">Q26-2:
+What are the different OSPF LSA (Link-State Advertisement) types and
+their purposes?</h3>
+<p>OSPF uses LSAs to share topology information.</p>
+<ul>
+<li><strong>Type 1 (Router LSA):</strong> Generated by all routers
+within an area, listing all connected links.</li>
+<li><strong>Type 2 (Network LSA):</strong> Created by the DR to describe
+routers connected to a multi-access network.</li>
+<li><strong>Type 3 (Summary LSA):</strong> Generated by ABRs to
+summarize routes between areas.</li>
+<li><strong>Type 4 (ASBR Summary LSA):</strong> Informs other areas
+about ASBRs.</li>
+<li><strong>Type 5 (External LSA):</strong> Advertises routes learned
+from external networks (e.g., via redistribution).</li>
+<li><strong>Type 7 (NSSA External LSA):</strong> Used within NSSA areas
+to advertise external routes; converted to Type 5 by ABR.</li>
+</ul>
+<h3
+id="q27-2-explain-the-difference-between-ospf-area-border-router-abr-and-autonomous-system-boundary-router-asbr.">Q27-2:
+Explain the difference between OSPF Area Border Router (ABR) and
+Autonomous System Boundary Router (ASBR).</h3>
+<ul>
+<li><strong>ABR:</strong> Connects one or more OSPF areas to the
+backbone (Area 0). It summarizes routes and optimizes SPF
+calculations.</li>
+<li><strong>ASBR:</strong> Connects OSPF to external routing domains
+(like EIGRP, BGP, or static routes). It redistributes non-OSPF routes
+into OSPF.</li>
+</ul>
+<h3 id="q28-2-what-is-an-ospf-virtual-link-and-when-is-it-used">Q28-2:
+What is an OSPF virtual link, and when is it used?</h3>
+<p>An OSPF virtual link is a logical link that connects two areas that
+are not directly connected to Area 0. It is typically used when:</p>
+<ul>
+<li>A new area is added but has no direct connection to the
+backbone.</li>
+<li>A temporary connection is needed for migration or testing.</li>
+</ul>
+<h3 id="q29-2-how-does-ospf-handle-route-summarization">Q29-2: How does
+OSPF handle route summarization?</h3>
+<ul>
+<li><strong>Inter-Area Summarization:</strong> Done on ABRs using area
+range command.</li>
+<li><strong>External Summarization:</strong> Done on ASBRs using
+summary-address command.</li>
+</ul>
+<p>Summarization minimizes LSA flooding and reduces CPU overhead by
+compressing multiple routes into a single advertisement.</p>
+<h3
+id="q30-2-explain-the-difference-between-ospf-external-type-1-and-type-2-routes.">Q30-2:
+Explain the difference between OSPF External Type 1 and Type 2
+routes.</h3>
+<ul>
+<li><strong>E1 (Type 1):</strong> External cost includes both the
+internal OSPF cost and the external cost.</li>
+<li><strong>E2 (Type 2):</strong> External cost remains constant
+throughout the OSPF domain.</li>
+</ul>
+<p><strong>Example:</strong> Type 1 is preferred when internal path cost
+is significant; Type 2 when external cost dominates.</p>
+<h3 id="q31-2-what-is-the-ospf-cost-and-how-is-it-calculated">Q31-2:
+What is the OSPF cost, and how is it calculated?</h3>
+<p>The OSPF cost represents the expense of sending packets over an
+interface. Formula:</p>
+<p>Cost=Reference BandwidthInterface Bandwidth = Cost=Interface
+BandwidthReference Bandwidth</p>
+<p>(Default Reference Bandwidth = 100 Mbps)</p>
+<p>To adapt to modern networks, adjust the reference bandwidth
+using:</p>
+<p>auto-cost reference-bandwidth 10000</p>
+<h3 id="q32-2-how-does-ospf-prevent-routing-loops">Q32-2: How does OSPF
+prevent routing loops?</h3>
+<p>OSPF uses the Dijkstra SPF algorithm to compute loop-free shortest
+paths based on LSDB data. Additionally:</p>
+<ul>
+<li>Hierarchical area design prevents inter-area loops.</li>
+<li>Each router has a consistent view of the topology through
+synchronized LSDBs.</li>
+</ul>
+<h3
+id="q33-2-what-happens-when-two-ospf-routers-have-mismatched-hellodead-timers">Q33-2:
+What happens when two OSPF routers have mismatched hello/dead
+timers?</h3>
+<p>They fail to form an adjacency because OSPF requires identical
+parameters (Hello Interval, Dead Interval, Area ID, Authentication, and
+Stub flag) on both sides of a link.</p>
+<h3
+id="q34-2-what-is-ospf-authentication-and-what-types-are-supported">Q34-2:
+What is OSPF authentication, and what types are supported?</h3>
+<p>OSPF supports authentication to secure routing updates:</p>
+<ul>
+<li><strong>Null Authentication:</strong> No password (default).</li>
+<li><strong>Simple Password Authentication:</strong> Plain-text password
+in OSPF header.</li>
+<li><strong>MD5 Authentication:</strong> Cryptographic hash-based,
+secure, and recommended.</li>
+</ul>
+<p>Command example:</p>
+<pre><code>ip ospf authentication message-digest
+ip ospf message-digest-key 1 md5 yourpassword</code></pre>
+<h3 id="q35-2-explain-the-ospf-adjacency-states-in-detail.">Q35-2:
+Explain the OSPF adjacency states in detail.</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>State</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Down</td>
+<td>No OSPF Hello packets received.</td>
+</tr>
+<tr class="even">
+<td>Init</td>
+<td>Router has received a Hello but not yet seen its own ID in the
+neighbor’s Hello.</td>
+</tr>
+<tr class="odd">
+<td>2-Way</td>
+<td>Bidirectional communication established.</td>
+</tr>
+<tr class="even">
+<td>ExStart</td>
+<td>Master-slave relationship was established for database
+exchange.</td>
+</tr>
+<tr class="odd">
+<td>Exchange</td>
+<td>Routers exchange LSAs.</td>
+</tr>
+<tr class="even">
+<td>Loading</td>
+<td>Routers request missing LSAs.</td>
+</tr>
+<tr class="odd">
+<td>Full</td>
+<td>Databases synchronized; adjacency established.</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="q36-2-what-is-the-purpose-of-the-ospf-designated-router-dr-and-backup-designated-router-bdr">Q36-2:
+What is the purpose of the OSPF Designated Router (DR) and Backup
+Designated Router (BDR)?</h3>
+<p>On broadcast or multi-access networks, OSPF elects a DR and BDR to
+reduce overhead. The DR handles LSA distribution, while the BDR serves
+as a standby. This mechanism minimizes network traffic and ensures
+stability during topology changes.</p>
+<h3 id="q37-2-what-are-ospf-areas-and-why-are-they-important">Q37-2:
+What are OSPF areas, and why are they important?</h3>
+<p>OSPF divides networks into hierarchical areas to enhance scalability
+and performance.</p>
+<ul>
+<li><strong>Backbone Area (0):</strong> Central area that connects all
+other areas.</li>
+<li><strong>Regular Area:</strong> Standard area exchanging intra- and
+inter-area routes.</li>
+<li><strong>Stub Area:</strong> Prevents external routes to reduce
+complexity.</li>
+<li><strong>NSSA (Not-So-Stubby Area):</strong> Allows limited external
+routes while maintaining simplified design.</li>
+</ul>
+<h3 id="q38-2-how-does-ospf-handle-equal-cost-load-balancing">Q38-2: How
+does OSPF handle equal-cost load balancing?</h3>
+<p>OSPF supports equal-cost multipath routing, enabling traffic
+distribution across multiple routes with identical costs. This feature
+improves network redundancy, throughput, and reliability by utilizing
+available bandwidth efficiently.</p>
+<div class="update">
+<p>IOS defaults to 4 equal-cost paths (<code>maximum-paths</code>, up to
+32 on many platforms), and the load sharing is hash-based per flow, not
+per packet unless configured. In Clos fabrics ECMP width depends on the
+ASIC.</p>
+</div>
+<h3 id="q39-2-what-is-ospfv3-and-how-is-it-different-from-ospfv2">Q39-2:
+What is OSPFv3, and how is it different from OSPFv2?</h3>
+<p>OSPFv3 is the IPv6-enabled version of OSPF. Key differences
+include:</p>
+<ul>
+<li>It uses IPv6 link-local addresses.</li>
+<li>Authentication is handled by IPsec.</li>
+<li>Router IDs remain 32-bit but are independent of IPv6 addresses.</li>
+<li>LSAs have been updated to support IPv6 prefixes.</li>
+</ul>
+<h3 id="q40-2-what-are-the-main-ospf-packet-types">Q40-2: What are the
+main OSPF packet types?</h3>
+<p>OSPF uses five packet types for communication:</p>
+<ul>
+<li><strong>Hello Packet</strong> – For neighbor discovery and
+maintenance.</li>
+<li><strong>Database Description Packet</strong> – Summarizes LSDB
+contents.</li>
+<li><strong>Link-State Request Packet</strong> – Requests missing
+LSAs.</li>
+<li><strong>Link-State Update Packet</strong> – Carries LSAs to
+neighbors.</li>
+<li><strong>Link-State Acknowledgment Packet</strong> – Confirms receipt
+of LSAs.</li>
+</ul>
+<h3 id="q41-2-explain-ospf-passive-interfaces.">Q41-2: Explain OSPF
+passive interfaces.</h3>
+<p>A passive interface prevents the sending of Hello packets on a
+particular interface but still advertises the connected network. It
+improves security and efficiency, commonly used for loopback or server
+interfaces.</p>
+<h3
+id="q42-2-what-is-the-difference-between-ospf-broadcast-and-point-to-point-networks">Q42-2:
+What is the difference between OSPF broadcast and point-to-point
+networks?</h3>
+<ul>
+<li><strong>Broadcast Networks:</strong> Multiple routers share the same
+segment, such as Ethernet; DR/BDR election occurs.</li>
+<li><strong>Point-to-Point Networks:</strong> Direct connection between
+two routers; no DR/BDR election needed, reduced complexity.</li>
+</ul>
+<div class="update">
+<p>On Ethernet links between two routers configure
+<code>ip ospf network point-to-point</code>: no DR election and no
+'wait' period, faster adjacency and a smaller LSDB (no Type 2 LSA). This
+is standard in modern routed cores.</p>
+</div>
+<h3
+id="q43-2-what-is-the-ospf-router-id-and-how-is-it-determined">Q43-2:
+What is the OSPF router ID, and how is it determined?</h3>
+<p>The OSPF Router ID uniquely identifies each router in the network. It
+is selected in the following order:</p>
+<ul>
+<li>Manually configured ID.</li>
+<li>Highest IP address on a loopback interface.</li>
+<li>Highest active IP address on a physical interface.</li>
+</ul>
+<div class="update">
+<p>Order: manually configured <code>router-id</code>, then highest
+loopback IP, then highest active physical interface IP. Changing it
+needs <code>clear ip ospf process</code>. Always set it explicitly, and
+remember OSPFv3 also needs a 32-bit Router-ID even in a pure IPv6
+network.</p>
+</div>
+<h3 id="q44-2-how-does-ospf-react-to-topology-changes">Q44-2: How does
+OSPF react to topology changes?</h3>
+<p>When a network change occurs, OSPF floods updated LSAs to all routers
+within the area. Each router then recalculates its routing table using
+the SPF algorithm, ensuring rapid convergence and updated path
+selection.</p>
+<h3 id="q45-2-what-is-the-purpose-of-ospf-dead-intervals">Q45-2: What is
+the purpose of OSPF dead intervals?</h3>
+<p>The dead interval defines the time a router waits to receive Hello
+packets before declaring a neighbor down. If the timer expires,
+adjacency is lost, and routes are recalculated.</p>
+<h3
+id="q46-2-how-can-ospf-performance-be-optimized-in-large-networks">Q46-2:
+How can OSPF performance be optimized in large networks?</h3>
+<p>Performance can be improved by:</p>
+<ul>
+<li>Implementing proper area design and summarization.</li>
+<li>Minimizing unnecessary LSAs.</li>
+<li>Using stub or NSSA areas.</li>
+<li>Reducing SPF recalculation through topology stability.</li>
+</ul>
+<h3 id="q47-2-what-are-ospf-backbone-area-limitations">Q47-2: What are
+OSPF backbone area limitations?</h3>
+<p>All OSPF areas must connect directly to Area 0; if not, routing
+inconsistencies may occur. Virtual links can bypass this requirement,
+but they should be used cautiously, as they add complexity.</p>
+<h3
+id="q48-2-what-is-the-difference-between-an-internal-and-external-ospf-route">Q48-2:
+What is the difference between an internal and external OSPF route?</h3>
+<ul>
+<li><strong>Internal Route:</strong> Learned from within the same OSPF
+domain.</li>
+<li><strong>External Route:</strong> Imported from another routing
+protocol or static configuration. External routes are tagged as Type 5
+or Type 7 LSAs.</li>
+</ul>
+<h3
+id="q49-2-how-does-ospf-manage-route-preference-and-administrative-distance">Q49-2:
+How does OSPF manage route preference and administrative distance?</h3>
+<p>OSPF’s default administrative distance is 110, making it more
+preferred than RIP but less preferred than EIGRP internal routes. This
+ensures predictable route selection during redistribution scenarios.</p>
+<h3
+id="q50-2-what-is-the-key-advantage-of-using-ospf-over-rip-or-eigrp-in-enterprise-networks">Q50-2:
+What is the key advantage of using OSPF over RIP or EIGRP in enterprise
+networks?</h3>
+<p>OSPF is open-standard, scalable, and efficient for large enterprise
+environments. Its hierarchical structure, fast convergence, and
+link-state operation make it the preferred choice for organizations
+pursuing CCIE Enterprise training and real-world network
+deployments.</p>
+<h3 id="n1-how-does-ospfv3-differ-from-ospfv2-at-the-protocol-level">N1:
+How does OSPFv3 differ from OSPFv2 at the protocol level?</h3>
+<ul>
+<li>Runs <strong>per link</strong> rather than per subnet, uses
+<strong>link-local</strong> addresses as next hops, and can run several
+instances on one link (Instance ID).</li>
+<li>Router and Network LSAs no longer carry prefixes. Prefixes move into
+<strong>Intra-Area-Prefix LSAs (Type</strong> <strong>9)</strong> and
+link-local data into <strong>Link-LSAs (Type 8)</strong>.</li>
+<li>New flooding scope: link-local, in addition to area and AS.</li>
+<li>Authentication is removed from the protocol header: use IPsec or the
+RFC 7166 trailer.</li>
+<li>Hello, DBD, LSR, LSU and LSAck packets are the same five types; the
+Router-ID and Area-ID stay 32-bit.</li>
+</ul>
+<h3 id="n2-what-are-ospfv3-address-families-rfc-5838">N2: What are
+OSPFv3 Address Families (RFC 5838)?</h3>
+<p>Address Families let a single OSPFv3 process carry <strong>IPv4 and
+IPv6 unicast</strong> (and multicast) routes by using different
+Instance-ID ranges, so one adjacency and one SPF engine serve a
+dual-stack network.</p>
+<pre><code>router ospfv3 1
+ router-id 1.1.1.1
+ address-family ipv6 unicast
+ address-family ipv4 unicast
+!
+interface Ethernet0/0
+ ospfv3 1 ipv6 area 0
+ ospfv3 1 ipv4 area 0</code></pre>
+<h3 id="n3-what-are-opaque-lsas-types-9-10-11-and-what-uses-them">N3:
+What are Opaque LSAs (Types 9, 10, 11) and what uses them?</h3>
+<p>Opaque LSAs are a generic container for extensions without changing
+the base protocol.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Flooding scope</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>9</td>
+<td>Link-local</td>
+<td>Grace LSA (graceful restart)</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>Area</td>
+<td>Traffic Engineering (RFC 3630), Segment Routing extensions, OSPF-TE
+for BGP-LS</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>AS-wide</td>
+<td>Rarely used</td>
+</tr>
+</tbody>
+</table>
+<h3 id="n4-how-does-ospf-carry-segment-routing-information">N4: How does
+OSPF carry Segment Routing information?</h3>
+<p>OSPFv2 SR extensions (RFC 8665) advertise
+<strong>Prefix-SIDs</strong> and <strong>Adjacency-SIDs</strong> with
+Extended Prefix and Extended Link Opaque LSAs (Type 10), plus the SR
+Capabilities (SRGB) in the Router Information LSA. Every router then
+builds label-forwarding state without LDP. <strong>TI-LFA</strong> adds
+topology-independent 50 ms protection using the same link-state
+database.</p>
+<h3 id="n5-what-are-lfa-remote-lfa-and-ti-lfa">N5: What are LFA, Remote
+LFA and TI-LFA?</h3>
+<ul>
+<li><strong>LFA (RFC 5286):</strong> precomputed loop-free alternate
+next hop that does not loop back through the failed link. Coverage is
+topology dependent (typically 60-90%).</li>
+<li><strong>Remote LFA (RFC 7490):</strong> tunnels to a PQ node to
+reach full coverage, needs LDP.</li>
+<li><strong>TI-LFA:</strong> with Segment Routing, a backup path is
+built along the post-convergence path with a short SID list, giving 100%
+coverage in any topology.</li>
+</ul>
+<h3 id="n6-how-do-you-tune-ospf-for-sub-second-convergence">N6: How do
+you tune OSPF for sub-second convergence?</h3>
+<ol type="1">
+<li><p><strong>Failure detection:</strong> BFD (150-300 ms x3) or
+<code>carrier-delay</code>; avoid very low Hello timers.</p></li>
+<li><p><strong>LSA generation:</strong>
+<code>timers throttle lsa all 0 50 5000</code> for quick first
+LSA.</p></li>
+<li><p><strong>SPF:</strong>
+<code>timers throttle spf 50 200 5000</code>, Incremental SPF where
+available.</p></li>
+<li><p><strong>Flooding:</strong> prune <code>lsa-arrival</code>, keep
+LSDB small with areas and summarization, prefix-suppression.</p></li>
+<li><p><strong>Programming:</strong> prefix-priority (loopbacks first),
+PIC / hierarchical FIB, LFA or TI-LFA to bridge the gap.</p></li>
+</ol>
+<p>Typical result: 50 to 200 ms on a well tuned core.</p>
+<h3 id="n7-when-does-ospf-run-a-full-spf-versus-a-partial-spf-prc">N7:
+When does OSPF run a full SPF versus a partial SPF (PRC)?</h3>
+<p>A change to <strong>Router (Type 1) or Network (Type 2)</strong> LSAs
+alters topology and triggers a <strong>full SPF</strong>. A change to
+prefix-only LSAs (Type 3, 5, 7) triggers <strong>Partial Route
+Calculation (PRC)</strong>, which only reprocesses the affected leaves.
+Stable loopback and summarization design keeps most events PRC-only.</p>
+<h3
+id="n8-what-are-lsa-timers-maxage-lsrefresh-minlsinterval-and-minlsarrival">N8:
+What are LSA timers: MaxAge, LSRefresh, MinLSInterval and
+MinLSArrival?</h3>
+<ul>
+<li><strong>LSRefreshTime = 1800 s:</strong> originator re-floods its
+own LSAs.</li>
+<li><strong>MaxAge = 3600 s:</strong> an LSA at this age is
+flushed.</li>
+<li><strong>MinLSInterval = 5 s:</strong> minimum between two
+originations of the same LSA.</li>
+<li><strong>MinLSArrival = 1 s:</strong> a received instance newer than
+the stored one within 1 s is ignored.</li>
+</ul>
+<p>DoNotAge (RFC 4136, flood reduction) removes periodic refreshes on
+stable links.</p>
+<h3
+id="n9-how-does-ospf-prefix-suppression-help-and-what-is-the-trade-off">N9:
+How does OSPF Prefix Suppression help and what is the trade-off?</h3>
+<p><code>prefix-suppression</code> stops advertising transit-link
+prefixes (interface subnets) while still advertising loopbacks and
+passive interfaces. The LSDB shrinks, SPF is faster and the link subnets
+are hidden from external scanning. Trade-off: you cannot ping or trace
+to a remote link address, and some NMS tools or iBGP next hops on those
+links need <code>ip ospf prefix-suppression disable</code>.</p>
+<h3
+id="n10-how-do-you-protect-ospf-from-a-flooded-or-corrupted-lsdb">N10:
+How do you protect OSPF from a flooded or corrupted LSDB?</h3>
+<ul>
+<li><code>max-lsa 12000 75 ignore-time 5 ignore-count 3 reset-time 10</code>
+limits LSAs from a neighbour or process.</li>
+<li><code>ttl-security</code> / HMAC-SHA authentication on every
+interface.</li>
+<li><code>passive-interface default</code>, explicitly un-passive only
+the uplinks.</li>
+<li><code>ip ospf database-filter</code> on mesh groups,
+<code>lsa-filter</code> where appropriate.</li>
+<li>Control-plane policing, and monitor for LSA storms (Type 1/2 refresh
+rate).</li>
+</ul>
+<h3 id="n11-what-does-stub-router-rfc-6987-do">N11: What does | (stub
+router, RFC 6987) do?</h3>
+<div class="accuracy">
+<p><code>max-metric router-lsa</code></p>
+</div>
+<p>The router advertises its transit links with a cost of 65535 so that
+neighbours route around it while it still carries its own prefixes. Used
+for <strong>maintenance</strong> and <strong>after boot</strong>
+(<code>max-metric router-lsa on-startup</code>
+<code>wait-for-bgp</code>) so that a router does not become the best
+path before BGP and forwarding are ready.</p>
+<h3
+id="n12-how-would-you-design-ospf-over-dmvpn-and-what-are-the-limits">N12:
+How would you design OSPF over DMVPN, and what are the limits?</h3>
+<ul>
+<li>Use <strong>Phase 3</strong> with the hub as DR on a
+<strong>broadcast</strong> network type (spokes priority 0) or
+<strong>point-to-multipoint</strong> (no DR) if spokes need to be
+DROther-free.</li>
+<li>Only the hub speaks to every spoke, so all LSAs are flooded through
+the hub: scale is limited to a few hundred spokes in a single area.</li>
+<li>Summarise at the hub (ABR) and use Phase 3 NHRP redirect for
+spoke-spoke shortcuts.</li>
+<li>For thousands of spokes, BGP (iBGP with RR or dynamic neighbours) is
+the preferred overlay protocol.</li>
+</ul>
+<h3
+id="n13-why-do-data-centers-prefer-bgp-over-ospf-in-leaf-spine-designs">N13:
+Why do data centers prefer BGP over OSPF in leaf-spine designs?</h3>
+<p>RFC 7938 argues that eBGP gives policy per hop, limits blast radius
+(no flooding to every device), allows simple ECMP and failure
+containment and avoids IGP area design. OSPF still works in small
+fabrics with point-to-point unnumbered links and one area, or as an
+underlay for iBGP EVPN.</p>
+<h3
+id="n14-what-is-the-forwarding-address-in-type-5-and-type-7-lsas-and-why-does-it-matter">N14:
+What is the forwarding address in Type 5 and Type 7 LSAs and why does it
+matter?</h3>
+<p>The forwarding address (FA) tells routers where to send traffic for
+an external prefix. If it is <strong>0.0.0.0</strong>, traffic goes to
+the ASBR. If non-zero, routers resolve the FA through their own routing
+table, which must contain an <strong>intra-area or inter-area OSPF
+route</strong> to it, otherwise the external route is not installed. In
+NSSA Type 7 LSAs the FA is normally the ASBR's interface address; during
+translation to Type 5 it is preserved, which is a common cause of
+'missing' externals.</p>
+<h3
+id="n15-how-does-nssa-translate-type-7-to-type-5-and-which-abr-does-it">N15:
+How does NSSA translate Type 7 to Type 5, and which ABR does it?</h3>
+<p>ABRs of the NSSA convert Type 7 to Type 5 <strong>only if the P-bit
+is set</strong>; when there are several ABRs, the one with the
+<strong>highest Router-ID</strong> is elected translator. Use
+<code>no-redistribution</code> on the ABR to stop it injecting Type 5
+into the NSSA, and <code>nssa translate type7 always</code> where
+needed. Totally NSSA (<code>no-summary</code>) also replaces inter-area
+routes with a default.</p>
+<h3
+id="n16-what-are-the-dn-bit-domain-id-and-sham-links-in-ospf-pe-ce-routing">N16:
+What are the DN bit, domain-ID and sham links in OSPF PE-CE
+routing?</h3>
+<ul>
+<li>The PE sets the <strong>DN bit</strong> on Type 3, 5 and 7 LSAs it
+sends to the CE, so another PE ignores them and prevents loops.</li>
+<li><strong>Domain ID / route tag:</strong> Type 5 LSAs carry a tag
+(0xD0000000 + BGP AS by default) that has the same effect for
+externals.</li>
+<li>Normally a route that crosses the MPLS backbone appears as
+inter-area (Type 3). With a <strong>backdoor link</strong> between
+sites, the intra-area path would win. A <strong>sham link</strong>
+(virtual intra-area link between PEs over the backbone) makes the
+backbone path look intra-area so cost decides.</li>
+</ul>
+<h3
+id="n17-walk-me-through-troubleshooting-an-ospf-neighbour-stuck-in-a-given-state.">N17:
+Walk me through troubleshooting an OSPF neighbour stuck in a given
+state.</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>State</th>
+<th>Common causes</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Down / Init</td>
+<td>Hello not received or not seeing our Router-ID: ACL, auth, area,
+subnet or timer mismatch, stub flag mismatch, passive interface</td>
+<td>show ip ospf interface, debug ip ospf hello, ACL / CoPP</td>
+</tr>
+<tr class="even">
+<td>2-Way</td>
+<td>Normal for DROther pairs; or both priority 0</td>
+<td>show ip ospf neighbor, priorities</td>
+</tr>
+<tr class="odd">
+<td>ExStart / Exchange</td>
+<td>MTU mismatch, duplicate Router-ID, unicast blocked</td>
+<td>show ip ospf interface MTU, ip ospf mtu-ignore as a workaround</td>
+</tr>
+<tr class="even">
+<td>Loading</td>
+<td>Lost LSR/LSU, corrupt LSAs, MTU</td>
+<td>show ip ospf neighbor detail, show ip ospf database</td>
+</tr>
+<tr class="odd">
+<td>Flapping Full</td>
+<td>Link errors, BFD, CPU, retransmit timer too low</td>
+<td>counters, logs, show ip ospf events</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="n18-a-route-is-in-the-lsdb-but-not-in-the-routing-table.-what-can-cause-that">N18:
+A route is in the LSDB but not in the routing table. What can cause
+that?</h3>
+<ul>
+<li>A better route source (lower AD) exists, for example static or
+EIGRP.</li>
+<li>The forwarding address is not reachable through OSPF.</li>
+<li>The advertising router is not reachable (no path to the ASBR for
+Type 5, or Type 4 missing in a stub area).</li>
+<li>Two-way connectivity check fails (the other side does not list
+us).</li>
+<li><code>distribute-list in</code> or <code>max-paths</code>, or a
+summary / filter at the ABR.</li>
+<li>Type 3 LSA from an ABR not in the backbone path (non-backbone ABR
+ignored, 'RFC 3509' behaviour on Cisco vs standard).</li>
+</ul>
+<h3
+id="n19-what-effect-does-a-duplicate-router-id-have-and-how-do-you-find-it">N19:
+What effect does a duplicate Router-ID have, and how do you find
+it?</h3>
+<p>Two routers with the same Router-ID cause adjacencies to flap or stay
+in ExStart/Exchange, LSAs to be repeatedly overwritten and 'Detected
+router with duplicate router ID' log messages. Find it with
+<code>show ip</code> <code>ospf database router</code> (look for the
+same Advertising Router with unexpected links), then set a unique
+<code>router-id</code> and <code>clear ip ospf process</code>.</p>
+<h3
+id="n20-how-would-you-migrate-from-ospfv2-to-a-dual-stack-with-ospfv3-af-or-from-one-area-design-to-another-with-minimal-outage">N20:
+How would you migrate from OSPFv2 to a dual-stack with OSPFv3 AF or from
+one area design to another with minimal outage?</h3>
+<ul>
+<li>Build the new protocol in parallel (higher AD or different process);
+verify the LSDB and routing table matches.</li>
+<li>Cut over a link or area at a time during a window; use
+<code>max-metric</code> to drain a router first.</li>
+<li>Keep Router-IDs and area IDs stable, and migrate ABRs last.</li>
+<li>Validate with <code>show ip route ospf summary</code> before and
+after, and keep a rollback via the old process.</li>
+</ul>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

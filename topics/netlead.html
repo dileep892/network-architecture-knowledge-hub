@@ -1,0 +1,1693 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Network Lead Concepts Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Concept questions across R&amp;S, Palo Alto, FortiGate, ACI and F5 for lead roles."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/netlead.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/netlead">Open the interactive version</a> · <a href="../">Home</a></p><h1>Network Lead Concepts</h1><p>Concept questions across R&amp;S, Palo Alto, FortiGate, ACI and F5 for lead roles.</p>
+<h3
+id="r1-explain-the-osi-and-tcpip-models-and-where-common-devices-operate.">R1:
+Explain the OSI and TCP/IP models and where common devices operate.</h3>
+<p>The <strong>OSI model</strong> has seven layers: Physical, Data Link,
+Network, Transport, Session, Presentation, Application. The
+<strong>TCP/IP model</strong> collapses these into four: Link, Internet,
+Transport, Application. OSI is used to reason and troubleshoot; TCP/IP
+is what is actually implemented.</p>
+<ul>
+<li><strong>Layer 2 switch</strong>: forwards frames by MAC address.
+<strong>Router / Layer 3 switch</strong>: forwards packets by IP
+address.</li>
+<li><strong>Stateful firewall</strong>: Layers 3 and 4 (plus session
+state). <strong>NGFW, WAF, load balancer</strong>: up to Layer 7.</li>
+<li>Each unit of data has a name: frame (L2), packet (L3), segment or
+datagram (L4).</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig1.webp"
+alt="Figure 1: OSI and TCP/IP models with the devices that work at each level." />
+<figcaption aria-hidden="true">Figure 1: OSI and TCP/IP models with the
+devices that work at each level.</figcaption>
+</figure>
+<h3
+id="r2-what-is-the-difference-between-a-switch-a-router-and-a-layer-3-switch-what-are-collision-and-broadcast-domains">R2:
+What is the difference between a switch, a router and a Layer 3 switch?
+What are collision and broadcast domains?</h3>
+<ul>
+<li>A <strong>switch</strong> builds a MAC address table and forwards
+frames within a VLAN. Each switch port is its own <strong>collision
+domain</strong>; each VLAN is one <strong>broadcast
+domain</strong>.</li>
+<li>A <strong>router</strong> forwards between IP networks. Each router
+interface is a separate broadcast domain, so routers contain
+broadcasts.</li>
+<li>A <strong>Layer 3 switch</strong> does switching and routing in
+hardware (ASIC), using SVIs or routed ports. It is the normal choice for
+inter-VLAN routing inside a site. Routers are used where you need WAN
+interfaces, rich features (NAT, VPN, deep QoS) or BGP at the edge.</li>
+</ul>
+<h3
+id="r3-what-are-vlans-access-ports-and-trunks-what-is-the-native-vlan">R3:
+What are VLANs, access ports and trunks? What is the native VLAN?</h3>
+<p>A <strong>VLAN</strong> is a logical Layer 2 segment (one broadcast
+domain) that does not depend on physical location. Valid IDs are 1 to
+4094. An <strong>access port</strong> carries one VLAN, untagged. A
+<strong>trunk</strong> carries many VLANs between switches, tagged with
+<strong>802.1Q</strong> (4-byte tag with a 12-bit VLAN ID). The
+<strong>native VLAN</strong> is the one VLAN sent untagged on a
+trunk.</p>
+<ul>
+<li>Best practice: set the native VLAN to an unused VLAN on both ends,
+disable DTP (<code>switchport</code> <code>nonegotiate</code>), and
+prune trunks to the VLANs actually needed. This reduces VLAN-hopping
+risk.</li>
+<li>Inter-VLAN routing: router-on-a-stick, or SVIs on a Layer 3
+switch.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig2.webp"
+alt="Figure 2: Access ports, an 802.1Q trunk and SVIs as gateways." />
+<figcaption aria-hidden="true">Figure 2: Access ports, an 802.1Q trunk
+and SVIs as gateways.</figcaption>
+</figure>
+<h3
+id="r4-how-does-spanning-tree-work-compare-stp-rstp-pvst-and-mst.">R4:
+How does Spanning Tree work? Compare STP, RSTP, PVST+ and MST.</h3>
+<p>STP prevents Layer 2 loops by electing a <strong>root bridge</strong>
+(lowest bridge ID = priority + MAC), then placing every other port into
+a role: <strong>root port</strong> (best path to root),
+<strong>designated port</strong> (best path for a segment) or
+<strong>blocked / alternate</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Variant</th>
+<th>Key points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>STP 802.1D</td>
+<td>One tree for all VLANs. States: blocking, listening, learning,
+forwarding. Convergence about 30 to 50 seconds (hello 2 s, forward delay
+15 s, max age 20 s).</td>
+</tr>
+<tr class="even">
+<td>RSTP 802.1w</td>
+<td>Rapid convergence (seconds) using a proposal / agreement handshake.
+States: discarding, learning, forwarding. Adds alternate and backup port
+roles.</td>
+</tr>
+<tr class="odd">
+<td>PVST+ / Rapid PVST+</td>
+<td>Cisco: one tree per VLAN, which allows load sharing by choosing a
+different root per VLAN.</td>
+</tr>
+<tr class="even">
+<td>MST 802.1s</td>
+<td>Maps many VLANs onto a few instances, so far fewer trees. Better
+scaling for large networks.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Protection features:</strong> PortFast (edge ports skip
+listening and learning), <strong>BPDU Guard</strong> (err-disable an
+edge port that receives a BPDU), <strong>Root Guard</strong> (stop a
+port becoming the root port), <strong>Loop Guard</strong> and
+<strong>UDLD</strong> (guard against unidirectional links). Modern data
+centers avoid STP with vPC, MLAG or a routed spine-leaf design.</p>
+<figure>
+<img src="../assets/img/netlead-fig3.webp"
+alt="Figure 3: Root bridge election and port roles; one link is blocked to break the loop." />
+<figcaption aria-hidden="true">Figure 3: Root bridge election and port
+roles; one link is blocked to break the loop.</figcaption>
+</figure>
+<h3 id="r5-what-is-etherchannel-compare-lacp-pagp-and-vpc-mlag.">R5:
+What is EtherChannel? Compare LACP, PAgP and vPC / MLAG.</h3>
+<ul>
+<li><strong>EtherChannel</strong> (link aggregation) bundles several
+physical links into one logical link for more bandwidth and redundancy.
+STP sees it as a single link.</li>
+<li><strong>LACP</strong> (IEEE 802.3ad / 802.1AX, modes active /
+passive) is the open standard. <strong>PAgP</strong> is
+Cisco-proprietary (desirable / auto). Static mode is "on" (no
+negotiation, riskier).</li>
+<li>Traffic is distributed per flow with a hash (source and destination
+MAC, IP or ports). One flow never exceeds one member link's speed.</li>
+<li>Member ports must match: speed, duplex, VLANs and trunk
+settings.</li>
+<li><strong>vPC</strong> (Cisco Nexus) or generic <strong>MLAG</strong>
+lets one device build a port channel to <strong>two</strong> separate
+switches, which gives active-active uplinks with no blocked ports. It
+needs a peer link and a keepalive.</li>
+</ul>
+<h3 id="r6-explain-first-hop-redundancy-hsrp-vrrp-and-glbp.">R6: Explain
+first-hop redundancy: HSRP, VRRP and GLBP.</h3>
+<p>A first-hop redundancy protocol gives hosts one <strong>virtual IP
+and virtual MAC</strong> as the default gateway, shared by two or more
+routers. If the active router fails, a standby takes over without any
+host change.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>HSRP</th>
+<th>VRRP</th>
+<th>GLBP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Standard</td>
+<td>Cisco proprietary</td>
+<td>Open (RFC 5798)</td>
+<td>Cisco proprietary</td>
+</tr>
+<tr class="even">
+<td>Roles</td>
+<td>Active / Standby</td>
+<td>Master / Backup</td>
+<td>AVG plus several AVFs</td>
+</tr>
+<tr class="odd">
+<td>Load balancing</td>
+<td>Per group (use multiple groups)</td>
+<td>Per group (use multiple groups)</td>
+<td>Built in, per host</td>
+</tr>
+<tr class="even">
+<td>Preempt by default</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes for forwarders</td>
+</tr>
+<tr class="odd">
+<td>Hello transport</td>
+<td>UDP 1985, multicast 224.0.0.2 (v1) or 224.0.0.102 (v2)</td>
+<td>IP protocol 112, 224.0.0.18</td>
+<td>UDP 3222</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Tune with <strong>priority</strong> (default 100),
+<strong>preempt</strong> and <strong>interface tracking</strong> so a
+failed uplink lowers priority and moves the gateway.</li>
+<li>Align the active gateway with the STP root for the same VLAN to
+avoid a sub-optimal path.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig4.webp"
+alt="Figure 4: Two routers share a virtual gateway address." />
+<figcaption aria-hidden="true">Figure 4: Two routers share a virtual
+gateway address.</figcaption>
+</figure>
+<h3
+id="r7-how-does-ospf-work-explain-areas-lsas-the-dr-bdr-and-area-types.">R7:
+How does OSPF work? Explain areas, LSAs, the DR / BDR and area
+types.</h3>
+<p>OSPF is a <strong>link-state</strong> interior protocol (IP protocol
+89, AD 110). Each router floods link-state advertisements (LSAs), builds
+an identical link-state database for its area, and runs
+<strong>Dijkstra's SPF</strong> to compute the best paths. Cost is
+derived from interface bandwidth (reference bandwidth / interface
+bandwidth; the Cisco default reference is 100 Mbps, so raise it on fast
+networks).</p>
+<ul>
+<li><strong>Areas</strong> limit flooding and keep the database small.
+All areas must connect to <strong>Area 0</strong> (the backbone) through
+an <strong>ABR</strong>. An <strong>ASBR</strong> injects external
+routes.</li>
+<li><strong>Neighbor states</strong>: Down, Init, 2-Way, ExStart,
+Exchange, Loading, Full. Hello / dead timers are 10 / 40 s on broadcast
+and point-to-point links, and must match.</li>
+<li><strong>DR / BDR</strong> are elected on multi-access (broadcast)
+segments to reduce adjacencies: highest priority wins, then highest
+router ID. The election is non-preemptive. Use point-to-point network
+type on links between two routers to skip it.</li>
+<li><strong>LSA types</strong>: 1 Router, 2 Network, 3 Summary
+(inter-area), 4 ASBR summary, 5 External, 7 NSSA external.</li>
+<li><strong>Area types</strong>: <strong>stub</strong> blocks type 5
+(uses a default route); <strong>totally stubby</strong> also blocks type
+3; <strong>NSSA</strong> is a stub that can still import external routes
+as type 7.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig5.webp"
+alt="Figure 5: Multi-area OSPF with ABRs, area types and LSA types." />
+<figcaption aria-hidden="true">Figure 5: Multi-area OSPF with ABRs, area
+types and LSA types.</figcaption>
+</figure>
+<h3 id="r8-compare-ospf-eigrp-and-is-is.">R8: Compare OSPF, EIGRP and
+IS-IS.</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>OSPF</th>
+<th>EIGRP</th>
+<th>IS-IS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Type</td>
+<td>Link-state</td>
+<td>Advanced distance-vector (DUAL)</td>
+<td>Link-state</td>
+</tr>
+<tr class="even">
+<td>Standard</td>
+<td>Open</td>
+<td>Cisco (informational RFC 7868)</td>
+<td>Open (ISO 10589)</td>
+</tr>
+<tr class="odd">
+<td>Metric</td>
+<td>Cost (bandwidth)</td>
+<td>Bandwidth and delay by default</td>
+<td>Cost (default 10 per link)</td>
+</tr>
+<tr class="even">
+<td>Admin distance</td>
+<td>110</td>
+<td>90 internal, 170 external</td>
+<td>115</td>
+</tr>
+<tr class="odd">
+<td>Transport</td>
+<td>Directly over IP (89)</td>
+<td>Directly over IP (88)</td>
+<td>Directly over Layer 2 (CLNS)</td>
+</tr>
+<tr class="even">
+<td>Hierarchy</td>
+<td>Areas (Area 0 backbone)</td>
+<td>Summarization, no areas</td>
+<td>Level 1 / Level 2</td>
+</tr>
+<tr class="odd">
+<td>Typical use</td>
+<td>Enterprise, campus, DC</td>
+<td>Cisco-only enterprises</td>
+<td>Service providers, ACI underlay</td>
+</tr>
+</tbody>
+</table>
+<p>EIGRP uses <strong>DUAL</strong> to keep a loop-free
+<strong>successor</strong> and a pre-computed <strong>feasible
+successor</strong>, so failover is fast. It also supports unequal-cost
+load balancing with the variance setting.</p>
+<h3
+id="r9-explain-how-bgp-works-ebgp-vs-ibgp-attributes-and-the-best-path-order.">R9:
+Explain how BGP works: eBGP vs iBGP, attributes and the best-path
+order.</h3>
+<p>BGP is the <strong>path-vector</strong> protocol of the internet (TCP
+port 179). <strong>eBGP</strong> runs between different autonomous
+systems (AD 20, TTL 1 by default); <strong>iBGP</strong> runs inside one
+AS (AD 200). Session states: Idle, Connect, Active, OpenSent,
+OpenConfirm, Established.</p>
+<ul>
+<li><strong>iBGP split horizon</strong>: a route learned from an iBGP
+peer is not passed to another iBGP peer. So you need a full mesh,
+<strong>route reflectors</strong> or confederations. Use
+<code>next-hop-self</code> because the next hop is not changed on
+iBGP.</li>
+<li><strong>Attribute classes</strong>: well-known mandatory (Origin,
+AS_PATH, NEXT_HOP), well-known discretionary (LOCAL_PREF), optional
+transitive (Community), optional non-transitive (MED).</li>
+<li><strong>Influence outbound</strong> traffic with Local Preference
+(stays inside your AS). <strong>Influence inbound</strong> traffic with
+AS-path prepending, MED and communities.</li>
+<li><strong>Communities</strong> tag routes for policy (for example
+no-export, or provider-defined actions).</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig6.webp"
+alt="Figure 6: eBGP and iBGP, with the best-path order." />
+<figcaption aria-hidden="true">Figure 6: eBGP and iBGP, with the
+best-path order.</figcaption>
+</figure>
+<h3
+id="r10-how-does-a-router-choose-between-routes-what-is-administrative-distance">R10:
+How does a router choose between routes? What is administrative
+distance?</h3>
+<ol type="1">
+<li><p><strong>Longest prefix match</strong> always wins first (a /24
+beats a /16).</p></li>
+<li><p>If the same prefix comes from several sources, the lowest
+<strong>administrative distance (AD)</strong> wins: it</p></li>
+</ol>
+<p>ranks how much each source is trusted.</p>
+<ol start="3" type="1">
+<li>Within one protocol, the lowest <strong>metric</strong> wins. Equal
+metrics give ECMP load balancing.</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>AD</th>
+<th>Source</th>
+<th>AD</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Connected</td>
+<td>0</td>
+<td>IS-IS</td>
+<td>115</td>
+</tr>
+<tr class="even">
+<td>Static</td>
+<td>1</td>
+<td>RIP</td>
+<td>120</td>
+</tr>
+<tr class="odd">
+<td>eBGP</td>
+<td>20</td>
+<td>EIGRP external</td>
+<td>170</td>
+</tr>
+<tr class="even">
+<td>EIGRP internal</td>
+<td>90</td>
+<td>iBGP</td>
+<td>200</td>
+</tr>
+<tr class="odd">
+<td>OSPF</td>
+<td>110</td>
+<td>Unknown / unusable</td>
+<td>255</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>floating static route</strong> is a static route with a
+higher AD than the dynamic protocol, so it only appears when the dynamic
+route disappears (a simple backup path). <strong>Redistribution</strong>
+between protocols needs care: set metrics, filter with route maps or
+prefix lists, and avoid loops from mutual redistribution at more than
+one point.</p>
+<h3
+id="r11-explain-nat-static-dynamic-and-pat.-what-do-inside-local-and-inside-global-mean">R11:
+Explain NAT: static, dynamic and PAT. What do inside local and inside
+global mean?</h3>
+<ul>
+<li><strong>Static NAT</strong>: fixed one-to-one mapping (publishing a
+server).</li>
+<li><strong>Dynamic NAT</strong>: one-to-one from a pool of public
+addresses, first come first served.</li>
+<li><strong>PAT / NAT overload</strong>: many private hosts share one
+public IP, distinguished by source port. The most common form (internet
+access).</li>
+<li><strong>Inside local</strong> = the private address of the inside
+host. <strong>Inside global</strong> = the address it appears as on the
+outside. <strong>Outside global / local</strong> are the equivalents for
+the remote host.</li>
+</ul>
+<p>Trade-offs: NAT breaks end-to-end addressing, complicates IPsec (use
+NAT-T) and some protocols (SIP, FTP need helpers or ALGs), and hides the
+real client IP from logs. IPv6 removes most of the need for it.</p>
+<h3 id="r12-give-the-key-facts-about-ipv4-subnetting-and-ipv6.">R12:
+Give the key facts about IPv4 subnetting and IPv6.</h3>
+<ul>
+<li><strong>Subnetting</strong>: a /26 has 26 = 64 addresses, 62 usable
+(minus network and broadcast). Block size = 256</li>
+</ul>
+<p>minus the mask octet: a mask of 255.255.255.192 gives blocks of 64.
+/30 gives 2 usable hosts (point-to-point), /31 is allowed on
+point-to-point links (RFC 3021).</p>
+<ul>
+<li><strong>Private ranges</strong> (RFC 1918): 10.0.0.0/8,
+172.16.0.0/12, 192.168.0.0/16.</li>
+<li><strong>IPv6</strong>: 128-bit addresses, written in hex. Link-local
+fe80::/10, unique local fc00::/7, global unicast 2000::/3. A standard
+LAN subnet is a /64.</li>
+<li><strong>NDP</strong> (ICMPv6) replaces ARP. <strong>SLAAC</strong>
+lets hosts build addresses from router advertisements; DHCPv6 is the
+stateful alternative. There is no broadcast; multicast is used
+instead.</li>
+<li><strong>Transition</strong>: dual stack is preferred; tunneling and
+NAT64 / DNS64 are used where needed.</li>
+</ul>
+<h3
+id="r13-compare-tcp-and-udp.-how-does-the-tcp-handshake-work-and-what-are-mtu-and-mss">R13:
+Compare TCP and UDP. How does the TCP handshake work, and what are MTU
+and MSS?</h3>
+<ul>
+<li><strong>TCP</strong>: connection-oriented, reliable, ordered, with
+flow control (window) and congestion control. <strong>UDP</strong>:
+connectionless, no guarantee, low overhead (DNS, VoIP, streaming,
+VXLAN).</li>
+<li><strong>Handshake</strong>: SYN, then SYN-ACK, then ACK. Close with
+FIN / ACK exchanges, or abort with RST.</li>
+<li><strong>MTU</strong> is the largest frame payload on a link (1500
+bytes on Ethernet). <strong>MSS</strong> is the largest TCP payload,
+normally MTU minus 40 bytes of IP and TCP headers (1460 for IPv4).</li>
+<li>Tunnels (IPsec, GRE, VXLAN) add overhead, so the effective MTU
+shrinks. Fix with a larger underlay MTU (jumbo frames in the data
+center) or <strong>MSS clamping</strong>. Path MTU discovery depends on
+ICMP being allowed.</li>
+</ul>
+<h3
+id="r14-what-are-vxlan-and-evpn-and-why-are-they-used-in-data-centers">R14:
+What are VXLAN and EVPN, and why are they used in data centers?</h3>
+<p><strong>VXLAN</strong> tunnels Layer 2 frames inside UDP (port 4789)
+across a Layer 3 network. A <strong>VTEP</strong> (usually the leaf
+switch) encapsulates and decapsulates. The <strong>24-bit VNI</strong>
+gives about 16 million segments, against 4094 VLANs, and the routed
+underlay uses ECMP instead of STP.</p>
+<ul>
+<li><strong>EVPN</strong> is the control plane: it uses MP-BGP to
+advertise MAC and IP reachability, so the fabric does not rely on
+flood-and-learn. Route type 2 carries MAC / IP, type 3 handles BUM
+traffic, type 5 carries IP prefixes.</li>
+<li><strong>Anycast gateway</strong> and <strong>symmetric IRB</strong>
+allow distributed routing at every leaf.</li>
+<li>Used by Cisco ACI (built in), Nexus NX-OS VXLAN EVPN, Arista,
+Juniper and others.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig7.webp"
+alt="Figure 7: VXLAN encapsulation between two VTEPs." />
+<figcaption aria-hidden="true">Figure 7: VXLAN encapsulation between two
+VTEPs.</figcaption>
+</figure>
+<h3 id="r15-compare-a-three-tier-design-with-a-spine-leaf-design.">R15:
+Compare a three-tier design with a spine-leaf design.</h3>
+<ul>
+<li><strong>Three-tier</strong> (core / distribution / access): suits
+campus, with north-south traffic. Relies on STP or MLAG at Layer 2 and
+has oversubscription at each tier.</li>
+<li><strong>Spine-leaf</strong>: every leaf connects to every spine, so
+any two endpoints are the same number of hops apart. Equal-cost
+multipath, easy horizontal scaling (add leaves for ports, spines for
+bandwidth), and good for east-west traffic.</li>
+<li>Use spine-leaf in new data centers; use three-tier or a collapsed
+core in campus.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig8.webp"
+alt="Figure 8: Campus three-tier versus data center spine-leaf." />
+<figcaption aria-hidden="true">Figure 8: Campus three-tier versus data
+center spine-leaf.</figcaption>
+</figure>
+<h3
+id="r16-how-does-qos-work-what-is-the-difference-between-policing-and-shaping">R16:
+How does QoS work? What is the difference between policing and
+shaping?</h3>
+<ol type="1">
+<li><strong>Classify and mark</strong> traffic at the trust boundary
+(DSCP at Layer 3, CoS at Layer 2). Common DSCP</li>
+</ol>
+<p>values: EF (46) for voice, AF41 for interactive video, CS6 for
+network control.</p>
+<ol start="2" type="1">
+<li><p><strong>Queue and schedule</strong>: priority queue (LLQ) for
+voice, class-based weighted fair queuing for the rest.</p></li>
+<li><p><strong>Avoid congestion</strong>: WRED drops early from
+low-priority classes.</p></li>
+<li><p><strong>Police or shape</strong> to enforce rates.</p></li>
+</ol>
+<p><strong>Policing</strong> drops or re-marks excess traffic
+immediately (no buffering, can be applied inbound).
+<strong>Shaping</strong> buffers excess and sends it later, which
+smooths bursts but adds delay (outbound only). QoS only matters where
+there is congestion, so it is most important on WAN and oversubscribed
+links.</p>
+<h3
+id="r17-which-layer-2-and-access-security-features-should-a-network-lead-know-what-is-mpls-in-one-minute">R17:
+Which Layer 2 and access security features should a network lead know?
+What is MPLS in one minute?</h3>
+<ul>
+<li><strong>Port security</strong>: limit MAC addresses per port
+(violation modes: protect, restrict, shutdown).</li>
+<li><strong>DHCP snooping</strong> blocks rogue DHCP servers and builds
+a binding table; <strong>Dynamic ARP Inspection</strong> and <strong>IP
+Source Guard</strong> use that table to stop ARP spoofing and IP
+spoofing.</li>
+<li><strong>802.1X</strong>: supplicant (client), authenticator (switch
+/ AP) and authentication server (RADIUS, such as ISE or ClearPass).
+Gives per-user or per-device access control and dynamic VLAN
+assignment.</li>
+<li><strong>Storm control</strong> limits broadcast, multicast and
+unknown-unicast floods; <strong>private VLANs</strong> isolate hosts
+inside a VLAN.</li>
+</ul>
+<p><strong>MPLS</strong> forwards using short labels instead of IP
+lookups. Roles: <strong>CE</strong> (customer edge), <strong>PE</strong>
+(provider edge), <strong>P</strong> (core). MPLS L3VPN uses a
+<strong>VRF</strong> per customer, a <strong>route
+distinguisher</strong> (RD) to make prefixes unique,
+<strong>route</strong> <strong>targets</strong> (RT) to control import
+and export, and MP-BGP to carry VPN routes between PEs. Many enterprises
+now replace MPLS circuits with internet transport plus SD-WAN.</p>
+<h3
+id="p1-describe-the-palo-alto-architecture-and-what-app-id-user-id-and-content-id-do.">P1:
+Describe the Palo Alto architecture and what App-ID, User-ID and
+Content-ID do.</h3>
+<p>PAN-OS uses <strong>single-pass parallel processing</strong>: each
+packet is parsed once, and networking, policy lookup, App-ID, User-ID
+and Content-ID all run in that one pass on dedicated hardware. The
+firewall has a separate <strong>management plane</strong> (own CPU,
+memory and disk for config, logging, reporting) and a
+<strong>data</strong> <strong>plane</strong> (traffic), so heavy traffic
+does not lock out the administrator.</p>
+<ul>
+<li><strong>App-ID</strong>: identifies the application regardless of
+port, using signatures, protocol decoders, heuristics and SSL / SSH
+decryption.</li>
+<li><strong>User-ID</strong>: maps IP addresses to usernames and groups
+so policy is written for people, not addresses.</li>
+<li><strong>Content-ID</strong>: threat prevention (antivirus,
+anti-spyware, vulnerability protection), URL filtering, file blocking,
+data filtering, and WildFire sandboxing.</li>
+<li><strong>Device-ID</strong>: policy based on device type and
+attributes (IoT and unmanaged devices).</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig9.webp"
+alt="Figure 9: Simplified packet processing and the two planes." />
+<figcaption aria-hidden="true">Figure 9: Simplified packet processing
+and the two planes.</figcaption>
+</figure>
+<h3
+id="p2-how-does-app-id-identify-applications-what-is-application-override-and-what-do-incomplete-and-unknown-mean">P2:
+How does App-ID identify applications? What is application override and
+what do "incomplete" and "unknown" mean?</h3>
+<ul>
+<li>App-ID combines <strong>application signatures</strong>,
+<strong>protocol decoding</strong> (it follows a session as it changes
+from, say, HTTP to a web app), <strong>heuristics</strong> for evasive
+traffic and <strong>decryption</strong> to see inside TLS.</li>
+<li>Policy should use the <strong>application</strong> plus
+<strong>application-default</strong> service, so an app is allowed only
+on its standard ports.</li>
+<li><strong>Application override</strong> forces a custom application
+name for given ports and addresses and skips Layer 7 inspection. Use it
+only for custom internal protocols or where App-ID misbehaves.</li>
+<li><strong>incomplete</strong>: the handshake finished but no data
+followed (or the data was not seen). <strong>unknown-tcp /</strong>
+<strong>unknown-udp</strong>: traffic App-ID cannot identify, which is
+worth reviewing. <strong>not-applicable</strong>: traffic the firewall
+dropped before App-ID.</li>
+</ul>
+<h3
+id="p3-explain-zones-interface-types-and-the-default-security-rules.">P3:
+Explain zones, interface types and the default security rules.</h3>
+<p>Every interface belongs to a <strong>zone</strong>, and policy is
+written between zones. Interface types: <strong>Tap</strong> (passive
+monitoring), <strong>Virtual Wire</strong> (transparent
+bump-in-the-wire, no IP), <strong>Layer 2</strong>, <strong>Layer
+3</strong> (routed, the most common), <strong>HA</strong> and
+<strong>Aggregate Ethernet</strong>.</p>
+<ul>
+<li>Predefined rules: <strong>intrazone-default allows</strong> traffic
+inside a zone, <strong>interzone-default denies</strong> traffic between
+zones. Both log nothing unless you enable it, so many teams add an
+explicit logged deny at the bottom.</li>
+<li>Rules are evaluated <strong>top-down; first match wins</strong>.
+Rule types are universal (default), intrazone and interzone.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig10.webp"
+alt="Figure 10: Zones and policy direction." />
+<figcaption aria-hidden="true">Figure 10: Zones and policy
+direction.</figcaption>
+</figure>
+<h3
+id="p4-how-does-the-security-policy-work-what-are-the-actions-and-security-profile-groups">P4:
+How does the security policy work? What are the actions and security
+profile groups?</h3>
+<ul>
+<li>A rule matches on <strong>source / destination zone and address,
+user, application, service, URL</strong> <strong>category</strong> and
+optionally device.</li>
+<li><strong>Actions</strong>: Allow, Deny (applies the application's
+default deny behavior), Drop (silent), Reset client / server /
+both.</li>
+<li><strong>Security profiles</strong> (antivirus, anti-spyware,
+vulnerability, URL filtering, file blocking, WildFire) only run on
+traffic that an <strong>Allow</strong> rule matches. Attach them as a
+<strong>profile group</strong> so every rule is consistent.</li>
+<li><strong>Logging</strong>: log at session end (default). Log at
+session start only for troubleshooting, as it costs resources.</li>
+<li><strong>Important detail</strong>: the security policy matches on
+the <strong>pre-NAT IP address</strong> but the <strong>post-NAT
+zone</strong> (the egress zone is found after the NAT policy and route
+lookup).</li>
+</ul>
+<div class="accuracy">
+<p><strong>Interview tip:</strong> the pre-NAT address, post-NAT zone
+rule is a favorite Palo Alto question. Say it explicitly.</p>
+</div>
+<h3 id="p5-explain-nat-types-on-pan-os-and-u-turn-nat.">P5: Explain NAT
+types on PAN-OS and U-turn NAT.</h3>
+<ul>
+<li><strong>Source NAT</strong>: Dynamic IP and Port (PAT, many to one),
+Dynamic IP (pool, no port translation) and Static IP (one-to-one,
+optionally bidirectional).</li>
+<li><strong>Destination NAT</strong>: static or dynamic translation of
+the destination address and optionally port (publishing a server).</li>
+<li>NAT rules are evaluated top-down in their own rulebase, separate
+from security policy. A NAT rule alone does not allow traffic; a
+security rule is still needed.</li>
+<li><strong>U-turn NAT</strong>: internal clients reach an internal
+server through its public address. It needs a destination NAT rule plus
+a source NAT rule so the reply returns through the firewall.</li>
+</ul>
+<h3
+id="p6-list-the-palo-alto-security-profiles-and-the-protections-for-the-firewall-itself.">P6:
+List the Palo Alto security profiles and the protections for the
+firewall itself.</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Profile</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Antivirus</td>
+<td>Stream-based malware scanning of files and web traffic.</td>
+</tr>
+<tr class="even">
+<td>Anti-Spyware</td>
+<td>Blocks command-and-control, with DNS sinkholing and DNS
+Security.</td>
+</tr>
+<tr class="odd">
+<td>Vulnerability Protection</td>
+<td>IPS: blocks exploits against known vulnerabilities.</td>
+</tr>
+<tr class="even">
+<td>URL Filtering</td>
+<td>Category-based web control (Advanced URL Filtering adds real-time
+categorization).</td>
+</tr>
+<tr class="odd">
+<td>File Blocking</td>
+<td>Block or alert on file types.</td>
+</tr>
+<tr class="even">
+<td>WildFire Analysis</td>
+<td>Send unknown files to the cloud sandbox for verdicts.</td>
+</tr>
+<tr class="odd">
+<td>Data Filtering</td>
+<td>Pattern-based data loss prevention.</td>
+</tr>
+<tr class="even">
+<td>DoS Protection / Zone Protection</td>
+<td>Rate-limit floods and block reconnaissance, malformed packets and
+spoofing at the zone edge.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="p7-how-does-ssl-decryption-work-on-a-palo-alto-firewall">P7: How
+does SSL decryption work on a Palo Alto firewall?</h3>
+<ul>
+<li><strong>SSL Forward Proxy</strong> (outbound): the firewall
+terminates the client's TLS session and opens a second one to the
+server, presenting a certificate signed by a <strong>forward-trust
+CA</strong> that clients must trust. It uses a forward-untrust
+certificate when the server certificate is not trusted.</li>
+<li><strong>SSL Inbound Inspection</strong>: for traffic to your own
+servers. You import the server's private key and certificate, and the
+firewall decrypts passively.</li>
+<li><strong>SSH Proxy</strong> decrypts SSH to detect tunneling.</li>
+<li>Decrypted traffic gets full App-ID and Content-ID.
+<strong>Exclude</strong> sensitive categories (health, finance),
+certificate-pinned apps and anything you are not permitted to inspect,
+using a No Decrypt rule.</li>
+<li>Cost: CPU load, privacy and legal considerations, and the need to
+distribute the CA certificate.</li>
+</ul>
+<h3 id="p8-what-are-user-id-and-globalprotect">P8: What are User-ID and
+GlobalProtect?</h3>
+<ul>
+<li><strong>User-ID</strong> maps IP to user using: monitoring of AD
+domain controller security logs, the User-ID agent, <strong>Captive
+Portal</strong>, GlobalProtect logins, syslog or API from NAC.
+<strong>Group mapping</strong> uses LDAP to learn group membership for
+policy.</li>
+<li><strong>GlobalProtect</strong> is the remote-access and always-on
+VPN: the <strong>portal</strong> hands out configuration and the gateway
+list, the <strong>gateway</strong> terminates the tunnel and applies
+policy, and the <strong>agent / app</strong> runs on the</li>
+</ul>
+<p>endpoint. Host Information Profile (<strong>HIP</strong>) checks
+device posture (patch level, disk encryption, antivirus) and can feed
+policy.</p>
+<ul>
+<li>Internal gateways can be used for User-ID and posture inside the
+office as well.</li>
+</ul>
+<h3 id="p9-how-does-palo-alto-ha-work">P9: How does Palo Alto HA
+work?</h3>
+<ul>
+<li>Modes: <strong>Active / Passive</strong> (most common, simplest) and
+<strong>Active / Active</strong> (for asymmetric routing and when both
+units must forward; more complex).</li>
+<li><strong>HA1</strong> is the control link (config sync and heartbeat;
+HA1 backup uses the management port). <strong>HA2</strong> is the data
+link (session, forwarding table and IPsec SA sync). In Active / Active,
+<strong>HA3</strong> forwards packets to the session owner and
+<strong>HA4</strong> syncs sessions.</li>
+<li><strong>Failover triggers</strong>: link monitoring, path monitoring
+(ICMP to a target), heartbeat loss, and hardware failure.
+<strong>Preemption</strong> lets the higher-priority unit take back the
+active role.</li>
+<li>States include initial, active, passive, tentative, non-functional
+and suspended. Both units must run the same PAN-OS version, hardware
+model and licenses.</li>
+</ul>
+<pre><code>show high-availability state
+show high-availability all
+request high-availability state suspend   # maintenance failover</code></pre>
+<figure>
+<img src="../assets/img/netlead-fig11.webp"
+alt="Figure 11: An active / passive firewall pair with HA and state sync (concept applies to Palo Alto and Fortinet)." />
+<figcaption aria-hidden="true">Figure 11: An active / passive firewall
+pair with HA and state sync (concept applies to Palo Alto and
+Fortinet).</figcaption>
+</figure>
+<h3
+id="p10-what-is-panorama-and-how-do-device-groups-and-templates-differ">P10:
+What is Panorama and how do Device Groups and Templates differ?</h3>
+<ul>
+<li><strong>Panorama</strong> is the central manager and log collector
+for many firewalls (hardware or virtual appliance).</li>
+<li><strong>Device Groups</strong> hold <strong>policies and
+objects</strong>. They are hierarchical, with a Shared level on top.
+Policies come as <strong>pre-rules</strong> (evaluated before local
+rules), local rules, and <strong>post-rules</strong> (after local
+rules).</li>
+<li><strong>Templates</strong> and <strong>Template Stacks</strong> hold
+<strong>network and device settings</strong> (interfaces, zones,
+routing, server profiles). A stack layers several templates, with
+overrides per device.</li>
+<li><strong>Commit</strong> to Panorama first (saves the config there),
+then <strong>Push</strong> to the devices. <strong>Log
+Collectors</strong> and Collector Groups scale log storage.</li>
+<li>Related feature: <strong>virtual systems (Vsys)</strong> split one
+firewall into several logical firewalls, each with its own policy, zones
+and objects; separate virtual routers give routing isolation.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig12.webp"
+alt="Figure 12: Panorama with Device Groups (policies) and Templates (network)." />
+<figcaption aria-hidden="true">Figure 12: Panorama with Device Groups
+(policies) and Templates (network).</figcaption>
+</figure>
+<h3
+id="f1-what-is-the-fortinet-security-fabric-and-what-hardware-acceleration-does-a-fortigate-use">F1:
+What is the Fortinet Security Fabric, and what hardware acceleration
+does a FortiGate use?</h3>
+<ul>
+<li>The <strong>Security Fabric</strong> links Fortinet products
+(FortiGate, FortiSwitch, FortiAP, FortiManager, FortiAnalyzer,
+FortiSandbox, FortiWeb, FortiClient / EMS, FortiAuthenticator) so they
+share telemetry and automate responses. A root FortiGate shows a
+fabric-wide topology.</li>
+<li><strong>FortiASIC</strong> acceleration: the <strong>NP</strong>
+(network processor) offloads firewall and IPsec forwarding, the
+<strong>CP</strong> (content processor) handles crypto and pattern
+matching, and the <strong>SoC</strong> combines them on smaller models.
+Offloaded sessions skip the CPU, so policy settings that need CPU
+inspection can reduce throughput.</li>
+<li><strong>FortiGuard</strong> provides the threat intelligence
+subscriptions (AV, IPS, web filtering, application control,
+sandbox).</li>
+</ul>
+<h3 id="f2-compare-flow-based-and-proxy-based-inspection.">F2: Compare
+flow-based and proxy-based inspection.</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Flow-based</th>
+<th>Proxy-based</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>How</td>
+<td>Inspects packets as they stream through, using the IPS engine, with
+no full buffering.</td>
+<td>Terminates the connection, buffers the whole file or object, then
+inspects.</td>
+</tr>
+<tr class="even">
+<td>Speed</td>
+<td>Faster, lower latency, less memory.</td>
+<td>Slower, more memory.</td>
+</tr>
+<tr class="odd">
+<td>Depth</td>
+<td>Good for most threats.</td>
+<td>Deeper content analysis; needed for some features (for example some
+web-proxy and ICAP use cases).</td>
+</tr>
+<tr class="even">
+<td>Use</td>
+<td>Default for most policies.</td>
+<td>Explicit proxy and certain advanced profiles.</td>
+</tr>
+</tbody>
+</table>
+<p>Also know <strong>SSL inspection</strong>: certificate inspection
+only reads the server certificate (low overhead, URL category by SNI),
+while deep inspection decrypts using a CA certificate installed on
+clients, like a Palo Alto forward proxy.</p>
+<h3
+id="f3-how-does-a-fortigate-firewall-policy-work-what-are-vips-and-central-nat">F3:
+How does a FortiGate firewall policy work? What are VIPs and central
+NAT?</h3>
+<ul>
+<li>A policy matches on <strong>incoming and outgoing interface (or
+zone), source, destination, schedule</strong> <strong>and
+service</strong>. Action: accept or deny. Rules are evaluated
+<strong>top-down</strong>; the implicit deny at the end drops everything
+else.</li>
+<li>Attach <strong>security profiles</strong> (AV, IPS, web filter, DNS
+filter, application control, file filter, DLP) and an
+<strong>SSL</strong> <strong>inspection</strong> profile to accept
+policies.</li>
+<li><strong>Destination NAT</strong> uses a <strong>VIP</strong> object.
+The VIP is applied <strong>before</strong> the policy lookup, so the
+policy's destination is the VIP. <strong>Source NAT</strong> is applied
+after the policy match: enable NAT on the policy (outgoing interface
+address or an IP pool).</li>
+<li><strong>Central NAT</strong> mode moves NAT into its own rulebase
+(like classic firewalls) instead of per-policy NAT settings.</li>
+<li><strong>Policy routes</strong> and SD-WAN rules are checked before
+the normal routing table. Reverse path forwarding (anti-spoofing) drops
+traffic that arrives on an unexpected interface.</li>
+</ul>
+<h3 id="f4-what-are-vdoms-and-when-would-you-use-them">F4: What are
+VDOMs and when would you use them?</h3>
+<p>A <strong>VDOM</strong> (virtual domain) splits one FortiGate into
+independent virtual firewalls, each with its own interfaces, routing
+table, policies, VPNs and administrators. Use VDOMs for multi-tenancy,
+to separate environments (for example DMZ and internal) or to isolate
+management.</p>
+<ul>
+<li>Modes: <strong>NAT / route</strong> and
+<strong>transparent</strong>. A <strong>management VDOM</strong> (root
+by default) reaches FortiGuard and logging services.</li>
+<li>VDOMs talk through <strong>inter-VDOM links</strong>. Most mid-range
+and large models include 10 VDOMs; more are licensed.</li>
+<li>Trade-offs: more administrative complexity, and resources are shared
+(you can set per-VDOM resource limits). Compare Palo Alto
+<strong>virtual systems</strong>.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig13.webp"
+alt="Figure 13: VDOMs in one FortiGate, and the order of policy evaluation." />
+<figcaption aria-hidden="true">Figure 13: VDOMs in one FortiGate, and
+the order of policy evaluation.</figcaption>
+</figure>
+<h3 id="f5-how-does-routing-work-on-a-fortigate">F5: How does routing
+work on a FortiGate?</h3>
+<ul>
+<li>Supports static routes, <strong>OSPF, BGP, RIP, IS-IS</strong>, and
+policy-based routing. Static routes have a <strong>distance</strong> and
+a <strong>priority</strong>; lower is preferred. Equal-cost routes
+enable ECMP.</li>
+<li>Route lookup order: <strong>policy routes and SD-WAN rules</strong>
+first, then the routing table (longest prefix match, then distance, then
+priority).</li>
+<li><strong>Link monitoring</strong> (dead gateway detection) removes a
+static route when the next hop stops responding, enabling simple WAN
+failover.</li>
+<li><strong>Virtual routing</strong>: one routing table per VDOM; you
+can leak routes between VDOMs through inter-VDOM links.</li>
+</ul>
+<pre><code>get router info routing-table all
+get router info ospf neighbor
+get router info bgp summary</code></pre>
+<h3
+id="f6-explain-ipsec-vpn-on-fortigate-phase-1-and-2-ikev1-vs-ikev2-route-based-vs-policy-based-and-advpn.">F6:
+Explain IPsec VPN on FortiGate: Phase 1 and 2, IKEv1 vs IKEv2,
+route-based vs policy-based and ADVPN.</h3>
+<ul>
+<li><strong>Phase 1</strong> (IKE SA) authenticates peers and builds a
+secure channel (proposals, DH group, pre-shared key or certificate).
+<strong>Phase 2</strong> (IPsec SA) negotiates the traffic protection
+(ESP, encryption, selectors).</li>
+<li><strong>IKEv2</strong> is simpler and more reliable than IKEv1
+(fewer messages, built-in NAT-T and DPD, better mobility). IKEv1 has
+main and aggressive modes.</li>
+<li><strong>Route-based</strong> VPN creates a tunnel interface: routing
+decides what goes in, and it works with dynamic routing. This is the
+standard approach. <strong>Policy-based</strong> VPN matches traffic by
+selectors only.</li>
+<li><strong>DPD</strong> detects dead peers; <strong>NAT-T</strong>
+encapsulates ESP in UDP 4500 when NAT is in the path.</li>
+<li><strong>ADVPN</strong> (Auto-Discovery VPN) is a hub-and-spoke
+design where spokes can build direct shortcut tunnels between each other
+on demand.</li>
+<li>SSL VPN: check the release notes for your FortiOS version, because
+newer releases deprecate or remove SSL VPN tunnel mode in favor of
+IPsec.</li>
+</ul>
+<h3 id="f7-what-is-fortigate-sd-wan-and-how-does-it-choose-a-path">F7:
+What is FortiGate SD-WAN and how does it choose a path?</h3>
+<p>SD-WAN bundles several WAN links (MPLS, broadband, LTE) into one
+logical interface made of <strong>members</strong>. <strong>Performance
+SLAs</strong> (health checks) measure latency, jitter and packet loss on
+each member. <strong>SD-WAN</strong> <strong>rules</strong> then pick a
+member per application, user or destination.</p>
+<ul>
+<li>Rule strategies include <strong>manual</strong> (fixed preference),
+<strong>best quality</strong>, <strong>lowest cost within SLA</strong>,
+and load-balancing / maximize bandwidth.</li>
+<li>Applications are identified with <strong>application
+control</strong>, and critical SaaS can be steered to the best
+link.</li>
+<li>Typically paired with <strong>ADVPN</strong> overlays, BGP over the
+overlay, and FortiManager templates for large rollouts. Benefits:
+cheaper bandwidth, faster failover and per-application control.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig14.webp"
+alt="Figure 14: FortiGate SD-WAN members with health checks and rules." />
+<figcaption aria-hidden="true">Figure 14: FortiGate SD-WAN members with
+health checks and rules.</figcaption>
+</figure>
+<h3
+id="f8-explain-fortigate-ha-fgcp-and-fgsp-and-the-role-of-fortimanager-and-fortianalyzer.">F8:
+Explain FortiGate HA (FGCP and FGSP) and the role of FortiManager and
+FortiAnalyzer.</h3>
+<ul>
+<li><strong>FGCP</strong> (FortiGate Clustering Protocol) forms an
+<strong>active-passive</strong> or <strong>active-active</strong>
+cluster that acts as one device with shared virtual MAC. Config,
+sessions and IPsec state sync over <strong>heartbeat</strong>
+interfaces. Failover is triggered by monitored interface failure,
+heartbeat loss or a device failure; the primary is chosen by
+<strong>override</strong>, priority, uptime and serial number.</li>
+<li><strong>FGSP</strong> (session sync peer) is a looser design: two
+independent units sync sessions, usually with an external load balancer
+or routing (for asymmetric or multi-site designs).</li>
+<li><strong>FortiManager</strong> centralizes configuration: ADOMs,
+policy packages, device and SD-WAN templates, firmware.</li>
+<li><strong>FortiAnalyzer</strong> aggregates logs, reports and event
+handlers, with forensics and SIEM integration.</li>
+</ul>
+<pre><code>get system ha status
+diagnose sys ha status
+diagnose sys ha checksum cluster</code></pre>
+<h3 id="a1-what-is-cisco-aci-and-what-are-its-components">A1: What is
+Cisco ACI and what are its components?</h3>
+<p><strong>Application Centric Infrastructure</strong> is Cisco's
+policy-driven data center fabric on Nexus 9000 switches running ACI
+mode. You describe what applications need (policy) and the
+<strong>APIC</strong> controller programs the fabric.</p>
+<ul>
+<li><strong>APIC</strong>: a cluster of controllers (3 or more) that
+holds policy and the single point of management and API. It is
+<strong>not in the data path</strong>: if APIC is down the fabric keeps
+forwarding, but you cannot change policy.</li>
+<li><strong>Leaf</strong> switches connect servers, service devices and
+external networks. <strong>Spine</strong> switches interconnect leaves.
+Every leaf connects to every spine; there are no leaf-to-leaf or
+spine-to-spine links.</li>
+<li><strong>Underlay</strong>: IS-IS and ECMP, with VXLAN encapsulation.
+<strong>Overlay</strong>: MP-BGP EVPN, with spines acting as route
+reflectors. Spines also run <strong>COOP</strong>, a protocol that keeps
+the endpoint database.</li>
+<li>Fabric discovery is automatic (LLDP and DHCP), with a TEP address
+pool assigned at setup.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig15.webp"
+alt="Figure 15: ACI spine-leaf fabric controlled by an APIC cluster." />
+<figcaption aria-hidden="true">Figure 15: ACI spine-leaf fabric
+controlled by an APIC cluster.</figcaption>
+</figure>
+<h3
+id="a2-explain-the-aci-policy-model-tenant-vrf-bridge-domain-epg-and-contract.">A2:
+Explain the ACI policy model: tenant, VRF, bridge domain, EPG and
+contract.</h3>
+<ul>
+<li><strong>Tenant</strong>: the top-level administrative container
+(default tenants: common, infra, mgmt).</li>
+<li><strong>VRF</strong>: the Layer 3 routing context (isolated routing
+table).</li>
+<li><strong>Bridge Domain (BD)</strong>: the Layer 2 forwarding domain,
+with subnets and gateway; roughly a VLAN plus its SVI. A BD belongs to
+one VRF.</li>
+<li><strong>EPG</strong> (endpoint group): a set of endpoints with the
+same policy (grouped by VLAN, port, VM port group or IP). EPGs sit in an
+<strong>application profile</strong> and map to one BD.</li>
+<li><strong>Contract</strong>: the rule between EPGs. One EPG
+<strong>provides</strong>, another <strong>consumes</strong>. It holds
+subjects and <strong>filters</strong> (protocol and port).</li>
+<li>ACI is an <strong>allow-list</strong> model: traffic between
+different EPGs is dropped until a contract permits it.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig16.webp"
+alt="Figure 16: Tenant, VRF, bridge domain, EPG and contract." />
+<figcaption aria-hidden="true">Figure 16: Tenant, VRF, bridge domain,
+EPG and contract.</figcaption>
+</figure>
+<h3 id="a3-what-are-the-important-bridge-domain-settings">A3: What are
+the important bridge domain settings?</h3>
+<ul>
+<li><strong>Unicast routing</strong> on or off: on makes the BD the
+gateway for its subnets.</li>
+<li><strong>L2 unknown unicast</strong>: hardware proxy (default; leaf
+sends unknown destinations to the spine proxy, no flooding) or flood
+(needed in some migration cases).</li>
+<li><strong>ARP flooding</strong>: off by default (ARP handled as
+unicast); turn on when silent hosts or non-fabric gateways need it.</li>
+<li><strong>Subnets</strong> and their scope (private to VRF, advertised
+externally, shared between VRFs).</li>
+<li><strong>Endpoint learning</strong> and IP learning controls, and
+BD-level L3Out association.</li>
+</ul>
+<p>Best practice is to keep the BD configuration consistent, and to know
+when a design needs L2-only BD (an external gateway) versus L3 BD (ACI
+as gateway).</p>
+<h3
+id="a4-explain-contracts-in-detail-scope-taboo-contracts-vzany-and-preferred-groups.">A4:
+Explain contracts in detail: scope, taboo contracts, vzAny and preferred
+groups.</h3>
+<ul>
+<li>A contract consists of <strong>subjects</strong>, each with
+<strong>filters</strong> (entries for protocol and ports). The subject
+controls whether the contract applies in both directions and whether to
+apply a service graph.</li>
+<li><strong>Scope</strong> limits where the contract applies:
+application profile, VRF (default), tenant or global (needed between
+tenants).</li>
+<li><strong>Taboo contract</strong>: an explicit deny, evaluated before
+permit contracts.</li>
+<li><strong>vzAny</strong>: represents all EPGs in a VRF, useful for a
+shared service such as DNS or NTP, saving contract and TCAM
+resources.</li>
+<li><strong>Preferred group</strong>: EPGs in the group talk freely
+without contracts, while others still need contracts. Useful for
+migration, but it weakens segmentation.</li>
+<li><strong>Intra-EPG isolation</strong> blocks endpoint-to-endpoint
+traffic inside one EPG.</li>
+<li>Contracts are enforced as <strong>zoning rules</strong> in leaf
+hardware (TCAM), so a large rule count needs planning.</li>
+</ul>
+<h3
+id="a5-what-are-aci-access-policies-and-why-do-ports-fail-to-come-up">A5:
+What are ACI access policies, and why do ports fail to come up?</h3>
+<p>Access policies describe how a physical port connects to the fabric.
+They are a chain of objects, and each must exist and link correctly:</p>
+<ul>
+<li><strong>Interface Policy Group</strong> (speed, LACP, CDP / LLDP)
+used by an <strong>Interface Profile</strong> (which ports) attached to
+a <strong>Switch Profile</strong> (which leaf).</li>
+<li>The policy group references an <strong>AAEP</strong> (Attachable
+Access Entity Profile), which links to a <strong>Domain</strong>
+(physical, VMM or L3), which in turn uses a <strong>VLAN
+Pool</strong>.</li>
+<li>The EPG is then bound to the domain, and a <strong>static
+path</strong> or VMM binding places it on a port with a VLAN from the
+pool.</li>
+<li>Three policy families: <strong>access policies</strong> (edge
+ports), <strong>fabric policies</strong> (fabric-wide, such as NTP, BGP
+route reflectors) and <strong>tenant policies</strong>.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig17.webp"
+alt="Figure 17: The access policy chain from interface policy to EPG." />
+<figcaption aria-hidden="true">Figure 17: The access policy chain from
+interface policy to EPG.</figcaption>
+</figure>
+<h3 id="a6-how-does-aci-forward-traffic-and-learn-endpoints">A6: How
+does ACI forward traffic and learn endpoints?</h3>
+<ul>
+<li>The ingress leaf learns local endpoints (MAC and IP) and reports
+them to the spines through <strong>COOP</strong>. Spines hold the full
+endpoint database (the <strong>spine proxy</strong>).</li>
+<li>For a known destination on another leaf, the ingress leaf
+encapsulates in VXLAN straight to the remote leaf. For an unknown
+destination in hardware proxy mode, the packet goes to the spine proxy,
+which forwards it.</li>
+<li>Remote endpoints are learned conditionally from data-plane traffic
+and aged out on a timer.</li>
+<li>ACI uses an <strong>anycast gateway</strong>: each leaf holds the BD
+gateway address, so routing is distributed and traffic does not
+hairpin.</li>
+<li>In every encapsulated packet the <strong>source EPG</strong> (a
+policy tag) travels with the traffic, so the destination leaf can apply
+the contract.</li>
+</ul>
+<h3
+id="a7-what-is-an-l3out-and-how-does-aci-connect-to-external-networks">A7:
+What is an L3Out and how does ACI connect to external networks?</h3>
+<ul>
+<li>An <strong>L3Out</strong> is the Layer 3 connection from
+<strong>border leaf</strong> switches to external routers, firewalls or
+WAN. Protocols: <strong>OSPF, BGP, EIGRP or static routes</strong>,
+using routed interfaces, sub-interfaces or SVIs.</li>
+<li>An <strong>external EPG</strong> (L3Out EPG / InstP) classifies
+external subnets so that contracts can apply to them.</li>
+<li>Route control: <strong>route profiles</strong>, import / export
+subnets and the scope on each subnet decide what is learned and
+advertised. <strong>Transit routing</strong> lets an L3Out pass routes
+to another L3Out.</li>
+<li>An <strong>L2Out</strong> / external bridged network extends a Layer
+2 domain, mainly for migration.</li>
+</ul>
+<h3 id="a8-what-are-service-graphs-and-policy-based-redirect">A8: What
+are service graphs and policy-based redirect?</h3>
+<ul>
+<li>A <strong>service graph</strong> inserts Layer 4 to 7 devices
+(firewall, load balancer) between EPGs, associated to a contract
+subject.</li>
+<li><strong>Managed</strong> mode: APIC configures the device through a
+device package. <strong>Unmanaged</strong> (network-only) mode: APIC
+steers traffic only, and you configure the device yourself. Unmanaged is
+the most common today.</li>
+<li><strong>PBR</strong> (policy-based redirect) redirects matching
+traffic to the service node without making it the gateway or changing
+the BD design, which keeps the firewall out of the routing path.</li>
+</ul>
+<h3
+id="a9-explain-multi-pod-multi-site-vmm-integration-and-automation-in-aci.">A9:
+Explain Multi-Pod, Multi-Site, VMM integration and automation in
+ACI.</h3>
+<ul>
+<li><strong>Multi-Pod</strong>: several pods (each its own spine-leaf)
+joined by an inter-pod network (IPN), under <strong>one APIC</strong>
+<strong>cluster</strong> and one fault domain. The IPN runs OSPF and
+multicast (PIM bidir) for BUM traffic.</li>
+<li><strong>Multi-Site</strong>: separate fabrics, each with its
+<strong>own APIC cluster</strong>, managed together by Nexus Dashboard
+Orchestrator (formerly Multi-Site Orchestrator). It gives separate fault
+domains with consistent policy across sites.</li>
+<li><strong>VMM integration</strong> (VMware vCenter, Hyper-V,
+OpenStack, Kubernetes): the EPG appears as a port group, and VLANs or
+VXLANs are assigned dynamically from a pool.</li>
+<li><strong>Automation</strong>: everything in ACI is an object
+reachable through the REST API (JSON / XML). Tools: Python (Cobra SDK,
+requests), Ansible ACI modules, Terraform ACI provider and the
+<code>moquery</code> CLI.</li>
+</ul>
+<h3 id="l1-what-is-f5-big-ip-and-why-is-it-called-a-full-proxy">L1: What
+is F5 BIG-IP, and why is it called a full proxy?</h3>
+<p><strong>BIG-IP</strong> is F5's application delivery controller,
+running <strong>TMOS</strong>. <strong>LTM</strong> (Local Traffic
+Manager) is the core load-balancing module. Other modules:
+<strong>DNS</strong> (formerly GTM, global load balancing),
+<strong>Advanced WAF</strong> (formerly ASM), <strong>APM</strong>
+(access policy and SSO) and <strong>AFM</strong> (network firewall).</p>
+<p>A <strong>full proxy</strong> keeps <strong>two separate TCP
+connections</strong>: client-to-BIG-IP and BIG-IP-to-server, each with
+its own profile settings. This lets BIG-IP optimize each side
+independently, offload SSL, rewrite headers, run iRules, multiplex
+server connections (OneConnect), and shield servers from slow or
+malicious clients. A packet-based (Layer 4 forwarding) virtual server
+skips this for raw speed.</p>
+<figure>
+<img src="../assets/img/netlead-fig18.webp"
+alt="Figure 18: Full proxy: separate client-side and server-side connections." />
+<figcaption aria-hidden="true">Figure 18: Full proxy: separate
+client-side and server-side connections.</figcaption>
+</figure>
+<h3
+id="l2-explain-the-ltm-object-model-virtual-server-pool-member-node-monitor-profile.">L2:
+Explain the LTM object model: virtual server, pool, member, node,
+monitor, profile.</h3>
+<ul>
+<li><strong>Virtual server</strong>: the listener (IP:port) clients
+connect to. It is bound to a pool and to profiles, iRules, persistence
+and SNAT settings.</li>
+<li><strong>Pool</strong>: a group of servers with a load-balancing
+method and a monitor.</li>
+<li><strong>Pool member</strong>: a <strong>node</strong> (server IP)
+plus a service port. A node can be a member of many pools.</li>
+<li><strong>Monitor</strong>: a health check at node or member level.
+<strong>Profile</strong>: behavior settings for a protocol (TCP, HTTP,
+Client SSL, Server SSL, OneConnect, and so on).</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig19.webp"
+alt="Figure 19: How LTM objects connect." />
+<figcaption aria-hidden="true">Figure 19: How LTM objects
+connect.</figcaption>
+</figure>
+<h3 id="l3-what-virtual-server-types-are-available">L3: What virtual
+server types are available?</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Standard</td>
+<td>Full proxy with Layer 7 features. The default and most
+flexible.</td>
+</tr>
+<tr class="even">
+<td>Performance (Layer 4)</td>
+<td>Uses the FastL4 profile; hardware-assisted packet-level handling,
+high speed, limited L7 features.</td>
+</tr>
+<tr class="odd">
+<td>Performance (HTTP)</td>
+<td>Optimized HTTP handling with a fast HTTP profile; lighter than
+Standard.</td>
+</tr>
+<tr class="even">
+<td>Forwarding (IP)</td>
+<td>Acts like a router for traffic that matches a destination, with no
+pool and no load balancing.</td>
+</tr>
+<tr class="odd">
+<td>Forwarding (Layer 2)</td>
+<td>Bridges frames matching a destination MAC / VLAN.</td>
+</tr>
+<tr class="even">
+<td>Stateless / Reject / DHCP</td>
+<td>Stateless for UDP (such as DNS, syslog), Reject to refuse matched
+traffic, DHCP for relay.</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="l4-list-the-load-balancing-methods-and-when-you-would-use-each.">L4:
+List the load-balancing methods and when you would use each.</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Round Robin</td>
+<td>Servers are identical and requests are similar; simplest.</td>
+</tr>
+<tr class="even">
+<td>Ratio (member / node)</td>
+<td>Servers of different capacity; weights set the share.</td>
+</tr>
+<tr class="odd">
+<td>Least Connections (member / node)</td>
+<td>Long-lived or uneven connections; good general default for variable
+work.</td>
+</tr>
+<tr class="even">
+<td>Fastest</td>
+<td>Chooses the member with the fewest outstanding layer 7
+requests.</td>
+</tr>
+<tr class="odd">
+<td>Observed / Predictive</td>
+<td>Dynamic ranking from connection counts and trends over time.</td>
+</tr>
+<tr class="even">
+<td>Dynamic Ratio</td>
+<td>Ratio adjusted from live server metrics (SNMP / WMI).</td>
+</tr>
+<tr class="odd">
+<td>Priority Group Activation</td>
+<td>Primary and backup pools in one: backup members activate when the
+primary group falls below a minimum.</td>
+</tr>
+</tbody>
+</table>
+<p>Member-based methods look at a member (IP and port), while node-based
+methods look at the whole server across all pools.</p>
+<h3 id="l5-how-do-health-monitors-work">L5: How do health monitors
+work?</h3>
+<ul>
+<li>A monitor probes members on an <strong>interval</strong> and marks
+them down after the <strong>timeout</strong>. Defaults: interval 5
+seconds, timeout 16 seconds (3 x interval + 1).</li>
+<li>Types: ICMP, TCP, HTTP, HTTPS, and others (LDAP, DNS, SQL and
+custom). Use <strong>send / receive strings</strong> so the monitor
+checks real application health, not just an open port.</li>
+<li>Monitors apply at <strong>node</strong> level (is the server alive)
+and at <strong>pool / member</strong> level (is the application alive).
+A failed monitor marks the object offline; objects can also be disabled
+manually or forced offline for maintenance.</li>
+<li><strong>Slow ramp</strong> gradually raises traffic to a recovered
+member, protecting it from a connection flood.</li>
+</ul>
+<h3 id="l6-what-is-persistence-compare-the-common-methods.">L6: What is
+persistence? Compare the common methods.</h3>
+<p><strong>Persistence</strong> sends a client's follow-up requests to
+the same pool member, which is needed when the application keeps state
+on the server (shopping carts, sessions).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>How it works</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Source address affinity</td>
+<td>Keyed on client IP.</td>
+<td>Simple; clients behind one NAT / proxy all stick to one server.</td>
+</tr>
+<tr class="even">
+<td>Cookie (insert / rewrite / passive)</td>
+<td>A cookie identifies the member.</td>
+<td>Most common for HTTP; works through NAT.</td>
+</tr>
+<tr class="odd">
+<td>SSL session ID</td>
+<td>Uses the TLS session ID.</td>
+<td>Not reliable with modern TLS resumption.</td>
+</tr>
+<tr class="even">
+<td>Hash / Universal</td>
+<td>Hash of a header or an iRule-defined key.</td>
+<td>Flexible for custom needs.</td>
+</tr>
+<tr class="odd">
+<td>Destination address</td>
+<td>Keyed on destination IP.</td>
+<td>Used for caches and proxies.</td>
+</tr>
+</tbody>
+</table>
+<p>Set a <strong>fallback persistence</strong> and a timeout. Prefer
+stateless applications; persistence skews load and complicates
+failover.</p>
+<h3 id="l7-why-is-snat-needed-on-big-ip-and-what-are-the-options">L7:
+Why is SNAT needed on BIG-IP, and what are the options?</h3>
+<p>Return traffic must come back through BIG-IP, because it holds both
+connections. If the server sends its reply straight to the client, the
+client sees an unexpected source and the connection fails.</p>
+<ul>
+<li><strong>Make BIG-IP the servers' default gateway</strong> (no SNAT,
+and the servers see the real client IP). Often impractical where servers
+have other roles.</li>
+<li><strong>SNAT</strong>: BIG-IP replaces the source with its own
+address. <strong>SNAT Automap</strong> uses a self IP (a floating self
+IP when in HA); a <strong>SNAT pool</strong> uses dedicated addresses,
+which avoids port exhaustion at scale.</li>
+<li><strong>Trade-off</strong>: the server loses the client IP. Preserve
+it for the application by inserting an <code>X-Forwarded-For</code>
+header in the HTTP profile, or use PROXY protocol.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig20.webp"
+alt="Figure 20: BIG-IP HA pair (left) and why SNAT matters (right)." />
+<figcaption aria-hidden="true">Figure 20: BIG-IP HA pair (left) and why
+SNAT matters (right).</figcaption>
+</figure>
+<h3
+id="l8-explain-ssl-on-big-ip-client-ssl-and-server-ssl-profiles-offload-bridging-and-passthrough.-what-is-oneconnect">L8:
+Explain SSL on BIG-IP: Client SSL and Server SSL profiles, offload,
+bridging and passthrough. What is OneConnect?</h3>
+<ul>
+<li><strong>Client SSL profile</strong>: BIG-IP terminates the client's
+TLS (needs the certificate and key). <strong>Server SSL</strong>
+<strong>profile</strong>: BIG-IP originates TLS to the servers.</li>
+<li><strong>SSL offload</strong>: client SSL only; traffic to servers is
+clear. Saves server CPU, allows inspection, but internal traffic is
+unencrypted.</li>
+<li><strong>SSL bridging (re-encrypt)</strong>: client SSL and server
+SSL together. BIG-IP can inspect and rewrite, while the backend leg
+stays encrypted.</li>
+<li><strong>SSL passthrough</strong>: no profiles; BIG-IP load-balances
+encrypted traffic at Layer 4 and cannot inspect or use cookies.</li>
+<li><strong>OneConnect</strong> reuses (multiplexes) server-side TCP
+connections across many client requests, cutting server connection load.
+Remember that with OneConnect, each request, not each connection, is
+load balanced.</li>
+<li>Other profile options: HTTP (headers, XFF, redirects), compression,
+web acceleration and TCP optimizations (WAN vs LAN profiles).</li>
+</ul>
+<h3 id="l9-what-is-an-irule-show-two-simple-examples.">L9: What is an
+iRule? Show two simple examples.</h3>
+<p>An <strong>iRule</strong> is a script (based on Tcl) that runs on
+<strong>events</strong> in the traffic flow: for example
+CLIENT_ACCEPTED, CLIENTSSL_HANDSHAKE, HTTP_REQUEST, LB_SELECTED,
+SERVER_CONNECTED, HTTP_RESPONSE. Use iRules for logic the GUI cannot
+express: custom routing, header rewrites, redirects, persistence keys
+and blocking.</p>
+<pre><code># Redirect HTTP to HTTPS
+when HTTP_REQUEST {
+    HTTP::redirect https://[HTTP::host][HTTP::uri]
+}
+# Pick a pool by URI path
+when HTTP_REQUEST {
+    if { [HTTP::uri] starts_with &quot;/api&quot; } {
+        pool api_pool
+    } else {
+        pool web_pool
+    }
+}</code></pre>
+<p><strong>Cautions</strong>: iRules cost CPU, so keep them short and
+avoid heavy logging. Prefer built-in <strong>LTM policies</strong> or
+profile features when they can do the job, and test in staging.</p>
+<h3 id="l10-how-does-big-ip-ha-and-config-sync-work">L10: How does
+BIG-IP HA and config sync work?</h3>
+<ul>
+<li>Two (or more) devices form a <strong>device group</strong>
+(sync-failover for HA, sync-only for config only) after a <strong>device
+trust</strong> is created.</li>
+<li>A <strong>traffic group</strong> is the unit of failover: it holds
+virtual addresses, <strong>floating self IPs</strong> and NATs that move
+together. Active / Standby uses one traffic group active on one device;
+<strong>Active / Active</strong> uses two traffic groups, one active on
+each device.</li>
+<li><strong>ConfigSync</strong> copies configuration (not
+device-specific settings such as management IP or non-floating self
+IPs). <strong>Network failover</strong> and the hard-wired option
+provide heartbeat. <strong>Connection mirroring</strong> keeps existing
+connections alive across failover.</li>
+<li>Failover triggers: loss of heartbeat, <strong>HA groups</strong>,
+<strong>VLAN failsafe</strong> and <strong>gateway failsafe</strong>.
+Auto-sync can be enabled but many teams prefer manual sync with a
+review.</li>
+</ul>
+<pre><code>tmsh show cm sync-status
+tmsh show sys failover
+tmsh run cm config-sync to-group &lt;device-group&gt;</code></pre>
+<h3
+id="l11-what-networking-objects-does-big-ip-use-and-what-does-big-ip-dns-do">L11:
+What networking objects does BIG-IP use, and what does BIG-IP DNS
+do?</h3>
+<ul>
+<li><strong>VLAN</strong> (with interfaces or trunks), <strong>self
+IP</strong> (the device's address on a VLAN; floating self IPs move on
+failover; <strong>port lockdown</strong> limits which services answer),
+<strong>trunks</strong> (LACP) and <strong>routes</strong> (static or
+dynamic with ZebOS).</li>
+<li><strong>Route domains</strong> allow overlapping IP spaces on one
+device; <strong>partitions</strong> divide administration.</li>
+<li><strong>BIG-IP DNS</strong> (GTM) provides <strong>global server
+load balancing</strong>: it answers DNS queries with the best data
+center based on health, geography (topology), round trip time or ratio.
+Objects: <strong>wide IPs</strong>, GSLB pools,</li>
+</ul>
+<p>listeners and data centers.</p>
+<h3
+id="n1-how-would-you-describe-a-layered-enterprise-network-architecture">N1:
+How would you describe a layered enterprise network architecture?</h3>
+<p>Describe it as layers with clear roles, redundancy at each layer, and
+consistent standards: <strong>WAN / internet</strong>
+<strong>edge</strong> (BGP, SD-WAN, DDoS protection), <strong>perimeter
+security</strong> (NGFW), <strong>application delivery</strong> (load
+balancers, WAF), the <strong>data center fabric</strong> (ACI or VXLAN
+EVPN) and <strong>campus / access</strong> (VLANs, STP, OSPF, FHRP,
+802.1X).</p>
+<ul>
+<li>Design principles: modular and repeatable, no single point of
+failure, segmentation by trust level, simple to operate, scales without
+redesign.</li>
+<li>Name the interfaces between layers, because most outages and
+security gaps are at boundaries.</li>
+</ul>
+<figure>
+<img src="../assets/img/netlead-fig21.webp"
+alt="Figure 21: Where each technology sits in a layered enterprise network." />
+<figcaption aria-hidden="true">Figure 21: Where each technology sits in
+a layered enterprise network.</figcaption>
+</figure>
+<h3
+id="n2-what-documents-and-standards-does-a-network-lead-own-explain-hld-and-lld.">N2:
+What documents and standards does a network lead own? Explain HLD and
+LLD.</h3>
+<ul>
+<li><strong>HLD</strong> (high-level design): architecture, topology,
+technology choices, requirements, constraints and the reasoning behind
+them. Audience: architects, management, security.</li>
+<li><strong>LLD</strong> (low-level design): exact configuration detail:
+IP and VLAN plan, routing design, device models, interface maps,
+policies. Audience: implementers and operators.</li>
+<li><strong>Also</strong>: configuration standards and golden templates,
+IP address plan (IPAM), runbooks and SOPs, as-built diagrams, a change
+record, and a lifecycle register (end of sale / end of support).</li>
+</ul>
+<h3
+id="n3-what-is-network-automation-and-infrastructure-as-code-which-tools-and-interfaces-matter">N3:
+What is network automation and Infrastructure as Code? Which tools and
+interfaces matter?</h3>
+<ul>
+<li><strong>Goal</strong>: replace manual, per-device CLI changes with
+versioned, tested, repeatable changes.</li>
+<li><strong>Tools</strong>: Ansible (agentless, YAML playbooks, many
+network modules), Terraform (declarative, for cloud and ACI / Fortinet
+providers), Python with libraries such as Netmiko, NAPALM and
+Nornir.</li>
+<li><strong>Interfaces</strong>: REST APIs, <strong>NETCONF /
+RESTCONF</strong> with <strong>YANG</strong> models, gNMI for streaming
+telemetry.</li>
+<li><strong>Source of truth</strong>: a system such as NetBox that holds
+intended state (devices, IPs, VLANs); automation generates config from
+it.</li>
+<li><strong>Workflow</strong>: Git for version control, pull-request
+review, CI pipeline (lint, validate, pre-checks), staged rollout,
+post-checks and rollback.</li>
+</ul>
+<h3
+id="n4-what-is-zero-trust-and-how-does-it-relate-to-segmentation">N4:
+What is Zero Trust, and how does it relate to segmentation?</h3>
+<ul>
+<li><strong>Zero Trust</strong> means "never trust, always verify": no
+implicit trust based on network location. Every access request is
+authenticated, authorized and evaluated against identity, device posture
+and context (NIST SP 800-207).</li>
+<li><strong>Segmentation</strong> is the supporting control:
+macro-segmentation (VRFs, zones, VLANs, firewalls) and
+<strong>micro-segmentation</strong> (per-workload policy such as ACI
+contracts, host or SG-based rules).</li>
+<li><strong>ZTNA</strong> gives per-application access instead of a
+broad VPN. Building blocks: strong identity (MFA, 802.1X), least
+privilege, continuous monitoring and encryption.</li>
+</ul>
+<h3
+id="n5-define-the-operational-terms-itil-change-incident-and-problem-management-sla-slo-sli-mttr-rca.">N5:
+Define the operational terms: ITIL change, incident and problem
+management; SLA, SLO, SLI; MTTR; RCA.</h3>
+<ul>
+<li><strong>Incident</strong>: restore service quickly.
+<strong>Problem</strong>: find and remove the root cause so incidents do
+not recur. <strong>Change</strong>: control risk when modifying
+production (standard, normal, emergency changes; approval, rollback
+plan, maintenance window).</li>
+<li><strong>SLI</strong> is a measured indicator (for example
+availability, latency). <strong>SLO</strong> is the internal target for
+it. <strong>SLA</strong> is the contractual commitment, often with
+penalties.</li>
+<li><strong>MTTD</strong> / <strong>MTTR</strong>: mean time to detect /
+to restore. Track them and drive them down.</li>
+<li><strong>RCA</strong> (root cause analysis) and a blameless
+post-incident review produce corrective actions with owners and
+dates.</li>
+</ul>
+<h3 id="n6-how-do-you-monitor-a-network-and-plan-capacity">N6: How do
+you monitor a network and plan capacity?</h3>
+<ul>
+<li><strong>Metrics</strong>: SNMP (polling and traps), streaming
+telemetry (gNMI). <strong>Flow data</strong>: NetFlow / IPFIX / sFlow
+for who talks to whom. <strong>Logs</strong>: syslog to a central
+platform and SIEM. <strong>Synthetic probes</strong> for end-user
+experience.</li>
+<li><strong>Baseline</strong> normal behavior, alert on deviation, and
+avoid alert fatigue with severity levels and ownership.</li>
+<li><strong>Capacity planning</strong>: track utilization trends (95th
+percentile), oversubscription ratios, table sizes (MAC, route, TCAM),
+firewall sessions and throughput; plan upgrades before reaching about 70
+to 80 percent sustained use.</li>
+<li><strong>Observability</strong> goes beyond up / down: it correlates
+metrics, logs and traces to explain why.</li>
+</ul>
+<h3
+id="n7-what-are-rto-rpo-and-the-common-redundancy-models-what-are-failure-domains">N7:
+What are RTO, RPO and the common redundancy models? What are failure
+domains?</h3>
+<ul>
+<li><strong>RTO</strong> (recovery time objective): how long a service
+may be down. <strong>RPO</strong> (recovery point objective): how much
+data loss is acceptable. Network design decides how fast traffic can
+fail over.</li>
+<li><strong>N+1</strong>: one spare for N active components.
+<strong>2N</strong>: a fully duplicated system.
+<strong>Active-active</strong> vs <strong>active-standby</strong>:
+higher utilization against simpler operation.</li>
+<li><strong>Failure domain</strong>: the set of things affected by one
+fault (a switch, a rack, a VLAN, an AZ, a site). Keep them small (limit
+VLAN span, use routed boundaries, use separate control planes) so one
+fault does not become an outage.</li>
+<li>Test failover on a schedule; an untested redundancy design is an
+assumption.</li>
+</ul>
+<h3 id="n8-what-does-a-network-lead-own-beyond-technology">N8: What does
+a network lead own beyond technology?</h3>
+<p>Answer with the pillars, then give one example each from your
+experience:</p>
+<ul>
+<li><strong>People</strong>: hiring, mentoring, clear ownership (a
+RACI), on-call fairness, skills growth and succession.</li>
+<li><strong>Delivery</strong>: roadmap, prioritization, project
+estimates, risk management, working with architects, security and
+application teams.</li>
+<li><strong>Operations</strong>: runbooks, monitoring quality, incident
+leadership, post-incident learning, change discipline.</li>
+<li><strong>Vendors and budget</strong>: lifecycle and EoL planning,
+renewals and support contracts, CAPEX versus OPEX decisions, vendor
+escalation.</li>
+<li><strong>Communication</strong>: translate technical risk into
+business impact for non-technical stakeholders.</li>
+</ul>
+<div class="accuracy">
+<p><strong>Interview tip:</strong> leaders are hired for outcomes. Tie
+each pillar to a result ("we cut change-related outages by x percent",
+"we reduced on-call pages by y").</p>
+</div>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

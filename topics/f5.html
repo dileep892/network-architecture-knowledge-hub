@@ -1,0 +1,1125 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>F5 BIG-IP Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="LTM, GTM/DNS, SSL, iRules, HA and application security."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/f5.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/f5">Open the interactive version</a> · <a href="../">Home</a></p><h1>F5 BIG-IP</h1><p>LTM, GTM/DNS, SSL, iRules, HA and application security.</p>
+<h3
+id="q1-what-is-the-difference-between-a-full-proxy-and-a-pass-through-packet-forwarding-architecture-in-f5-big-ip">Q1:
+What is the difference between a full-proxy and a pass-through
+(packet-forwarding) architecture in F5 BIG-IP?</h3>
+<p>A full-proxy separates client-side and server-side TCP/SSL sessions,
+allowing independent inspection, manipulation, and connection reuse.
+Pass-through/forwarding virtual servers forward packets directly without
+terminating or inspecting payload/session state.</p>
+<figure>
+<img src="../assets/img/f5-fig1.webp"
+alt="Figure 1: Full-proxy: client-side and server-side connections are independent." />
+<figcaption aria-hidden="true">Figure 1: Full-proxy: client-side and
+server-side connections are independent.</figcaption>
+</figure>
+<h3
+id="q2-compare-one-arm-two-arm-and-routedinline-deployment-modes.">Q2:
+Compare One-Arm, Two-Arm, and Routed/Inline deployment modes.</h3>
+<ul>
+<li><strong>One-Arm:</strong> F5 sits on a single VLAN with both client
+and server traffic; requires SNAT for return traffic symmetry.</li>
+<li><strong>Two-Arm:</strong> Separate client and server VLANs; SNAT may
+still be used for routing symmetry or NAT.</li>
+<li><strong>Routed/Inline:</strong> F5 acts as a default gateway or
+inline hop between zones/subnets without needing SNAT for return path
+symmetry.</li>
+</ul>
+<h3
+id="q3-what-is-the-difference-between-a-static-self-ip-and-a-floating-self-ip">Q3:
+What is the difference between a Static Self IP and a Floating Self
+IP?</h3>
+<p>A Static Self IP belongs to a single device
+(traffic-group-local-only) for device-specific management/sync/health
+checks. A Floating Self IP moves with an active traffic group
+(traffic-group-1) during failover to maintain uninterrupted virtual
+server/SNAT reachability.</p>
+<h3 id="q4-how-does-port-lockdown-work-on-self-ips">Q4: How does Port
+Lockdown work on Self IPs?</h3>
+<p>Port Lockdown restricts which TCP/UDP ports and protocols are
+accepted directly by the BIG-IP control/management plane on a Self IP
+(Allow All, Allow None, or Allow Custom). It does not block traffic
+destined to Virtual Servers.</p>
+<div class="update">
+<p>Best practice: keep self IPs on Allow None (or a custom list) except
+the HA/ConfigSync VLAN, where the required ports are TCP 4353 (iQuery),
+TCP 6699 (Management Communication / ConfigSync) and UDP 1026 (network
+failover), plus TCP 443/22 only where needed. Allow Default opens a
+broader standard list and should be avoided on internet-facing self
+IPs.</p>
+</div>
+<h3
+id="q5-what-is-a-traffic-group-and-how-does-it-support-active-active-deployments">Q5:
+What is a Traffic Group and how does it support active-active
+deployments?</h3>
+<p>A Traffic Group is a collection of failover objects (Floating Self
+IPs, Virtual Servers, SNATs) that can be active on specific cluster
+members simultaneously—enabling different traffic groups to be active on
+different nodes.</p>
+<div class="update">
+<p>Also remember: traffic group Next-Active and HA group / HA load
+capacity settings decide failover targets; MAC masquerade preserves the
+MAC address so upstream ARP caches do not need to update after failover;
+floating self IPs and virtual addresses belong to a traffic group,
+static self IPs never move.</p>
+</div>
+<figure>
+<img src="../assets/img/f5-fig2.webp"
+alt="Figure 2: Device Service Clustering with traffic groups active on different devices." />
+<figcaption aria-hidden="true">Figure 2: Device Service Clustering with
+traffic groups active on different devices.</figcaption>
+</figure>
+<h3
+id="q6-how-does-f5-big-ip-detect-failover-and-split-brain-conditions">Q6:
+How does F5 BIG-IP detect failover and split-brain conditions?</h3>
+<p>Failover uses network heartbeats (unicast/multicast over
+VLANs/failover links), hardwired failover cables (on supported
+hardware), and cluster state exchange. Split-brain is mitigated via
+quorum/device group membership checks and redundant heartbeat paths.</p>
+<h3
+id="q7-what-is-the-difference-between-configsync-and-failover-in-a-device-service-clustering-dsc-setup">Q7:
+What is the difference between ConfigSync and Failover in a Device
+Service Clustering (DSC) setup?</h3>
+<p>ConfigSync synchronizes configuration objects and state across
+trust-domain members. Failover transitions active ownership of traffic
+groups when an active unit becomes unavailable or fails health/network
+checks.</p>
+<h3 id="q8-what-is-a-vlan-group-and-when-is-it-used">Q8: What is a VLAN
+group and when is it used?</h3>
+<p>A VLAN group bundles multiple VLANs so MAC addresses are learned and
+flooded across them, commonly used in transparent/bridged or Layer 2
+adjacency designs.</p>
+<h3 id="q9-how-does-cmp-cluster-multi-processing-work-on-big-ip">Q9: How
+does CMP (Cluster Multi-Processing) work on BIG-IP?</h3>
+<p>CMP distributes traffic processing across multiple TMM (Traffic
+Management Microkernel) instances/CPU cores using flow-based hashing so
+connections stay pinned to a TMM instance without cross-core lock
+contention.</p>
+<figure>
+<img src="../assets/img/f5-fig3.webp"
+alt="Figure 3: DAG hashing pins each flow to one TMM instance." />
+<figcaption aria-hidden="true">Figure 3: DAG hashing pins each flow to
+one TMM instance.</figcaption>
+</figure>
+<h3
+id="q10-which-objects-or-configurations-can-disable-or-limit-cmp">Q10:
+Which objects or configurations can disable or limit CMP?</h3>
+<p>Global variables in iRules, certain legacy or non-CMP-compatible
+features, or single-TMM constraints can restrict CMP scaling;
+per-virtual-server CMP status should be verified during capacity
+planning.</p>
+<div class="accuracy">
+<p>Since BIG-IP 11.x CMP is always on; the old 'global variable disables
+CMP' restriction no longer applies. Global variables in iRules are now
+<strong>per-TMM</strong>, so data is not shared across TMMs (use the
+<code>table</code> command or <code>static::</code> variables for shared
+or constant data). Other limiters: a single hot flow (one TMM per flow),
+few distinct flows or poor hash entropy, and licensing/vCMP guest vCPU
+count.</p>
+</div>
+<h3 id="q11-what-is-the-purpose-of-a-route-domain">Q11: What is the
+purpose of a Route Domain?</h3>
+<p>Route Domains provide isolated routing tables and overlapping IP
+address spaces on a single BIG-IP—ideal for multi-tenancy, VRF-like
+segmentation, or overlapping RFC 1918 networks.</p>
+<h3 id="q12-how-does-traffic-cross-between-different-route-domains">Q12:
+How does traffic cross between different Route Domains?</h3>
+<p>Traffic crosses Route Domains using ip forward virtual servers,
+explicit routing/gateway rules, or iRules/policies targeting specific
+route-domain-qualified IP addresses (x.x.x.x%RD).</p>
+<h3
+id="q13-explain-the-difference-between-a-node-and-a-pool-member.">Q13:
+Explain the difference between a Node and a Pool Member.</h3>
+<p>A <strong>Node</strong> is an IP address (or FQDN) representing a
+host. A <strong>Pool Member</strong> is a specific Node IP + Service
+Port combination assigned to a pool.</p>
+<h3
+id="q14-can-you-apply-an-http-health-monitor-directly-to-a-node">Q14:
+Can you apply an HTTP health monitor directly to a Node?</h3>
+<p>No—HTTP monitors apply to pool members (port-aware), whereas nodes
+typically use ICMP or address-level checks.</p>
+<div class="accuracy">
+<p>Too absolute. A monitor can be assigned to a node if it defines an
+alias address and port (Alias Service Port), but node monitors are
+normally address-level (ICMP, gateway_icmp, tcp_half_open). Application
+health belongs on the pool member. A node marked down by its monitor
+marks every member on it down.</p>
+</div>
+<h3
+id="q15-what-happens-when-a-pool-member-is-marked-down-vs.-forced-offline-vs.-disabled">Q15:
+What happens when a Pool Member is marked Down vs. Forced Offline vs.
+Disabled?</h3>
+<ul>
+<li><strong>Down:</strong> Health monitor failed; no new or existing
+traffic is sent.</li>
+<li><strong>Forced Offline:</strong> Administratively taken down
+immediately; no new or persisted traffic is sent.</li>
+<li><strong>Disabled:</strong> No new connections are sent, but
+existing/persisted connections continue until completion or
+timeout.</li>
+</ul>
+<div class="accuracy">
+<p>Corrected behaviour (F5 documentation): <strong>Down</strong>
+(monitor failed) stops new connections; existing connections continue
+unless Action On Service Down is set to reselect/reject/drop.
+<strong>Forced Offline</strong>: existing connections finish, new
+connections are refused and persistence records are ignored.
+<strong>Disabled</strong> (<code>session user-disabled</code>): no new
+connections except those matching an existing persistence record;
+existing connections continue.</p>
+</div>
+<h3
+id="q16-how-does-action-on-service-down-affect-active-connections-when-a-pool-member-goes-down">Q16:
+How does Action On Service Down affect active connections when a pool
+member goes down?</h3>
+<p>It controls existing connections on a downed pool member: None (leave
+alone), Reject (send TCP RST/ICMP), Drop (silently drop), or Reselect
+(re-load-balance to another healthy member).</p>
+<h3 id="q17-what-is-dsr-direct-server-return-and-when-is-it-used">Q17:
+What is DSR (Direct Server Return) and when is it used?</h3>
+<p>DSR lets backend servers send response traffic directly to the
+client's default gateway rather than back through the BIG-IP, reducing
+F5 egress bandwidth for asymmetric/heavy-download workloads.</p>
+<h3
+id="q18-what-are-the-prerequisites-and-caveats-of-dsr-on-big-ip">Q18:
+What are the prerequisites and caveats of DSR on BIG-IP?</h3>
+<p>Backend servers must configure loopback/interface aliases with the
+Virtual Server IP (often with ARP suppression), and you lose full-proxy
+L7 inspection/modification on return traffic.</p>
+<h3 id="q19-how-does-big-ip-handle-asymmetric-routing">Q19: How does
+BIG-IP handle asymmetric routing?</h3>
+<p>Because BIG-IP is stateful, asymmetric paths can cause out-of-state
+packets or connection drops unless symmetric routing or SNAT/L2
+adjacency ensures return packets hit the active TMM.</p>
+<h3
+id="q20-what-is-the-role-of-the-management-interface-vs.-tmm-interfaces">Q20:
+What is the role of the Management Interface vs. TMM interfaces?</h3>
+<p>The management interface is strictly for control-plane management,
+SSH, GUI, and NTP/syslog (separate Linux routing table) and never
+forwards data-plane traffic. TMM interfaces handle data-plane
+traffic.</p>
+<h3
+id="q21-how-does-snat-work-and-why-is-snat-automap-commonly-used">Q21:
+How does SNAT work and why is SNAT Automap commonly used?</h3>
+<p>SNAT translates the client's source IP to a BIG-IP address so return
+traffic routes back through the F5. SNAT Automap dynamically picks an
+available Self IP on the egress VLAN.</p>
+<figure>
+<img src="../assets/img/f5-fig4.webp"
+alt="Figure 4: SNAT forces the return path through BIG-IP." />
+<figcaption aria-hidden="true">Figure 4: SNAT forces the return path
+through BIG-IP.</figcaption>
+</figure>
+<h3 id="q22-what-is-snat-pool-exhaustion-and-how-do-you-prevent-it">Q22:
+What is SNAT pool exhaustion and how do you prevent it?</h3>
+<p>Because source IP + source port tuples are finite per destination IP,
+high concurrency to a single backend IP can exhaust ephemeral ports.
+Mitigate using a dedicated SNAT pool with multiple IPs or enabling
+OneConnect to reuse backend connections.</p>
+<h3 id="q23-explain-oneconnect-and-how-it-improves-scalability.">Q23:
+Explain OneConnect and how it improves scalability.</h3>
+<p>OneConnect pools and reuses server-side TCP connections across
+multiple client requests (especially over HTTP/1.1 keepalives), reducing
+backend TCP handshakes and connection overhead.</p>
+<h3 id="q24-when-can-oneconnect-cause-unintended-behavior">Q24: When can
+OneConnect cause unintended behavior?</h3>
+<p>If backend applications rely on per-connection client IP tracking or
+headers without X-Forwarded-For, or if connection state/authentication
+isn't properly isolated across reused server connections.</p>
+<h3
+id="q25-compare-least-connections-member-vs.-least-connections-node.">Q25:
+Compare Least Connections (Member) vs. Least Connections (Node).</h3>
+<p>Least Connections (Member) compares active connections on each
+IP:Port member; Least Connections (Node) sums active connections across
+all pool members sharing the same node IP.</p>
+<h3 id="q26-how-does-predictive-load-balancing-work">Q26: How does
+Predictive load balancing work?</h3>
+<p>Predictive tracks response times and active connection counts over
+time, weighting servers that respond faster with lower connection
+counts.</p>
+<div class="accuracy">
+<p>Predictive and Observed are both ranking methods.
+<strong>Observed</strong> ranks members by current connection counts;
+<strong>Predictive</strong> also looks at how that ranking is changing
+and favours members whose performance is improving. Neither measures
+response time directly; for that use Fastest or Dynamic Ratio with
+SNMP/WMI performance monitors.</p>
+</div>
+<h3 id="q27-what-is-dynamic-ratio-load-balancing">Q27: What is Dynamic
+Ratio load balancing?</h3>
+<p>Dynamic Ratio dynamically adjusts member weights based on external
+performance metrics (e.g., SNMP, CPU, or custom monitors) polled from
+backend servers.</p>
+<h3
+id="q28-explain-source-address-affinity-simple-persistence-and-its-caveats.">Q28:
+Explain Source Address Affinity (Simple Persistence) and its
+caveats.</h3>
+<p>It maps client source IP to a pool member. Caveats include large
+enterprise NAT gateways (many clients sharing one IP) and mobile
+carriers changing client IPs mid-session.</p>
+<h3
+id="q29-how-does-cookie-persistence-insert-mode-work-without-server-side-state">Q29:
+How does Cookie Persistence (Insert mode) work without server-side
+state?</h3>
+<p>The BIG-IP inserts a persistence cookie (encoding pool/member info)
+into the HTTP response; subsequent client requests return the cookie so
+F5 routes directly to that member.</p>
+<h3
+id="q30-why-should-cookie-encryption-be-enabled-on-http-persistence-cookies">Q30:
+Why should Cookie Encryption be enabled on HTTP persistence
+cookies?</h3>
+<p>Unencrypted persistence cookies can expose internal backend IP/port
+or pool naming details to clients.</p>
+<h3 id="q31-what-is-fallback-persistence-and-when-is-it-useful">Q31:
+What is Fallback Persistence and when is it useful?</h3>
+<p>If a primary persistence method (like a cookie) is unavailable—such
+as on a non-HTTP request or before a cookie is set—Fallback Persistence
+(e.g., Source Address) maintains session continuity.</p>
+<h3
+id="q32-how-does-match-across-services-vs.-match-across-virtual-servers-work-in-persistence">Q32:
+How does Match Across Services vs. Match Across Virtual Servers work in
+persistence?</h3>
+<ul>
+<li><strong>Match Across Services:</strong> Shares persistence across
+different ports on the same IP/virtual context.</li>
+<li><strong>Match Across Virtual Servers:</strong> Shares persistence
+across separate Virtual Servers (e.g., HTTP and HTTPS).</li>
+</ul>
+<h3
+id="q33-what-is-the-difference-between-a-standard-virtual-server-forwarding-ip-virtual-server-and-performance-layer-4-virtual-server">Q33:
+What is the difference between a Standard Virtual Server, Forwarding
+(IP) Virtual Server, and Performance (Layer 4) Virtual Server?</h3>
+<ul>
+<li><strong>Standard:</strong> Full-proxy L4/L7 processing with
+profiles, iRules, and SSL support.</li>
+<li><strong>Forwarding (IP):</strong> Routes packets based on the
+routing table without load balancing.</li>
+<li><strong>Performance (Layer 4):</strong> Fast-path
+hardware/ePVA-accelerated L4 forwarding/load balancing without full L7
+proxy overhead.</li>
+</ul>
+<h3
+id="q34-what-is-a-stateless-virtual-server-and-where-is-it-used">Q34:
+What is a Stateless Virtual Server and where is it used?</h3>
+<p>A Stateless Virtual Server does not maintain connection table
+entries—useful for UDP/DNS or high-rate stateless packet forwarding
+where connection tracking isn't needed.</p>
+<h3
+id="q35-how-does-tcp-profile-idle-timeout-interact-with-application-keepalives">Q35:
+How does TCP profile Idle Timeout interact with application
+keepalives?</h3>
+<p>If the BIG-IP TCP idle timeout expires before application/HTTP
+keepalives occur, F5 closes/resets the idle connection. Align idle
+timeouts with application behavior.</p>
+<h3 id="q36-what-is-syn-cookie-protection-and-when-does-it-trigger">Q36:
+What is SYN Cookie Protection and when does it trigger?</h3>
+<p>It protects against TCP SYN flood attacks by using cryptographic
+cookies instead of allocating full SYN backlog entries early, activating
+automatically or per threshold when SYN queues fill.</p>
+<div class="accuracy">
+<p>SYN cookies in software mode cannot keep some TCP options (window
+scaling, SACK, timestamps) that were negotiated, so throughput on
+affected flows can drop; newer platforms use hardware (ePVA/ASIC)
+SYN-cookie assist that preserves them. Thresholds are configured in the
+TCP profile and the global/ per-virtual DoS settings.</p>
+</div>
+<h3
+id="q37-how-do-http-health-monitors-validate-application-health-beyond-tcp-port-open">Q37:
+How do HTTP health monitors validate application health beyond TCP port
+open?</h3>
+<p>They send an HTTP request (Send String) and look for an expected
+response pattern or status (Receive String / Receive Disable
+String).</p>
+<h3
+id="q38-what-is-the-difference-between-receive-string-and-receive-disable-string-in-an-http-monitor">Q38:
+What is the difference between Receive String and Receive Disable String
+in an HTTP monitor?</h3>
+<p>Receive String marks the member UP when matched; Receive Disable
+String marks the member disabled (draining/not taking new connections)
+when matched—ideal for graceful maintenance.</p>
+<h3 id="q39-how-does-transparent-mode-on-a-health-monitor-work">Q39: How
+does Transparent mode on a health monitor work?</h3>
+<p>When Transparent is enabled, the health monitor uses the monitored
+node/member's IP address as the source IP rather than the BIG-IP Self
+IP, requiring proper routing back to the member.</p>
+<h3 id="q40-what-is-priority-group-activation-in-an-ltm-pool">Q40: What
+is Priority Group Activation in an LTM pool?</h3>
+<p>It groups pool members by priority number and only activates
+lower-priority (backup) groups when the number of available members in
+higher-priority groups drops below a threshold.</p>
+<h3
+id="q41-how-does-http-compression-work-on-big-ip-and-when-should-you-avoid-it">Q41:
+How does HTTP compression work on BIG-IP, and when should you avoid
+it?</h3>
+<p>BIG-IP compresses eligible MIME types (e.g., text/*,
+application/json) on the fly to save bandwidth. Avoid compressing
+already-compressed content (images, video, zips) or small payloads where
+CPU cost outweighs savings.</p>
+<h3
+id="q42-what-is-ram-cache-http-cache-profile-and-how-does-it-help">Q42:
+What is RAM Cache (HTTP Cache profile) and how does it help?</h3>
+<p>It caches HTTP responses in TMM memory to serve repeat requests
+directly from the BIG-IP without hitting backend servers, lowering
+latency and server load.</p>
+<h3
+id="q43-what-is-an-icall-handler-and-how-is-it-used-in-operations">Q43:
+What is an iCall handler and how is it used in operations?</h3>
+<p>iCall runs TCL scripts or TMSH commands in response to system events,
+schedules, or alerts—useful for automated diagnostics, log collection,
+or state actions.</p>
+<h3 id="q44-what-are-local-traffic-policies-vs.-irules">Q44: What are
+Local Traffic Policies vs. iRules?</h3>
+<p>Local Traffic Policies provide declarative, UI/REST-manageable L7
+matching and actions (forwarding, headers, caching) with lower overhead
+and easier governance than custom iRules.</p>
+<h3 id="q45-how-does-tcp-express-optimize-wanlossy-connections">Q45: How
+does TCP Express optimize WAN/lossy connections?</h3>
+<p>TCP Express includes modern congestion control, selective
+acknowledgments (SACK), window scaling, and pacing to sustain throughput
+over high-RTT or lossy networks.</p>
+<h3
+id="q46-differentiate-between-ssl-offloading-ssl-bridging-and-ssl-passthrough.">Q46:
+Differentiate between SSL Offloading, SSL Bridging, and SSL
+Passthrough.</h3>
+<ul>
+<li><strong>SSL Offloading:</strong> Decrypts at F5 (Client SSL profile)
+and sends unencrypted traffic to backend servers.</li>
+<li><strong>SSL Bridging:</strong> Decrypts at F5 (Client SSL) and
+re-encrypts to backend servers (Server SSL) for end-to-end
+encryption.</li>
+<li><strong>SSL Passthrough:</strong> Forwards encrypted TCP traffic
+untouched without F5 decryption.</li>
+</ul>
+<h3 id="q47-what-is-forward-proxy-ssl-on-big-ip">Q47: What is Forward
+Proxy SSL on BIG-IP?</h3>
+<p>It allows BIG-IP to act as an explicit or transparent outbound HTTPS
+forward proxy, dynamically forging/signing server certificates for
+clients while inspecting outbound traffic.</p>
+<div class="update">
+<p>Forward proxy needs a CA certificate the clients trust (a subordinate
+CA is best), certificate caching, bypass lists for pinned apps, and in
+modern designs is delivered through <strong>SSL Orchestrator</strong>,
+which adds service chaining (NGFW, IPS, DLP) and explicit/transparent
+proxy topologies.</p>
+</div>
+<h3 id="q48-how-does-ocsp-stapling-improve-tls-handshakes">Q48: How does
+OCSP Stapling improve TLS handshakes?</h3>
+<p>The BIG-IP fetches and caches the certificate authority's OCSP
+response and staples it to the TLS handshake so clients don't have to
+make separate external OCSP requests.</p>
+<h3
+id="q49-what-is-session-ticket-tls-session-resumption-and-how-does-it-affect-performance">Q49:
+What is Session Ticket / TLS Session Resumption and how does it affect
+performance?</h3>
+<p>Session resumption (via Session IDs or Session Tickets) skips full
+asymmetric RSA/ECDHE key exchanges on reconnects, cutting TLS handshake
+CPU cost and latency.</p>
+<h3
+id="q50-why-is-pfs-perfect-forward-secrecy-important-in-cipher-suites">Q50:
+Why is PFS (Perfect Forward Secrecy) important in cipher suites?</h3>
+<p>PFS (such as ECDHE) uses ephemeral session keys so compromising the
+server's private key later cannot decrypt past recorded sessions.</p>
+<h3
+id="q51-how-do-you-renew-an-ssl-certificate-and-key-on-big-ip-with-zero-downtime">Q51:
+How do you renew an SSL certificate and key on BIG-IP with zero
+downtime?</h3>
+<p>Import the new certificate and key (or chain), update the Client SSL
+/ Server SSL profile referencing them, and verify—existing connections
+continue while new handshakes use the updated cert.</p>
+<h3
+id="q52-how-does-server-name-indication-sni-work-in-client-ssl-profiles">Q52:
+How does Server Name Indication (SNI) work in Client SSL profiles?</h3>
+<p>SNI lets a client send the target hostname during the TLS ClientHello
+so BIG-IP can select the matching certificate/SSL profile on a single
+IP/port.</p>
+<h3
+id="q53-what-is-mtls-mutual-tls-and-how-do-you-enforce-client-certificates-on-big-ip">Q53:
+What is mTLS (Mutual TLS) and how do you enforce client certificates on
+BIG-IP?</h3>
+<p>In mTLS, the server also requires and validates a client certificate.
+Configure a Client SSL profile with a trusted Certificate Authority
+bundle and set Client Certificate requirement to require.</p>
+<h3
+id="q54-how-does-f5-big-ip-asm-advanced-waf-differ-from-a-traditional-network-firewall">Q54:
+How does F5 BIG-IP ASM / Advanced WAF differ from a traditional network
+firewall?</h3>
+<p>A network firewall filters by IP, port, and protocol; ASM/Advanced
+WAF inspects HTTP/API application payloads for attacks like SQL
+injection, XSS, OWASP Top 10, credential stuffing, and bots.</p>
+<figure>
+<img src="../assets/img/f5-fig5.webp"
+alt="Figure 5: Advanced WAF request inspection and policy lifecycle." />
+<figcaption aria-hidden="true">Figure 5: Advanced WAF request inspection
+and policy lifecycle.</figcaption>
+</figure>
+<h3
+id="q55-what-is-a-violation-and-learning-mode-in-asm-advanced-waf">Q55:
+What is a Violation and Learning Mode in ASM / Advanced WAF?</h3>
+<p>Learning Mode observes traffic to build a security policy baseline
+with fewer false positives. Violations occur when requests breach policy
+rules and can be logged or blocked depending on enforcement
+settings.</p>
+<h3
+id="q56-how-does-dos-ddos-protection-work-on-big-ip-afm-ltm-awaf">Q56:
+How does DoS / DDoS protection work on BIG-IP (AFM / LTM / AWAF)?</h3>
+<p>It detects volumetric, protocol, and application-layer anomalies
+using baselines and dynamic thresholds, mitigating attacks via SYN
+cookies, rate limiting, scrubbing/dropping, or behavioral
+challenges.</p>
+<h3 id="q57-what-is-afm-advanced-firewall-manager">Q57: What is AFM
+(Advanced Firewall Manager)?</h3>
+<p>AFM is a high-performance network firewall module running inside TMM
+that enforces IP/port/protocol policies, DoS protection, and IP
+intelligence directly at wire speed.</p>
+<h3 id="q58-how-does-ip-intelligence-work-on-big-ip">Q58: How does IP
+Intelligence work on BIG-IP?</h3>
+<p>It matches source/destination IPs against threat feeds (e.g.,
+botnets, phishing, proxies, scanners) to block, log, or apply stricter
+scrutiny.</p>
+<h3
+id="q59-what-is-http-strict-transport-security-hsts-and-how-is-it-configured-on-big-ip">Q59:
+What is HTTP Strict Transport Security (HSTS) and how is it configured
+on BIG-IP?</h3>
+<p>HSTS instructs browsers to connect only via HTTPS and not bypass
+certificate warnings; it is added via an HTTP response header (often via
+iRule or HTTP profile/policy).</p>
+<div class="update">
+<p>HSTS
+(<code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code>)
+is added by the HTTP profile (HSTS mode) or an iRule, and only honoured
+over HTTPS. Start with a short max-age, add <code>preload</code> only
+when every subdomain is HTTPS.</p>
+</div>
+<h3
+id="q60-how-do-you-protect-against-http-slowloris-slow-read-attacks-on-big-ip">Q60:
+How do you protect against HTTP Slowloris / slow-read attacks on
+BIG-IP?</h3>
+<p>Tune HTTP/TCP header and body timeouts, limit concurrent connections
+per source IP, and enable DoS/application protections that detect
+stalled requests.</p>
+<h3
+id="q61-what-is-tls-1.3-vs.-tls-1.2-impact-on-packet-captures-tcpdump-ssldump">Q61:
+What is TLS 1.3 vs. TLS 1.2 impact on packet captures (tcpdump /
+ssldump)?</h3>
+<p>TLS 1.3 uses ephemeral keys and encrypts more of the handshake,
+meaning static RSA key decryption no longer works; use
+SSL::sessionsecret / f5--tls or session key logging for inspection.</p>
+<div class="accuracy">
+<p>The tool name <code>f5--tls</code> is garbled. Supported approaches:
+(1) <code>tcpdump -s0 -nni 0.0:nnnp --f5</code>
+<code>ssl -w /var/tmp/x.pcap host &lt;vip&gt;</code> (with
+<code>tmsh modify sys db tcpdump.sslprovider value enable</code>) embeds
+the TLS session secrets in the capture so Wireshark can decrypt TLS 1.3
+and PFS sessions; or (2) a short-lived debug iRule that logs
+<code>SSL::sessionsecret</code>. Treat any capture or log containing
+session secrets as sensitive and remove it afterwards.</p>
+</div>
+<figure>
+<img src="../assets/img/f5-fig6.webp"
+alt="Figure 6: TLS 1.2 and TLS 1.3 handshakes compared." />
+<figcaption aria-hidden="true">Figure 6: TLS 1.2 and TLS 1.3 handshakes
+compared.</figcaption>
+</figure>
+<h3
+id="q62-how-do-you-disable-weak-tls-versions-and-ciphers-on-big-ip">Q62:
+How do you disable weak TLS versions and ciphers on BIG-IP?</h3>
+<p>In the SSL profile, specify an explicit cipher string (e.g.,
+DEFAULT:!SSLv3:!TLSv1:!TLSv1.1:!3DES:!RC4:!MD5) and disable legacy
+protocol options.</p>
+<h3 id="q63-what-is-bot-defense-in-f5-advanced-waf">Q63: What is Bot
+Defense in F5 Advanced WAF?</h3>
+<p>Bot Defense classifies automated traffic (malicious bots vs. good
+bots/search engines) using telemetry, signatures, and behavioral
+analysis, allowing selective mitigation or CAPTCHA/challenge flows.</p>
+<h3 id="q64-how-does-big-ip-handle-http2-ingress-and-egress">Q64: How
+does BIG-IP handle HTTP/2 ingress and egress?</h3>
+<p>BIG-IP can terminate HTTP/2 from clients (multiplexing streams over
+one TCP connection) and speak HTTP/1.1 or HTTP/2 to backend pools.</p>
+<figure>
+<img src="../assets/img/f5-fig7.webp"
+alt="Figure 7: HTTP/1.1, HTTP/2 and HTTP/3 protocol stacks." />
+<figcaption aria-hidden="true">Figure 7: HTTP/1.1, HTTP/2 and HTTP/3
+protocol stacks.</figcaption>
+</figure>
+<h3 id="q65-what-is-x-forwarded-for-xff-and-when-is-it-needed">Q65: What
+is X-Forwarded-For (XFF) and when is it needed?</h3>
+<p>XFF is an HTTP header added by BIG-IP containing the original client
+IP when SNAT or full-proxy translation masks the client's source IP from
+backend servers.</p>
+<h3
+id="q66-how-does-f5-gtm-dns-differ-from-traditional-authoritative-dns">Q66:
+How does F5 GTM / DNS differ from traditional authoritative DNS?</h3>
+<p>Traditional DNS returns static or simple round-robin records; F5 DNS
+uses <strong>topology, RTT, persistence,</strong> <strong>and real-time
+health/capacity metrics</strong> of data centers and virtual servers to
+return intelligent answers.</p>
+<figure>
+<img src="../assets/img/f5-fig8.webp"
+alt="Figure 8: BIG-IP DNS: answer selected by health, topology and load." />
+<figcaption aria-hidden="true">Figure 8: BIG-IP DNS: answer selected by
+health, topology and load.</figcaption>
+</figure>
+<h3
+id="q67-explain-wide-ip-pool-and-virtual-server-hierarchy-in-f5-dns.">Q67:
+Explain Wide IP, Pool, and Virtual Server hierarchy in F5 DNS.</h3>
+<p>A <strong>Wide IP</strong> maps a domain name (e.g., ://example.com)
+to one or more <strong>GTM Pools</strong>, which contain
+<strong>GTM</strong> <strong>Virtual Servers</strong> (representing LTM
+virtual servers or external hosts) across data centers.</p>
+<h3 id="q68-how-does-iquery-work-in-an-f5-dnsgtm-deployment">Q68: How
+does iQuery work in an F5 DNS/GTM deployment?</h3>
+<p>iQuery is a secure (TLS/SSL-wrapped) TCP protocol on port 4353 used
+between BIG-IP DNS and LTM/DNS systems to exchange health, metric, and
+configuration probe data.</p>
+<div class="accuracy">
+<p>iQuery runs on TCP 4353 between BIG-IP systems in a sync group and is
+carried by <strong>big3d</strong>; it carries health, metrics,
+virtual-server discovery and configuration. It is TLS protected, uses
+device trust certificates, and needs port 4353 open between all DNS and
+LTM devices in both directions.</p>
+</div>
+<h3 id="q69-what-is-ldns-local-dns-in-gtm-load-balancing">Q69: What is
+LDNS (Local DNS) in GTM load balancing?</h3>
+<p>LDNS is the recursive DNS resolver queried by the client; GTM often
+measures RTT or applies topology rules relative to the LDNS IP (or EDNS
+Client Subnet when enabled).</p>
+<h3 id="q70-explain-topology-load-balancing-in-gtm.">Q70: Explain
+Topology load balancing in GTM.</h3>
+<p>Topology selects pools or virtual servers based on rule-matched
+attributes such as geography, continent, ISP, or IP subnet ranges.</p>
+<h3
+id="q71-explain-global-availability-and-ratio-load-balancing-in-gtm.">Q71:
+Explain Global Availability and Ratio load balancing in GTM.</h3>
+<ul>
+<li><strong>Global Availability:</strong> Always tries the first
+pool/member in order and only fails over to the next when
+unavailable.</li>
+<li><strong>Ratio:</strong> Distributes DNS responses proportionally
+based on assigned numeric weights.</li>
+</ul>
+<h3 id="q72-what-is-static-persist-persistence-in-gtm-dns">Q72: What is
+Static Persist / Persistence in GTM DNS?</h3>
+<p>It remembers which data center/pool was given to a client/LDNS for a
+configured duration so repeated DNS lookups stay sticky to that
+site.</p>
+<h3 id="q73-how-do-probes-and-monitors-work-in-gtm">Q73: How do Probes
+and Monitors work in GTM?</h3>
+<p>Probes gather health and performance data from remote BIG-IPs or
+hosts (e.g., via iQuery or direct monitors) so GTM avoids sending DNS
+traffic to unhealthy or overloaded sites.</p>
+<h3
+id="q74-what-happens-if-all-pools-in-a-gtm-wide-ip-are-marked-down">Q74:
+What happens if all pools in a GTM Wide IP are marked down?</h3>
+<p>Behavior depends on configuration: it can return a fallback pool, a
+CNAME/A record fallback, or SERVFAIL/NXDOMAIN/no answer depending on
+pool and Wide IP settings.</p>
+<h3
+id="q75-how-does-edns-client-subnet-ecs-affect-gtm-topology-and-rtt-accuracy">Q75:
+How does EDNS Client Subnet (ECS) affect GTM topology and RTT
+accuracy?</h3>
+<p>ECS includes part of the actual client subnet in DNS queries from
+supporting resolvers, helping GTM select a location closer to the user
+rather than a distant central LDNS.</p>
+<h3 id="q76-what-is-dnssec-and-how-does-big-ip-dns-support-it">Q76: What
+is DNSSEC and how does BIG-IP DNS support it?</h3>
+<p>DNSSEC cryptographically signs DNS responses to prevent
+spoofing/tampering; BIG-IP DNS can sign zones with keys and validate
+incoming queries/responses.</p>
+<h3 id="q77-what-is-dns-express-on-big-ip">Q77: What is DNS Express on
+BIG-IP?</h3>
+<p>DNS Express loads authoritative zone data directly into TMM memory to
+answer high-volume DNS queries at very high speed without hitting
+BIND/control-plane processes.</p>
+<h3 id="q78-how-does-gtmdns-handle-a-full-data-center-outage">Q78: How
+does GTM/DNS handle a full data center outage?</h3>
+<p>Health probes mark the data center's virtual servers/links down,
+automatically shifting Wide IP resolutions to healthy remote data
+centers within probe/TTL intervals.</p>
+<h3 id="q79-why-should-dns-ttl-values-be-tuned-carefully-with-gtm">Q79:
+Why should DNS TTL values be tuned carefully with GTM?</h3>
+<p>Low TTLs allow faster failover and traffic shifts when conditions
+change, while higher TTLs reduce DNS query load on GTM; balance based on
+recovery SLA and query volume.</p>
+<h3 id="q80-what-is-a-data-center-object-in-f5-gtm">Q80: What is a Data
+Center object in F5 GTM?</h3>
+<p>A logical grouping of BIG-IP servers, links, and virtual servers
+representing a physical or cloud site in GTM topology and metric
+calculations.</p>
+<h3
+id="q81-what-are-irules-and-which-event-driven-language-do-they-use">Q81:
+What are iRules and which event-driven language do they use?</h3>
+<p>iRules are event-driven scripts written in <strong>TCL (Tool Command
+Language)</strong> that inspect, route, modify, or block traffic at
+specific connection, TCP, HTTP, or SSL events.</p>
+<h3
+id="q82-name-key-irules-events-and-their-execution-order-for-an-http-request.">Q82:
+Name key iRules events and their execution order for an HTTP
+request.</h3>
+<p>CLIENT_ACCEPTED -&gt; CLIENTSSL_HANDSHAKE (if SSL) -&gt; HTTP_REQUEST
+-&gt; LB selection (LB_SELECTED) -&gt; SERVER_CONNECTED -&gt;
+HTTP_RESPONSE -&gt; CLIENT_CLOSED.</p>
+<figure>
+<img src="../assets/img/f5-fig9.webp"
+alt="Figure 9: Typical iRule event order for an HTTPS request." />
+<figcaption aria-hidden="true">Figure 9: Typical iRule event order for
+an HTTPS request.</figcaption>
+</figure>
+<h3
+id="q83-what-is-irule-performance-best-practice-regarding-regex-and-string-operations">Q83:
+What is iRule performance best practice regarding regex and string
+operations?</h3>
+<p>Avoid heavy regular expressions (regexp) when string commands,
+switch, or class match (data groups) suffice; regex in high-RPS paths
+can spike TMM CPU.</p>
+<h3
+id="q84-how-do-data-groups-improve-irules-maintainability-and-speed">Q84:
+How do Data Groups improve iRules maintainability and speed?</h3>
+<p>Data groups store key-value or address lists centrally in
+configuration and use fast lookups via class match, avoiding hardcoding
+lists inside iRules.</p>
+<h3
+id="q85-what-is-sideband-connection-in-an-irule-and-when-is-it-used">Q85:
+What is Sideband connection in an iRule and when is it used?</h3>
+<p>A sideband connection opens an out-of-band TCP/UDP connection from an
+iRule to an external service (e.g., an auth/token API) during request
+processing, with timeouts to avoid blocking TMM.</p>
+<h3 id="q86-how-does-icontrol-rest-differ-from-icontrol-soap">Q86: How
+does iControl REST differ from iControl SOAP?</h3>
+<p>iControl REST uses JSON over HTTPS RESTful endpoints (/mgmt/tm/...)
+for modern automation, whereas legacy iControl SOAP used XML/SOAP
+APIs.</p>
+<h3 id="q87-what-is-as3-application-services-3-extension">Q87: What is
+AS3 (Application Services 3 Extension)?</h3>
+<p>AS3 is a declarative JSON-based automation framework on BIG-IP that
+provisions and manages complete application services (virtual servers,
+pools, monitors, policies, SSL) atomically via REST.</p>
+<div class="accuracy">
+<p>AS3 is declarative and tenant-scoped: a declaration to
+<code>POST /mgmt/shared/appsvcs/declare</code> replaces the
+configuration of listed tenants only, giving idempotence. Use
+<strong>FAST</strong> templates to generate declarations,
+<strong>Declarative Onboarding</strong> for device-level settings
+(VLANs, self IPs, HA), and <strong>Telemetry</strong>
+<strong>Streaming</strong> for metrics export.</p>
+</div>
+<figure>
+<img src="../assets/img/f5-fig10.webp"
+alt="Figure 10: Declarative automation pipeline for BIG-IP." />
+<figcaption aria-hidden="true">Figure 10: Declarative automation
+pipeline for BIG-IP.</figcaption>
+</figure>
+<h3 id="q88-what-is-fast-f5-application-services-templates">Q88: What is
+FAST (F5 Application Services Templates)?</h3>
+<p>FAST provides customizable, governed templates built on AS3 for
+standardizing application deployments across teams or CI/CD
+pipelines.</p>
+<h3
+id="q89-how-does-tmsh-traffic-management-shell-differ-from-standard-linux-bash-on-big-ip">Q89:
+How does TMSH (Traffic Management Shell) differ from standard Linux bash
+on BIG-IP?</h3>
+<p>TMSH is F5's structured configuration/management CLI (tmsh show ltm
+virtual, tmsh save sys config), whereas bash accesses the underlying
+Linux OS for shell tools, files, and tcpdump.</p>
+<h3
+id="q90-how-do-you-safely-test-an-irule-or-config-change-in-production">Q90:
+How do you safely test an iRule or config change in production?</h3>
+<p>Test in staging first, use tmsh load sys config verify to validate
+syntax, apply during a maintenance window or via phased/canary virtual
+servers, and monitor TMM CPU, error logs, and connection stats.</p>
+<h3
+id="q91-how-do-you-capture-packets-on-big-ip-with-interface-and-connection-context">Q91:
+How do you capture packets on BIG-IP with interface and connection
+context?</h3>
+<p>Use tcpdump -ni 0.0:nnn (or specific VLAN/interface) with filters
+(host, port), and add noise flags (-s0 -w /var/tmp/capture.pcap) to
+inspect full frames and F5 metadata.</p>
+<h3 id="q92-what-does-rst-cause-in-varlogltm-tell-you">Q92: What does
+RST cause in /var/log/ltm tell you?</h3>
+<p>BIG-IP logs specific reset causes (such as no pool members available,
+idle timeout, client/server reset, or policy/security drop), pinpointing
+whether F5, client, or server terminated the flow.</p>
+<h3
+id="q93-how-do-you-troubleshoot-when-a-client-cannot-reach-a-virtual-server">Q93:
+How do you troubleshoot when a client cannot reach a Virtual
+Server?</h3>
+<p>Check: (1) Virtual Server status (green/available) and
+IP/ARP/routing; (2) Firewall/port lockdown/ACL blocks; (3) tcpdump on
+client/ingress VLAN to confirm SYN arrives and SYN-ACK returns; (4)
+Pool/monitor health.</p>
+<h3 id="q94-how-do-you-troubleshoot-flapping-pool-members">Q94: How do
+you troubleshoot flapping pool members?</h3>
+<p>Inspect /var/log/ltm for monitor up/down transitions, check monitor
+timeouts/intervals vs. backend response times under load, test manually
+(curl from BIG-IP), and check network/VLAN drops or health-check load on
+servers.</p>
+<h3 id="q95-how-do-you-check-real-time-tmm-cpu-and-memory-usage">Q95:
+How do you check real-time TMM CPU and memory usage?</h3>
+<p>Use tmsh show sys performance or top / tmctl in bash, and review
+/var/log/ltm or graphs for TMM core utilization, memory allocation, and
+swap/disk usage.</p>
+<h3
+id="q96-what-is-the-difference-between-configbigip.conf-and-configbigip_base.conf">Q96:
+What is the difference between /config/bigip.conf and
+/config/bigip_base.conf?</h3>
+<p>bigip_base.conf holds base system/network objects (VLANs, Self IPs,
+routes, trunks, management/device settings), while bigip.conf holds
+local traffic/application objects (virtual servers, pools, profiles,
+iRules).</p>
+<h3 id="q97-how-do-you-create-and-restore-a-ucs-archive">Q97: How do you
+create and restore a UCS archive?</h3>
+<p>Create with tmsh save sys ucs /var/local/ucs/backup.ucs (includes
+configs, certs, keys, and system state) and restore with tmsh load sys
+ucs /var/local/ucs/backup.ucs (with no-license if moving across licensed
+hardware).</p>
+<h3
+id="q98-what-is-a-qkview-and-why-do-f5-support-engineers-request-it">Q98:
+What is a QKView and why do F5 support engineers request it?</h3>
+<p>A QKView is a diagnostic archive (qkview) collecting system logs,
+configs, hardware/TMM stats, and runtime state for deep root-cause
+analysis and upload to F5 iHealth.</p>
+<h3
+id="q99-how-do-you-verify-activestandby-status-and-sync-state-from-the-cli">Q99:
+How do you verify active/standby status and sync state from the
+CLI?</h3>
+<p>Run tmsh show cm failover-status and tmsh show cm sync-status to
+confirm failover roles, traffic group states, and configuration
+synchronization status.</p>
+<h3
+id="q100-how-do-you-drain-traffic-cleanly-from-an-f5-node-before-maintenance">Q100:
+How do you drain traffic cleanly from an F5 node before
+maintenance?</h3>
+<p>Disable the node or pool members (tmsh modify ltm node &lt;name&gt;
+session user-disabled or pool member session user-disabled) so new
+sessions stop while active sessions finish, then force offline if
+needed.</p>
+<ul>
+<li>Specific <strong>deep-dive topics</strong> you want expanded with
+packet flows, iRules, or CLI examples</li>
+</ul>
+<p>I-MEDITA</p>
+<p>100+ F5 Interview Questions | F5 Load Balancer Questions</p>
+<p>How would you design a global server load balancing (GSLB) setup
+using F5? Explain the SSL handshake process. How do you renew SSL...</p>
+<p>Nitiz Sharma Global Tech Pvt. Ltd.</p>
+<p>50 F5 Load Balancer Interview Questions and Answers</p>
+<p>May 20, 2026 — # Basic F5 Load Balancer Interview Questions 1. What
+is an F5 Load Balancer? An F5 load balancer is an Application Delivery
+Contro...</p>
+<p>YouTube·Skilled Inspirational Academy(www.sianets.com)</p>
+<p>F5 (BIG-IP) Important Job Interview Questions and Answers</p>
+<p>22 Sept 2024 — F5 (BIG-IP) Important Job Interview Questions and
+Answers | Part 3 and today we are going with F5 interview with our one
+of the st...</p>
+<p>17m</p>
+<p>Show all</p>
+<p>yes please</p>
+<p>Here is a focused <strong>Lead / Principal F5 Architect Scenario
+Pack</strong> covering real-world architecture design, deep packet-level
+troubleshooting, and modern automation/cloud patterns.</p>
+<div class="accuracy">
+<p><code>session user-disabled</code> is the right drain method. Add:
+monitor the connection count (<code>tmsh</code>
+<code>show ltm node &lt;n&gt; | grep -i cur</code>), mind persistence
+timeouts (clients with a record still get sent), and only then use
+<code>session user-disabled</code> -&gt; <code>state user-down</code>
+for a hard stop.</p>
+</div>
+<h3
+id="n1-what-is-f5os-and-how-do-rseries-and-velos-differ-from-legacy-iseries-hardware">N1:
+What is F5OS and how do rSeries and VELOS differ from legacy iSeries
+hardware?</h3>
+<p>F5OS is the platform operating system on <strong>rSeries</strong>
+(appliance) and <strong>VELOS</strong> (chassis) hardware. It owns the
+hardware, networking and tenancy layer, and BIG-IP software runs inside
+<strong>tenants</strong> (similar to vCMP guests), each with its own
+TMOS. Management is through the F5OS GUI, CLI and <strong>declarative
+REST API</strong> (RESTCONF). Key points: tenants are sized by vCPU and
+memory, VELOS adds a chassis partition and system controller, and BIG-IP
+config is migrated with UCS to the tenant.</p>
+<h3
+id="n2-how-do-ha-failover-and-cloud-failover-differ-in-aws-azure-and-gcp">N2:
+How do HA failover and cloud failover differ in AWS, Azure and GCP?</h3>
+<p>Cloud networks do not support gratuitous ARP and floating MAC
+addresses, so floating self IPs and virtual addresses cannot just move.
+The <strong>Cloud Failover Extension (CFE)</strong> calls the cloud API
+on failover to move elastic IPs, secondary private IPs or route-table
+next hops, and keeps tags/labels to find the right objects. Typically
+20-60 s versus sub-second on-prem, so design for connection reset or use
+a cloud load balancer in front (active-active behind NLB/ELB or an Azure
+Standard LB).</p>
+<h3
+id="n3-what-does-connection-mirroring-and-persistence-mirroring-do-and-what-is-its-cost">N3:
+What does connection mirroring and persistence mirroring do, and what is
+its cost?</h3>
+<p>Mirroring sends state to the peer device so that existing TCP
+connections (and persistence records) survive failover.
+<strong>Connection mirroring</strong> replicates per-flow state (CPU and
+network overhead, works per virtual server, some protocol/profile
+combinations such as SSL with PFS are limited); <strong>persistence
+mirroring</strong> copies persistence tables. Enable it for long-lived,
+stateful applications only; use a dedicated high-speed mirror link.</p>
+<h3
+id="n4-how-does-dag-hashing-work-and-how-would-you-diagnose-an-unbalanced-tmm">N4:
+How does DAG hashing work, and how would you diagnose an unbalanced
+TMM?</h3>
+<p>The disaggregator (DAG) in hardware hashes the 5-tuple or a
+configured subset (source/dest IP, ports) and chooses a TMM, so a flow
+always lands on the same TMM. Uneven CPU usually means few large flows,
+a skewed source (SNAT or a proxy hides many clients), or <strong>hash
+settings</strong> like <code>dag.tunnel</code> or
+<code>dag.roundrobin</code>. Check <code>tmsh show sys tmm-info</code>,
+<code>tmctl -d blade tmm/tmm_stat</code>,
+<code>show sys performance</code>, and consider Round robin DAG for
+tunnelled traffic and spreading VIPs and SNATs.</p>
+<h3
+id="n5-how-do-configsync-and-upgrade-strategy-work-in-an-ha-pair-or-device-group">N5:
+How do ConfigSync and upgrade strategy work in an HA pair or device
+group?</h3>
+<ul>
+<li>Sync direction matters: always sync from the device with the good
+config (<code>tmsh run cm config-sync</code>
+<code>to-group &lt;dg&gt;</code>); use manual sync with full load when
+in doubt.</li>
+<li>Upgrade the <strong>standby</strong> first into a new boot volume
+(<code>tmsh install sys software image ... volume HD1.2</code>), boot,
+test, failover traffic, then upgrade the former active device.</li>
+<li>Keep a UCS and a QKView, check Known Issues and the supported
+upgrade path, and keep the old volume for a rollback
+(<code>tmsh reboot volume HD1.1</code>).</li>
+</ul>
+<h3
+id="n6-how-is-tls-1.3-supported-on-big-ip-and-what-changes-in-the-client-ssl-profile">N6:
+How is TLS 1.3 supported on BIG-IP and what changes in the Client SSL
+profile?</h3>
+<p>TLS 1.3 is supported from 14.1 (check release notes for hardware vs
+software crypto support). Use <strong>cipher</strong> <strong>groups and
+rules</strong> instead of a single cipher string: for example the
+f5-default, f5-secure or custom group with TLS_AES_128_GCM_SHA256,
+TLS_AES_256_GCM_SHA384 and TLS_CHACHA20_POLY1305_SHA256 plus ECDHE
+suites for TLS 1.2. TLS 1.3 removes static-RSA key exchange and
+renegotiation, supports only PFS, optionally 0-RTT (replay risk, enable
+only for idempotent requests) and encrypts the certificate message.</p>
+<h3 id="n7-what-are-cipher-rules-and-cipher-groups">N7: What are cipher
+rules and cipher groups?</h3>
+<p>A <strong>cipher rule</strong> is a set of ciphers/signature
+algorithms/DH groups described by a cipher string; a
+<strong>cipher</strong> <strong>group</strong> orders rules and supplies
+allow, restrict and require lists (and an ordering such as Default or
+Strongest first). Attach the group in the Client/Server SSL profile.
+This replaces <code>ciphers</code> strings and makes it easy to share a
+reviewed baseline (for example one for PCI, one for legacy clients).</p>
+<h3
+id="n8-what-is-ssl-orchestrator-and-when-would-you-use-it-instead-of-a-plain-ssl-bridging-virtual-server">N8:
+What is SSL Orchestrator and when would you use it instead of a plain
+SSL-bridging virtual server?</h3>
+<p>SSL Orchestrator (SSLO) is a guided solution for <strong>decrypt
+once, inspect many</strong>: it intercepts TLS (forward proxy), steers
+traffic through service chains of security devices (NGFW, IPS, DLP, web
+gateway) using layer-2/3 or ICAP/HTTP services, then re-encrypts. It
+adds per-category bypass (banking, health), topology options (explicit,
+transparent, outbound/inbound), policy-based steering and health-aware
+chain bypass. Use it for enterprise-wide egress inspection rather than
+hand-built iRules.</p>
+<h3 id="n9-how-do-you-tune-advanced-waf-beyond-default-templates">N9:
+How do you tune Advanced WAF beyond default templates?</h3>
+<ul>
+<li>Start in transparent mode, review violations, then move to blocking
+with <strong>staging</strong>.</li>
+<li>Use <strong>positive security</strong> where possible (URL/parameter
+whitelists, JSON/XML schemas, OpenAPI import for APIs).</li>
+<li>Add <strong>Bot Defense</strong> (proactive/reactive, behavioural
+signatures), <strong>Brute force and credential-stuffing</strong>
+protection with Datasafe (client-side field encryption), and
+<strong>DoS</strong> profiles (behavioural DoS, TPS-based).</li>
+<li>Subscribe to <strong>attack signature updates</strong> and threat
+campaigns; tune false positives with learning suggestions instead of
+disabling signatures broadly.</li>
+</ul>
+<h3 id="n10-what-is-the-status-of-http3-and-quic-on-big-ip">N10: What is
+the status of HTTP/3 and QUIC on BIG-IP?</h3>
+<p>HTTP/3 over QUIC (UDP 443) is supported through QUIC and HTTP/3
+profiles on current releases; support matured across 15.1 to 17.x and
+details (features, TLS offload, iRules coverage) are release-dependent,
+so check the notes of your version. Design points: allow UDP/443 end to
+end, enable <code>Alt-Svc</code> advertising on the HTTP/2 virtual,
+expect different observability (no TCP statistics) and keep an HTTP/2
+fallback.</p>
+<h3
+id="n11-what-does-access-policy-manager-apm-provide-and-how-does-it-differ-from-awaf">N11:
+What does Access Policy Manager (APM) provide and how does it differ
+from AWAF?</h3>
+<p>APM is the identity-aware access layer: <strong>SAML IdP/SP,
+OAuth/OIDC, Kerberos, client certificate auth,</strong>
+<strong>per-session and per-request policies</strong> built in the
+Visual Policy Editor, VPN (Network Access) and webtop/portal access,
+ZTNA-style per-app tunnels, and endpoint checks. AWAF inspects the
+content of requests; APM decides <strong>who</strong> may reach the
+application. They are commonly stacked on one virtual server.</p>
+<h3
+id="n12-how-do-you-protect-against-dns-and-application-layer-ddos-on-big-ip">N12:
+How do you protect against DNS and application layer DDoS on
+BIG-IP?</h3>
+<p>Layered controls: <strong>AFM DoS vectors</strong> (device and
+virtual-server level; SYN, UDP flood, ICMP, DNS query/response),
+<strong>SYN cookies and TCP profile limits</strong>, <strong>Bot and
+Behavioral DoS</strong> in AWAF, DNS Express and DNS cache for resolver
+floods, rate limiting with iRules/Local Traffic Policies, IP
+Intelligence and geo-blocking, and upstream scrubbing for volumetric
+attacks (F5 Distributed Cloud DDoS or the ISP).</p>
+<h3
+id="n13-how-does-big-ip-dns-choose-an-answer-preferred-alternate-and-fallback-methods">N13:
+How does BIG-IP DNS choose an answer: preferred, alternate and fallback
+methods?</h3>
+<p>For a Wide IP the system works down the pool list; in each pool it
+uses the <strong>Preferred</strong> load-balancing method (for example
+Topology, Global Availability, Round Robin, Ratio, RTT). If that method
+cannot return an available answer it tries the
+<strong>Alternate</strong>, and then the <strong>Fallback</strong>
+method (often Return to DNS or Fallback IP). Health is gathered by
+monitors and iQuery, and Persist and Last Resort pools apply at the
+end.</p>
+<h3
+id="n14-how-would-you-implement-dnssec-on-big-ip-dns-and-handle-key-rollover">N14:
+How would you implement DNSSEC on BIG-IP DNS and handle key
+rollover?</h3>
+<p>Create <strong>KSK</strong> and <strong>ZSK</strong> keys in a DNSSEC
+zone object, enable signing for the zone, publish DS records at the
+parent, and keep auto key rollover or manual overlap: pre-publish the
+new key, sign with both, then retire the old one after TTLs. Use NSEC3
+to limit zone walking, and offload query load with <strong>DNS
+Express</strong> (zone transfer) plus <strong>DNS Cache</strong>.</p>
+<h3
+id="n15-compare-as3-declarative-onboarding-telemetry-streaming-fast-and-cloud-failover.">N15:
+Compare AS3, Declarative Onboarding, Telemetry Streaming, FAST and Cloud
+Failover.</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Declarative Onboarding (DO)</td>
+<td>Device-level setup: licensing, networking, DNS/NTP, HA</td>
+</tr>
+<tr class="even">
+<td>AS3</td>
+<td>Application services (tenants, virtuals, pools, profiles,
+policies)</td>
+</tr>
+<tr class="odd">
+<td>FAST</td>
+<td>Templates that render AS3 declarations for application teams</td>
+</tr>
+<tr class="even">
+<td>Telemetry Streaming (TS)</td>
+<td>Push stats and logs to Splunk, Datadog, Prometheus etc.</td>
+</tr>
+<tr class="odd">
+<td>Cloud Failover Extension (CFE)</td>
+<td>Move cloud IPs and routes on failover</td>
+</tr>
+</tbody>
+</table>
+<p>Typical pipeline: Terraform builds the VE, DO configures it, AS3/FAST
+deploys applications from Git, TS reports.</p>
+<h3 id="n16-how-do-you-integrate-big-ip-with-kubernetes">N16: How do you
+integrate BIG-IP with Kubernetes?</h3>
+<p><strong>Container Ingress Services (CIS)</strong> watches the
+Kubernetes API (Ingress, ConfigMap/AS3, VirtualServer and
+TransportServer CRDs) and programs BIG-IP, in NodePort mode (traffic to
+node ports) or cluster mode (direct to pod IPs with Calico BGP/ VXLAN or
+Cilium). It gives enterprise features (AWAF, iRules, persistence) to
+Kubernetes services. For cloud-native paths there is also <strong>NGINX
+Ingress Controller</strong> and the newer BIG-IP Next family; choose
+based on team ownership, WAF needs and performance.</p>
+<h3
+id="n17-where-do-nginx-f5-distributed-cloud-xc-and-big-ip-next-fit-in-the-portfolio">N17:
+Where do NGINX, F5 Distributed Cloud (XC) and BIG-IP Next fit in the
+portfolio?</h3>
+<ul>
+<li><strong>BIG-IP (TMOS/F5OS)</strong> is the full-featured data-centre
+and hybrid ADC.</li>
+<li><strong>NGINX Plus / NGINX One</strong> is a lightweight proxy, API
+gateway and ingress, strong for DevOps and microservices.</li>
+<li><strong>F5 Distributed Cloud Services</strong> is SaaS: WAAP, bot
+defence, DDoS, DNS, multi-cloud app connectivity.</li>
+<li><strong>BIG-IP Next</strong> is the re-architected, containerised
+generation (Central Manager, Next for Kubernetes, CNF for service
+providers); verify feature parity before migrating from classic
+BIG-IP.</li>
+</ul>
+<h3
+id="n18-what-are-irule-performance-best-practices-and-how-do-you-measure-an-irule">N18:
+What are iRule performance best practices and how do you measure an
+iRule?</h3>
+<ul>
+<li>Prefer <strong>Local Traffic Policies</strong>, profiles or data
+groups to regex; use <code>class match</code> on data groups and
+<code>switch -glob</code> rather than long if-chains.</li>
+<li>Avoid heavy per-request logging (<code>log local0.</code>),
+unbounded <code>HTTP::collect</code>, and <code>after</code> in event
+loops.</li>
+<li>Store shared state in the <code>table</code> command, not global
+variables; use <code>static::</code> for constants set in
+<code>RULE_INIT</code>.</li>
+<li>Measure with
+<code>tmsh modify ltm rule &lt;name&gt; ... timing enable</code> then
+<code>tmsh show ltm rule &lt;name&gt;</code> (average and max CPU cycles
+per event).</li>
+</ul>
+<h3
+id="n19-what-is-your-systematic-method-to-troubleshoot-a-virtual-server-that-is-not-passing-traffic">N19:
+What is your systematic method to troubleshoot a virtual server that is
+not passing traffic?</h3>
+<ol type="1">
+<li><strong>Reachability:</strong> VLAN, self IP, route, ARP
+(<code>tmsh show net arp</code>), port lockdown, virtual address
+Availability</li>
+</ol>
+<p>and Traffic Group.</p>
+<ol start="2" type="1">
+<li><strong>Virtual server status:</strong> enabled, listener
+(source/destination/mask, <code>ip-protocol</code>), VLANs enabled
+on,</li>
+</ol>
+<p>correct profiles, SNAT or default gateway on servers.</p>
+<ol start="3" type="1">
+<li><p><strong>Pool and monitors:</strong> member status and monitor
+logs (<code>/var/log/ltm</code>),
+<code>tmsh show ltm pool members</code>.</p></li>
+<li><p><strong>Packet capture on both legs:</strong>
+<code>tcpdump -nni 0.0:nnn -s0 host &lt;client&gt; or host &lt;member&gt; -w</code></p></li>
+</ol>
+<p><code>/var/tmp/c.pcap</code>; look for SYN without SYN-ACK, resets
+(<code>tmsh modify sys db tm.rstcause.log value</code>
+<code>enable</code>) and asymmetric paths.</p>
+<ol start="5" type="1">
+<li><strong>Connection table:</strong>
+<code>tmsh show sys connection cs-client-addr &lt;ip&gt;</code> and
+<code>tmsh show ltm virtual &lt;vs&gt; |</code></li>
+</ol>
+<p><code>grep -i drop</code>.</p>
+<h3
+id="n20-how-do-you-do-safe-change-management-and-rollback-on-big-ip">N20:
+How do you do safe change management and rollback on BIG-IP?</h3>
+<p>Use <strong>config pre-checks</strong>
+(<code>tmsh load sys config verify</code>), take a UCS and a QKView
+before the change, apply changes in a maintenance window to the standby
+then fail over, and use <code>tmsh save sys config</code> only after
+validation. Store AS3/DO declarations in Git with CI validation
+(<code>schema</code> check and a lab deployment), and keep a documented
+rollback (reload the previous UCS or reboot to the previous software
+volume).</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

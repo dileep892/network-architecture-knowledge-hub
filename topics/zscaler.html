@@ -1,0 +1,1029 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Zscaler &amp; Zero Trust Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/zscaler.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/zscaler">Open the interactive version</a> · <a href="../">Home</a></p><h1>Zscaler &amp; Zero Trust</h1><p>ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations.</p>
+<h3 id="q1-what-is-zero-trust-and-what-are-its-core-principles">Q1: What
+is Zero Trust and what are its core principles?</h3>
+<p>Zero Trust is a security model that removes implicit trust based on
+network location. Every access request is authenticated, authorized and
+continuously evaluated, whether it comes from inside or outside the
+corporate network.</p>
+<p><strong>Core principles</strong></p>
+<ul>
+<li><strong>Never trust, always verify:</strong> identity, device and
+context are checked for every request.</li>
+<li><strong>Least privilege:</strong> access only to the specific
+application or data needed, for the time needed.</li>
+<li><strong>Assume breach:</strong> design so that a compromised user,
+device or workload cannot move freely (segmentation, inspection,
+logging).</li>
+<li><strong>Verify explicitly and continuously:</strong> use all
+available signals (identity, device health, location, behaviour, data
+sensitivity) and re-evaluate during the session.</li>
+</ul>
+<p>Zero Trust is an architecture and a strategy, not a single
+product.</p>
+<h3
+id="q2-what-is-nist-sp-800-207-and-what-are-its-logical-components">Q2:
+What is NIST SP 800-207 and what are its logical components?</h3>
+<p>NIST SP 800-207 is the reference Zero Trust Architecture (ZTA)
+standard. It separates the <strong>control plane</strong> (decides) from
+the <strong>data plane</strong> (carries traffic).</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Policy Engine (PE)</td>
+<td>Grants or denies access using policy plus signals.</td>
+</tr>
+<tr class="even">
+<td>Policy Administrator (PA)</td>
+<td>Establishes or tears down the session, issues tokens or credentials
+to the PEP.</td>
+</tr>
+<tr class="odd">
+<td>Policy Enforcement Point (PEP)</td>
+<td>Sits in front of the resource, allows or blocks the connection.</td>
+</tr>
+<tr class="even">
+<td>PE + PA</td>
+<td>Together form the Policy Decision Point (PDP).</td>
+</tr>
+<tr class="odd">
+<td>Data sources</td>
+<td>CDM/device posture, ID management, threat intelligence, SIEM, PKI,
+activity logs, data access policy.</td>
+</tr>
+</tbody>
+</table>
+<p>Seven tenets include: all data sources and services are resources;
+all communication is secured regardless of location; access is
+per-session; access is determined by dynamic policy; asset posture is
+monitored; authentication and authorization are strictly enforced before
+access; and telemetry is collected to improve posture.</p>
+<figure>
+<img src="../assets/img/zscaler-fig1.webp"
+alt="Figure 1: NIST 800-207: the PDP (engine + administrator) decides, the PEP enforces, data sources inform." />
+<figcaption aria-hidden="true">Figure 1: NIST 800-207: the PDP (engine +
+administrator) decides, the PEP enforces, data sources
+inform.</figcaption>
+</figure>
+<h3
+id="q3-explain-the-difference-between-a-traditional-vpn-and-ztna.">Q3:
+Explain the difference between a traditional VPN and ZTNA.</h3>
+<p>A VPN places the user on the network (a routable subnet), usually
+through an inbound-exposed concentrator. ZTNA connects a verified user
+to one specific application through a broker, and the application side
+dials out so no inbound port is exposed.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>VPN</th>
+<th>ZTNA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Access granularity</td>
+<td>Network or subnet</td>
+<td>Per application</td>
+</tr>
+<tr class="even">
+<td>Inbound exposure</td>
+<td>Concentrator listens on the internet</td>
+<td>None: both sides connect outbound</td>
+</tr>
+<tr class="odd">
+<td>Lateral movement</td>
+<td>Possible after login</td>
+<td>Blocked: user never gets a network route</td>
+</tr>
+<tr class="even">
+<td>Trust decision</td>
+<td>At login, mostly</td>
+<td>Per session, continuously</td>
+</tr>
+<tr class="odd">
+<td>Scaling</td>
+<td>Appliance capacity, hairpin traffic</td>
+<td>Cloud broker, nearest edge</td>
+</tr>
+<tr class="even">
+<td>App visibility</td>
+<td>App is discoverable by scanning</td>
+<td>App is invisible (dark) to unauthorized users</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<img src="../assets/img/zscaler-fig2.webp"
+alt="Figure 2: VPN joins the user to a network; ZTNA brokers one application and exposes no inbound port." />
+<figcaption aria-hidden="true">Figure 2: VPN joins the user to a
+network; ZTNA brokers one application and exposes no inbound
+port.</figcaption>
+</figure>
+<h3
+id="q4-what-is-the-difference-between-ztna-agent-based-and-service-initiated-agentlessconnector-based-models">Q4:
+What is the difference between ZTNA agent-based and service-initiated
+(agentless/connector-based) models?</h3>
+<p><strong>Endpoint-initiated (agent-based):</strong> an agent on the
+device authenticates, checks posture and tunnels to the broker. Strong
+device signals, but needs a managed device. Zscaler Client Connector is
+this model.</p>
+<p><strong>Service-initiated (agentless):</strong> the user reaches a
+published app through the broker with a browser (clickless, e.g. ZPA
+Browser Access) and the connector at the app side opens the path. Easier
+for contractors and unmanaged devices, but device posture is weaker and
+protocols are mostly web, RDP or SSH.</p>
+<p>In practice most platforms support both. Pair agentless access with
+browser isolation to control data on unmanaged devices.</p>
+<h3
+id="q5-what-is-microsegmentation-and-how-does-it-differ-from-vlan-or-firewall-zone-segmentation">Q5:
+What is microsegmentation and how does it differ from VLAN or firewall
+zone segmentation?</h3>
+<p>Microsegmentation applies policy at workload or application
+granularity (a single VM, container or process) instead of per
+subnet.</p>
+<ul>
+<li><strong>VLAN/zone segmentation:</strong> coarse, based on IP and
+subnet, enforced at choke points; east-west traffic inside a zone is
+unrestricted.</li>
+<li><strong>Microsegmentation:</strong> policy follows the workload by
+identity or label (not IP), enforced by host agents, hypervisor or
+cloud-native controls, so east-west traffic inside a subnet is also
+filtered.</li>
+</ul>
+<p>Typical rollout: discover flows in monitor mode, group by application
+labels, build allow-list policies, move to enforce, and keep policy as
+code. The goal is to limit blast radius if one workload is
+compromised.</p>
+<figure>
+<img src="../assets/img/zscaler-fig3.webp"
+alt="Figure 3: Microsegmentation stops east-west spread that a flat network permits." />
+<figcaption aria-hidden="true">Figure 3: Microsegmentation stops
+east-west spread that a flat network permits.</figcaption>
+</figure>
+<h3
+id="q6-what-are-the-five-cisa-zero-trust-pillars-and-the-maturity-stages">Q6:
+What are the five CISA Zero Trust pillars and the maturity stages?</h3>
+<p>CISA's Zero Trust Maturity Model (v2) defines five pillars:
+<strong>Identity, Devices, Networks, Applications</strong> <strong>and
+Workloads, Data</strong>. Three cross-cutting capabilities run through
+all of them: <strong>Visibility and Analytics,</strong>
+<strong>Automation and Orchestration, Governance</strong>.</p>
+<p>Maturity stages: <strong>Traditional, Initial, Advanced,
+Optimal</strong>. Organizations score each pillar separately and
+progress by automating enforcement and consolidating signals. The DoD
+model uses seven pillars (user, device, application and workload, data,
+network and environment, automation and orchestration, visibility and
+analytics).</p>
+<figure>
+<img src="../assets/img/zscaler-fig4.webp"
+alt="Figure 4: CISA maturity model pillars and cross-cutting capabilities." />
+<figcaption aria-hidden="true">Figure 4: CISA maturity model pillars and
+cross-cutting capabilities.</figcaption>
+</figure>
+<h3 id="q7-what-is-google-beyondcorp-and-why-is-it-significant">Q7: What
+is Google BeyondCorp and why is it significant?</h3>
+<p>BeyondCorp is Google's internal implementation of Zero Trust. It
+removed the privileged corporate network: access to applications depends
+on user identity and device state, not network location, and every
+request flows through an access proxy. It inspired commercial ZTNA
+products and the NIST 800-207 model.</p>
+<h3 id="q8-what-are-the-common-zero-trust-implementation-challenges">Q8:
+What are the common Zero Trust implementation challenges?</h3>
+<ul>
+<li><strong>Legacy apps and protocols</strong> that rely on IP trust,
+hard-coded addresses or server-initiated connections (e.g. VoIP
+callbacks, some file transfer).</li>
+<li><strong>Visibility gaps:</strong> you cannot write least-privilege
+policy without knowing real application flows.</li>
+<li><strong>Identity hygiene:</strong> stale accounts, over-privileged
+groups, weak MFA.</li>
+<li><strong>Unmanaged and IoT/OT devices</strong> that cannot run
+agents.</li>
+<li><strong>Cultural and operational change:</strong> break/fix
+processes, helpdesk workflows, exception handling.</li>
+<li><strong>Tool sprawl:</strong> multiple point products with
+inconsistent policy.</li>
+</ul>
+<p>Approach: start with identity and the most critical apps, run in
+monitor mode, expand in phases, measure.</p>
+<h3
+id="q9-what-is-the-role-of-the-identity-provider-idp-in-zero-trust">Q9:
+What is the role of the Identity Provider (IdP) in Zero Trust?</h3>
+<p>The IdP is the source of user identity and authentication. It
+provides SSO, MFA and conditional access, and passes attributes (groups,
+department, risk) to the enforcement platform through SAML or OIDC.
+Provisioning of users and groups is automated with SCIM so policy always
+matches the directory.</p>
+<p>Best practice: phishing-resistant MFA (FIDO2/passkeys), short
+sessions for sensitive apps, step-up authentication, and risk signals
+(impossible travel, leaked credentials) fed from the IdP into access
+decisions. Examples: Microsoft Entra ID, Okta, Ping.</p>
+<h3
+id="q10-how-do-device-posture-and-trust-fit-into-zero-trust-access-decisions">Q10:
+How do device posture and trust fit into Zero Trust access
+decisions?</h3>
+<p>Identity alone is not enough, because valid credentials can be used
+from a compromised device. Posture checks evaluate disk encryption, OS
+patch level, EDR running, firewall state, certificate presence, domain
+join and jailbreak/root status.</p>
+<p>The platform consumes posture from its own agent or from EDR/MDM
+integrations (CrowdStrike, Microsoft Defender, Intune, Jamf) and uses it
+as a policy condition, for example: allow access to the finance app only
+when the device is compliant, otherwise allow only browser-isolated
+access.</p>
+<h3 id="q11-what-are-sase-and-sse-how-do-they-differ">Q11: What are SASE
+and SSE? How do they differ?</h3>
+<p><strong>SASE (Secure Access Service Edge)</strong> is the Gartner
+term for converging network services (SD-WAN) and security services
+(SWG, CASB, ZTNA, FWaaS) delivered mostly as a cloud service.</p>
+<p><strong>SSE (Security Service Edge)</strong> is the security half of
+SASE: SWG, CASB and ZTNA (plus often DLP, FWaaS, DEM). Organizations can
+buy SSE alone and keep their existing SD-WAN, then integrate them.</p>
+<p>Zscaler is an SSE leader (ZIA, ZPA, ZDX, data protection) and
+integrates with SD-WAN vendors (Cisco, Fortinet, Silver Peak/HPE Aruba,
+Versa, VMware and others) with automated tunnels or API-driven
+provisioning.</p>
+<figure>
+<img src="../assets/img/zscaler-fig5.webp"
+alt="Figure 5: SASE combines SD-WAN with the cloud security service edge." />
+<figcaption aria-hidden="true">Figure 5: SASE combines SD-WAN with the
+cloud security service edge.</figcaption>
+</figure>
+<h3
+id="q12-why-is-zero-trust-not-the-same-as-no-trust-what-is-a-trust-score">Q12:
+Why is Zero Trust not the same as 'no trust'? What is a trust
+score?</h3>
+<p>Zero Trust does not mean nothing is trusted; it means trust is
+<strong>earned, narrow, temporary and</strong>
+<strong>re-evaluated</strong>. A trust or risk score combines signals
+(identity assurance, device posture, behaviour, location, threat intel)
+into a decision input. Access is not binary: policy can allow, allow
+with isolation, require step-up MFA, or deny, and the decision changes
+if the score changes mid-session.</p>
+<figure>
+<img src="../assets/img/zscaler-fig6.webp"
+alt="Figure 6: Continuous verification: authenticate, assess, authorize, monitor, adapt." />
+<figcaption aria-hidden="true">Figure 6: Continuous verification:
+authenticate, assess, authorize, monitor, adapt.</figcaption>
+</figure>
+<h3 id="q13-how-would-you-roll-out-zero-trust-in-a-phased-approach">Q13:
+How would you roll out Zero Trust in a phased approach?</h3>
+<ol type="1">
+<li><p><strong>Define the protect surface:</strong> critical data, apps,
+assets and services (not the whole attack surface).</p></li>
+<li><p><strong>Map flows:</strong> who accesses what, from where, over
+which protocols.</p></li>
+<li><p><strong>Strengthen identity:</strong> SSO + MFA everywhere, clean
+up groups, enable SCIM.</p></li>
+<li><p><strong>Replace VPN for private apps</strong> with ZTNA, starting
+with a pilot group and monitor mode.</p></li>
+<li><p><strong>Secure internet and SaaS access</strong> with an inline
+proxy, TLS inspection and DLP.</p></li>
+<li><p><strong>Segment workloads and east-west
+traffic.</strong></p></li>
+<li><p><strong>Monitor and automate:</strong> SIEM/SOAR, continuous
+posture, adaptive policy.</p></li>
+<li><p><strong>Measure:</strong> reduced VPN usage, reduced exposed
+ports, mean time to contain, policy coverage.</p></li>
+</ol>
+<h3 id="q14-explain-the-zscaler-zero-trust-exchange-architecture.">Q14:
+Explain the Zscaler Zero Trust Exchange architecture.</h3>
+<p>The Zero Trust Exchange (ZTE) is Zscaler's cloud platform that sits
+between users/devices/workloads and the applications they access. It
+terminates connections, verifies identity and context, applies policy
+and then connects the user to the app, so the network is never
+trusted.</p>
+<p>Main building blocks:</p>
+<ul>
+<li><strong>ZIA (Zscaler Internet Access):</strong> secure web gateway,
+cloud firewall, DNS security, IPS, sandbox, CASB, DLP, browser
+isolation.</li>
+<li><strong>ZPA (Zscaler Private Access):</strong> ZTNA for private
+applications in data centres and clouds.</li>
+<li><strong>ZDX (Zscaler Digital Experience):</strong> end-to-end
+performance monitoring.</li>
+<li><strong>Data protection, workload and branch connectivity</strong>
+(Cloud Connector, Branch Connector) and risk/analytics modules.</li>
+</ul>
+<p>Traffic is steered to the nearest Service Edge in Zscaler's global
+data centres; policy follows the user wherever they connect.</p>
+<figure>
+<img src="../assets/img/zscaler-fig7.webp"
+alt="Figure 7: Zero Trust Exchange: policy applied between every user/workload and every app." />
+<figcaption aria-hidden="true">Figure 7: Zero Trust Exchange: policy
+applied between every user/workload and every app.</figcaption>
+</figure>
+<h3
+id="q15-what-are-the-main-zscaler-components-and-what-does-each-do">Q15:
+What are the main Zscaler components and what does each do?</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Component</th>
+<th>Function</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Central Authority (CA)</td>
+<td>Control plane: holds configuration, policy, distributes it to all
+nodes, manages security updates.</td>
+</tr>
+<tr class="even">
+<td>ZIA Public Service Edge</td>
+<td>Data plane proxy/firewall that inspects user traffic (formerly
+ZEN).</td>
+</tr>
+<tr class="odd">
+<td>ZIA Private Service Edge</td>
+<td>Optional on-prem or private-cloud Service Edge for local
+inspection.</td>
+</tr>
+<tr class="even">
+<td>ZPA Public Service Edge</td>
+<td>Cloud broker that stitches client and connector tunnels.</td>
+</tr>
+<tr class="odd">
+<td>ZPA Private Service Edge</td>
+<td>On-prem broker for local, low-latency access to private apps.</td>
+</tr>
+<tr class="even">
+<td>App Connector</td>
+<td>Lightweight VM/container near the app that makes outbound
+connections to ZPA.</td>
+</tr>
+<tr class="odd">
+<td>Zscaler Client Connector</td>
+<td>Endpoint agent (Windows, macOS, Linux, iOS, Android) that tunnels
+traffic.</td>
+</tr>
+<tr class="even">
+<td>Branch Connector / Cloud Connector</td>
+<td>Appliances/VMs that forward branch or workload traffic.</td>
+</tr>
+<tr class="odd">
+<td>NSS / Cloud NSS</td>
+<td>Log streaming to SIEM.</td>
+</tr>
+<tr class="even">
+<td>Nanolog</td>
+<td>Zscaler's transaction logging cluster.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q16-what-is-the-difference-between-zia-and-zpa">Q16: What is the
+difference between ZIA and ZPA?</h3>
+<p><strong>ZIA</strong> secures user access to the <strong>internet and
+SaaS</strong> (outbound web traffic): it is an inline proxy and firewall
+with TLS inspection, threat prevention, URL/cloud app control and
+DLP.</p>
+<p><strong>ZPA</strong> gives users access to <strong>private
+applications</strong> (in a data centre, IaaS or colo) through zero
+trust network access, replacing VPN; the app is never exposed.</p>
+<p>Both use the Zscaler Client Connector and share identity. A single
+Client Connector can carry Z-Tunnel traffic to ZIA and microtunnels to
+ZPA at the same time.</p>
+<h3 id="q17-what-is-z-tunnel-1.0-versus-z-tunnel-2.0">Q17: What is
+Z-Tunnel 1.0 versus Z-Tunnel 2.0?</h3>
+<ul>
+<li><strong>Z-Tunnel 1.0:</strong> HTTP CONNECT-style proxy tunnel;
+forwards web (ports 80/443) traffic only and relies on a PAC/proxy
+mechanism. Non-web traffic is not tunnelled.</li>
+<li><strong>Z-Tunnel 2.0:</strong> a full tunnel that carries all ports
+and protocols (TCP, UDP, ICMP) over DTLS (with TLS fallback) to the
+nearest Service Edge, so the Zscaler firewall and IPS can inspect
+non-web traffic too and the client does not depend on PAC.</li>
+</ul>
+<p>Z-Tunnel 2.0 is the modern default. Trade-off: it needs the right
+ports (UDP 443 for DTLS) and a firewall that allows it; the client falls
+back to TLS when DTLS is blocked.</p>
+<h3 id="q18-what-are-the-traffic-forwarding-methods-for-zia">Q18: What
+are the traffic forwarding methods for ZIA?</h3>
+<ul>
+<li><strong>Zscaler Client Connector (Z-Tunnel 1.0/2.0):</strong>
+user/device level, best for roaming users.</li>
+<li><strong>PAC file or explicit proxy:</strong> browser-level
+forwarding to a Zscaler gateway; simple but only covers proxy-aware
+apps.</li>
+<li><strong>GRE tunnels:</strong> from branch routers/firewalls to a
+Public Service Edge; lower overhead, supports high throughput (about 1
+Gbps per tunnel in typical guidance), needs a static public IP and
+tunnel keepalives.</li>
+<li><strong>IPsec tunnels:</strong> when encryption or dynamic IPs/FQDN
+identities are needed; lower throughput per tunnel than GRE.</li>
+<li><strong>Branch Connector:</strong> appliance that automates tunnel
+creation and local policy.</li>
+<li><strong>Cloud Connector:</strong> for workload-to-internet traffic
+in AWS/Azure/GCP.</li>
+<li><strong>Source IP anchoring/ZPA</strong> for IP-restricted
+SaaS.</li>
+</ul>
+<p>Choose by device type (managed endpoint, router, workload), required
+throughput and how traffic identity (user vs location) should be
+applied.</p>
+<figure>
+<img src="../assets/img/zscaler-fig8.webp"
+alt="Figure 8: How different traffic sources reach the nearest ZIA Service Edge." />
+<figcaption aria-hidden="true">Figure 8: How different traffic sources
+reach the nearest ZIA Service Edge.</figcaption>
+</figure>
+<h3 id="q19-what-is-a-location-in-zscaler-and-why-does-it-matter">Q19:
+What is a Location in Zscaler and why does it matter?</h3>
+<p>A <strong>Location</strong> represents a traffic source (an office, a
+data centre, or a group of roaming users) defined by its public gateway
+IP, VPN credentials (FQDN/PSK) or both. Policies, bandwidth control,
+authentication settings and reporting can all be applied per
+location.</p>
+<p><strong>Sub-locations</strong> carve a location into segments (e.g.
+guest Wi-Fi vs corporate) by internal IP range, so different policy and
+auth requirements apply. There are default groups such as Road Warrior
+(roaming Client Connector users) and Corporate user traffic. Without a
+location, Zscaler cannot identify the source of IP-based tunnels and
+will drop or tag the traffic as unknown.</p>
+<h3 id="q20-how-do-users-authenticate-to-zia">Q20: How do users
+authenticate to ZIA?</h3>
+<p>ZIA supports multiple methods, often combined:</p>
+<ul>
+<li><strong>SAML 2.0 SSO</strong> with an IdP (Entra ID, Okta, Ping):
+most common; the user is redirected to the IdP and gets a Zscaler
+cookie.</li>
+<li><strong>SCIM/LDAP/ADFS provisioning</strong> for users and
+groups.</li>
+<li><strong>Kerberos</strong> for transparent authentication in domain
+environments.</li>
+<li><strong>Surrogate IP:</strong> after one authentication the IP is
+mapped to the user for a configured time, used for non-browser traffic
+and devices that cannot authenticate.</li>
+<li><strong>Client Connector</strong> presents the user identity
+automatically, so no browser redirect is needed.</li>
+<li><strong>Hosted DB / guest</strong> and <strong>form-based
+auth</strong> for unmanaged guests.</li>
+</ul>
+<p>Unauthenticated traffic can be allowed by location (e.g. IoT) or
+blocked.</p>
+<h3
+id="q21-how-does-ssltls-inspection-work-in-zia-and-what-are-the-operational-considerations">Q21:
+How does SSL/TLS inspection work in ZIA and what are the operational
+considerations?</h3>
+<p>ZIA acts as a TLS proxy: the client sees a certificate minted on the
+fly and signed by a CA it trusts (Zscaler default or your own
+intermediate), while Zscaler opens a second TLS session to the real
+server and validates its certificate. Plaintext is inspected for
+malware, DLP, URL and cloud app policy, then re-encrypted.</p>
+<p>Operational considerations:</p>
+<ul>
+<li>Deploy the root/intermediate CA to all endpoints (GPO, MDM) and to
+non-browser trust stores (Java, Python, Git, curl).</li>
+<li>Build <strong>bypass rules</strong> for apps that use certificate
+pinning, mutual TLS, or categories with privacy/legal requirements
+(health, banking).</li>
+<li>Block or warn on untrusted server certificates and old TLS
+versions.</li>
+<li>Plan for TLS 1.3 and QUIC (block QUIC UDP/443 to force fallback to
+inspectable TCP).</li>
+<li>Monitor performance and bypass logs; exempt rather than disable when
+troubleshooting.</li>
+</ul>
+<figure>
+<img src="../assets/img/zscaler-fig9.webp"
+alt="Figure 9: TLS proxying: two sessions with inspection in the middle." />
+<figcaption aria-hidden="true">Figure 9: TLS proxying: two sessions with
+inspection in the middle.</figcaption>
+</figure>
+<h3 id="q22-what-threat-protection-capabilities-does-zia-provide">Q22:
+What threat protection capabilities does ZIA provide?</h3>
+<ul>
+<li><strong>Advanced Threat Protection (ATP):</strong> blocks known
+malicious URLs, botnet command-and-control, phishing, cross-site
+scripting and risky content.</li>
+<li><strong>Antivirus/anti-spyware</strong> inline scanning.</li>
+<li><strong>Cloud Sandbox:</strong> unknown files are detonated;
+patient-zero protection can hold the file until a verdict arrives.</li>
+<li><strong>Cloud IPS and Cloud Firewall:</strong> signature-based IPS
+with full port/protocol visibility.</li>
+<li><strong>DNS security:</strong> DNS filtering, DNS tunnelling
+detection, DoH controls.</li>
+<li><strong>Browser isolation (Cloud Browser Isolation):</strong>
+renders risky or uncategorized sites in a remote container and streams
+pixels.</li>
+<li><strong>AI/ML classifiers</strong> and threat intelligence from
+ThreatLabz.</li>
+</ul>
+<figure>
+<img src="../assets/img/zscaler-fig10.webp"
+alt="Figure 10: Conceptual single-pass inspection pipeline in ZIA." />
+<figcaption aria-hidden="true">Figure 10: Conceptual single-pass
+inspection pipeline in ZIA.</figcaption>
+</figure>
+<h3
+id="q23-what-is-zscaler-cloud-browser-isolation-and-when-would-you-use-it">Q23:
+What is Zscaler Cloud Browser Isolation and when would you use it?</h3>
+<p>Cloud Browser Isolation renders web content in a disposable container
+in the cloud and sends only safe pixel streams to the user. Malicious
+code never reaches the endpoint.</p>
+<p>Use cases: uncategorized/risky sites, high-risk users (executives,
+finance), unmanaged or BYOD access to SaaS and private apps (with
+copy/paste, upload/download and print restrictions), and preventing data
+exfiltration through web apps. In ZIA it is applied through isolation
+policy; in ZPA through an isolation policy for browser access.</p>
+<h3 id="q24-explain-zscaler-dlp-and-casb-capabilities.">Q24: Explain
+Zscaler DLP and CASB capabilities.</h3>
+<p><strong>DLP:</strong> inline inspection of web uploads, SaaS traffic
+and email content against dictionaries (PCI, PII, custom), engines
+(regex, EDM exact data match, IDM indexed document match, OCR for
+images). Actions are allow, block, quarantine, notify or require
+justification. Data can be inspected in-transit; Zscaler also offers
+endpoint DLP.</p>
+<p><strong>CASB:</strong> inline (via ZIA) controls tenant restrictions
+and activity-level control (e.g. allow view, block upload to personal
+OneDrive) plus <strong>out-of-band (API)</strong> scanning of SaaS data
+at rest (Microsoft 365, Google Workspace, Box, Salesforce) for
+oversharing, malware and compliance, with shadow IT discovery.</p>
+<h3 id="q25-how-does-zscaler-enforce-tenant-restrictions-for-saas">Q25:
+How does Zscaler enforce tenant restrictions for SaaS?</h3>
+<p>ZIA inserts tenant-restriction headers (for Microsoft 365, Google
+Workspace, Slack, Dropbox and others) into requests going to the SaaS
+provider. The provider then only permits sign-in to the corporate tenant
+and rejects personal or other tenants. This prevents data from being
+copied to personal accounts from managed devices. It needs TLS
+inspection for the SaaS domains so the header can be injected.</p>
+<h3 id="q26-what-is-zdx-and-how-does-it-work">Q26: What is ZDX and how
+does it work?</h3>
+<p>Zscaler Digital Experience (ZDX) measures the user's real application
+experience by probing the entire path. The Client Connector runs
+<strong>web probes</strong> (HTTP timings: DNS, TCP connect, TLS, time
+to first byte, fetch) and <strong>Cloud Path probes</strong> (hop-by-hop
+latency/loss from device through ISP, Zscaler edge and to the app), plus
+device metrics (CPU, memory, Wi-Fi signal).</p>
+<p>A <strong>ZDX score (0-100)</strong> aggregates this per user,
+application and location; scores below roughly 34 are Poor, up to about
+65 Okay, above that Good. Correlated drill-down separates device, local
+network, ISP, Zscaler or application issues, which speeds helpdesk
+triage and reduces blame-shifting. ZDX also supports synthetic probes,
+alerts and call quality for Teams/Zoom.</p>
+<figure>
+<img src="../assets/img/zscaler-fig11.webp"
+alt="Figure 11: ZDX probes each hop between device and application." />
+<figcaption aria-hidden="true">Figure 11: ZDX probes each hop between
+device and application.</figcaption>
+</figure>
+<h3 id="q27-walk-through-how-a-zpa-connection-is-established.">Q27: Walk
+through how a ZPA connection is established.</h3>
+<ol type="1">
+<li>The <strong>App Connector</strong> (near the app) makes an outbound
+TLS connection to the ZPA cloud and stays</li>
+</ol>
+<p>connected; no inbound firewall rule is required.</p>
+<ol start="2" type="1">
+<li><p>The user's <strong>Client Connector</strong> authenticates
+through the IdP (SAML) and reports device posture.</p></li>
+<li><p>When the user requests an app, the client sends the request to
+the ZPA <strong>Central Authority</strong>/Service</p></li>
+</ol>
+<p>Edge, which evaluates access policy and selects the best Service Edge
+and App Connector (by location, health, latency).</p>
+<ol start="4" type="1">
+<li><p>The client opens a mutual-TLS connection to the chosen
+<strong>Service Edge (broker)</strong>.</p></li>
+<li><p>The broker tells the Connector, which connects to the
+app.</p></li>
+<li><p>The broker <strong>stitches</strong> the client and connector
+tunnels into an end-to-end <strong>microtunnel</strong> per
+application.</p></li>
+</ol>
+<p>The user never gets an IP route to the network, and the app is never
+exposed on the internet.</p>
+<figure>
+<img src="../assets/img/zscaler-fig12.webp"
+alt="Figure 12: ZPA connection sequence: both sides dial out and the broker stitches them." />
+<figcaption aria-hidden="true">Figure 12: ZPA connection sequence: both
+sides dial out and the broker stitches them.</figcaption>
+</figure>
+<h3 id="q28-what-are-the-main-zpa-configuration-objects">Q28: What are
+the main ZPA configuration objects?</h3>
+<ul>
+<li><strong>Application Segment:</strong> the app definition:
+FQDNs/IPs/wildcards, ports and protocol (TCP/UDP).</li>
+<li><strong>Segment Group:</strong> logical collection of application
+segments used in policy.</li>
+<li><strong>Server Group:</strong> links application segments to App
+Connector Groups (and optionally to dynamic discovery).</li>
+<li><strong>App Connector Group:</strong> connectors placed together (a
+site/VPC); can have location, version and upgrade settings.</li>
+<li><strong>Access Policy:</strong> who (IdP users/groups, SAML
+attributes, SCIM), what (segments), conditions (posture, trusted
+network, country, client type) and action (allow, deny).</li>
+<li><strong>Timeout, Client Forwarding, Isolation and Inspection
+policies</strong> (see below).</li>
+<li><strong>Provisioning key:</strong> used to enroll connectors.</li>
+</ul>
+<figure>
+<img src="../assets/img/zscaler-fig13.webp"
+alt="Figure 13: ZPA configuration chain from application segment to connector group." />
+<figcaption aria-hidden="true">Figure 13: ZPA configuration chain from
+application segment to connector group.</figcaption>
+</figure>
+<h3 id="q29-how-does-zpa-handle-dns-and-what-are-synthetic-ips">Q29: How
+does ZPA handle DNS and what are synthetic IPs?</h3>
+<p>For an application segment defined by FQDN, the Client Connector
+intercepts the DNS query and returns a <strong>synthetic IP</strong>
+from a reserved range (by default 100.64.0.0/10) so the OS sends the
+traffic into the tunnel. The real name resolution is done by the
+<strong>App Connector</strong> inside the private network using the
+corporate DNS, so internal-only names resolve correctly and the DNS
+answer is never exposed externally.</p>
+<p>Implications: wildcard segments need care, split DNS conflicts with
+local resolvers must be avoided, and apps that hard-code IPs need
+IP-based segments (or IP-to-FQDN mapping). Check that the synthetic
+range does not overlap with local networks.</p>
+<h3 id="q30-what-is-the-zpa-client-forwarding-policy">Q30: What is the
+ZPA Client Forwarding Policy?</h3>
+<p>It decides how the Client Connector treats traffic from the user
+device:</p>
+<ul>
+<li><strong>Bypass ZPA:</strong> send directly (used when the user is on
+the corporate network and has a direct path).</li>
+<li><strong>Only forward allowed applications:</strong> tunnel only
+traffic for app segments the user has access to.</li>
+<li><strong>Forward all:</strong> capture all matching traffic for ZPA
+evaluation.</li>
+</ul>
+<p>It is commonly combined with <strong>Trusted Networks</strong> so
+on-prem users go directly to local apps while remote users go through
+ZPA, and with the <strong>Private Service Edge</strong> for local
+brokering.</p>
+<h3 id="q31-what-is-the-zpa-timeout-policy">Q31: What is the ZPA Timeout
+Policy?</h3>
+<p>Timeout policy controls <strong>session reauthentication</strong>
+(how often the user must re-authenticate to reach an app) and
+<strong>idle timeout</strong> (how long an idle microtunnel stays open).
+Examples: re-authenticate every 10 hours for general apps but every 30
+minutes for admin tools; drop idle connections after 20 minutes. It is a
+key control for continuous verification and for limiting a stolen
+session.</p>
+<h3
+id="q32-what-is-the-difference-between-zpa-public-service-edge-and-private-service-edge">Q32:
+What is the difference between ZPA Public Service Edge and Private
+Service Edge?</h3>
+<p>The <strong>Public Service Edge</strong> is Zscaler's cloud broker;
+traffic from remote users goes to the nearest one. The <strong>Private
+Service Edge</strong> is deployed on-prem or in a private cloud and
+brokers connections locally for users in the same site (and optionally
+remote users), so the traffic between the client and connector does not
+leave the site. Use it for latency-sensitive apps, data-residency needs
+and branch users who would otherwise hairpin through the cloud. If it is
+unavailable, the client can fail over to the public edge.</p>
+<h3
+id="q33-what-is-zpa-browser-access-and-privileged-remote-access-pra">Q33:
+What is ZPA Browser Access and Privileged Remote Access (PRA)?</h3>
+<p><strong>Browser Access</strong> lets users reach web applications
+through a browser without installing the Client Connector, using a
+vanity domain and a Zscaler-hosted login; useful for contractors,
+partners and BYOD. It can be combined with isolation.</p>
+<p><strong>Privileged Remote Access</strong> provides clientless,
+brokered RDP, SSH and VNC to servers for admins and third parties, with
+session recording, credential vaulting/injection, just-in-time approval
+and shared sessions, replacing jump hosts and PAM VPN access.</p>
+<h3 id="q34-what-is-zpa-appprotection-inspection-policy">Q34: What is
+ZPA AppProtection (Inspection policy)?</h3>
+<p>AppProtection inspects ZPA application traffic inline for web attacks
+(OWASP Top 10 style: SQL injection, XSS, command injection, protocol
+violations) using predefined and custom controls, with actions Pass,
+Block or Redirect. It protects internal web apps from compromised or
+malicious authenticated users and from unpatched vulnerabilities.
+Requires TLS inspection for the app traffic (a certificate for the app
+domain).</p>
+<h3
+id="q35-how-do-you-troubleshoot-a-user-who-cannot-reach-a-zpa-application">Q35:
+How do you troubleshoot a user who cannot reach a ZPA application?</h3>
+<p>Work from the user outward:</p>
+<ol type="1">
+<li><strong>Client Connector:</strong> is it signed in, ZPA service
+'Connected', correct app profile, posture compliant?</li>
+</ol>
+<p>Review the client logs and ZPA tray status.</p>
+<ol start="2" type="1">
+<li><strong>Policy:</strong> use ZPA user-activity/diagnostics to see
+which access policy matched (or 'no policy matched')</li>
+</ol>
+<p>and whether a posture/SAML condition failed.</p>
+<ol start="3" type="1">
+<li><p><strong>App segment:</strong> correct FQDN/IP and port? Overlap
+or precedence with another segment?</p></li>
+<li><p><strong>DNS:</strong> does the synthetic IP resolve and can the
+connector resolve the real name?</p></li>
+<li><p><strong>App Connector:</strong> healthy, enrolled, latest
+version, outbound 443 to ZPA allowed, can reach app IP/port</p></li>
+</ol>
+<p>(test with telnet/curl from the connector).</p>
+<ol start="6" type="1">
+<li><p><strong>Network:</strong> firewall/proxy in front of the
+connector, MTU, UDP blocked.</p></li>
+<li><p><strong>Logs:</strong> ZPA User Status, User Activity and App
+Connector logs (via LSS) show the failure reason (e.g. no</p></li>
+</ol>
+<p>connector available, connection refused, policy deny).</p>
+<h3
+id="q36-how-do-you-design-app-connector-high-availability-and-sizing">Q36:
+How do you design App Connector high availability and sizing?</h3>
+<p>Deploy <strong>at least two App Connectors per group</strong> in each
+site/VPC, spread across availability zones. ZPA load-balances and fails
+over automatically since all connectors in a group are active. Size by
+concurrent connections and throughput (vendor sizing guidance depends on
+VM size and traffic mix; scale out rather than up). Place connectors
+with low latency to the app and DNS servers, keep them on the latest
+version with auto-upgrade windows, and use separate connector groups for
+different environments (prod, dev, DMZ) to limit blast radius.</p>
+<h3
+id="q37-how-does-zpa-differ-from-legacy-vpn-in-terms-of-security-and-performance">Q37:
+How does ZPA differ from legacy VPN in terms of security and
+performance?</h3>
+<p><strong>Security:</strong> no inbound ports or public IP for apps,
+per-app authorization, mutual TLS, device posture, no lateral movement,
+and traffic is inspectable. <strong>Performance:</strong> users connect
+to the nearest of Zscaler's global edges and the cloud picks an
+efficient path to the connector instead of hairpinning through a central
+VPN concentrator; capacity scales elastically.
+<strong>Operations:</strong> policy is centralized, no VPN client
+profile and concentrator licensing per site.</p>
+<h3 id="q38-what-is-zscaler-source-ip-anchoring">Q38: What is Zscaler
+Source IP Anchoring?</h3>
+<p>Some SaaS and partner services only accept traffic from a fixed
+corporate IP. <strong>Source IP Anchoring</strong> routes selected ZIA
+traffic through ZPA to an App Connector at a site with a known egress
+IP, so the destination sees the corporate address. It lets you keep IP
+allow-listing for those apps while users are remote, without sending all
+traffic through the data centre.</p>
+<h3
+id="q39-what-are-the-typical-zscaler-deployment-steps-for-a-new-organization">Q39:
+What are the typical Zscaler deployment steps for a new
+organization?</h3>
+<ol type="1">
+<li><p>Provision the tenant and configure
+<strong>authentication</strong> (SAML IdP, SCIM provisioning for
+users/groups).</p></li>
+<li><p>Create <strong>locations</strong> and traffic forwarding
+(GRE/IPsec/Branch Connector for sites; Client Connector for</p></li>
+</ol>
+<p>users).</p>
+<ol start="3" type="1">
+<li>Build baseline <strong>policies</strong>: SSL inspection (with
+bypass list), URL/cloud app control, firewall, ATP, sandbox,</li>
+</ol>
+<p>DNS, DLP in monitor mode first.</p>
+<ol start="4" type="1">
+<li>Roll out <strong>Client Connector</strong> via MDM/GPO with app
+profiles, trusted networks and fail-open/fail-closed</li>
+</ol>
+<p>settings.</p>
+<ol start="5" type="1">
+<li><p>Define <strong>ZPA</strong> segments, connector groups and access
+policy in phases; run pilot, then retire VPN.</p></li>
+<li><p>Enable <strong>logging</strong> to SIEM (Cloud NSS), set up ZDX
+probes, alerts and dashboards.</p></li>
+<li><p>Tune, move from monitor to block, and document break-glass
+procedures.</p></li>
+</ol>
+<h3
+id="q40-what-is-the-difference-between-zscaler-fail-open-and-fail-closed-for-client-connector">Q40:
+What is the difference between Zscaler fail-open and fail-closed for
+Client Connector?</h3>
+<p>When the client cannot reach Zscaler (captive portal, tunnel failure,
+service outage):</p>
+<ul>
+<li><strong>Fail-open:</strong> the client allows traffic to go direct
+to the internet, favouring availability, but traffic is
+unprotected.</li>
+<li><strong>Fail-closed:</strong> the client blocks traffic until the
+tunnel is restored (with options such as captive portal grace time or
+allowing specific hosts), favouring security.</li>
+</ul>
+<p>Choose per user group: fail-closed for high-risk or regulated users,
+fail-open for general productivity with short timeouts; combine with an
+exception for captive portal and a policy to restore protection
+quickly.</p>
+<h3 id="q41-what-are-trusted-networks-in-client-connector">Q41: What are
+Trusted Networks in Client Connector?</h3>
+<p>Trusted Network criteria (DNS server, DNS search domain, network
+adapter subnet, default gateway, public SSID, or a hostname-to-IP
+resolution) let the client detect that it is on the corporate network.
+Based on this, app profiles can behave differently: for example use a
+direct path, switch the tunnel mode, or bypass ZPA for local apps.
+Combine multiple criteria to reduce spoofing risk.</p>
+<h3 id="q42-how-would-you-secure-iot-and-ot-devices-with-zscaler">Q42:
+How would you secure IoT and OT devices with Zscaler?</h3>
+<p>Agents cannot run on IoT/OT. Use <strong>Branch Connector or tunnels
+from the site</strong> for traffic inspection, <strong>device discovery
+and classification</strong> (Zscaler IoT) to identify and profile
+devices, then <strong>segment by</strong> <strong>device type</strong>
+with policy (only allowed cloud destinations and protocols), block risky
+internet categories, and use <strong>ZPA with a connector or Privileged
+Remote Access</strong> for vendor/admin access to OT instead of VPN.
+Zero Trust Segmentation (from Airgap Networks) addresses east-west
+control inside the plant/campus network.</p>
+<h3
+id="q43-what-is-zscaler-workload-communications-and-how-is-it-different-from-user-traffic">Q43:
+What is Zscaler Workload Communications and how is it different from
+user traffic?</h3>
+<p>Workload traffic (VM/container to internet or between clouds) cannot
+authenticate like a user, so identity is based on the
+<strong>workload</strong> (cloud metadata, tags, VPC). A <strong>Cloud
+Connector</strong> in the VPC/VNet sends outbound internet traffic to
+ZIA for inspection and enables secure workload-to-workload,
+cloud-to-cloud and on-prem-to-cloud connectivity through ZPA-style
+microtunnels, avoiding VPN meshes and open inbound security groups.
+Policy is attached to workload groups rather than IP addresses.</p>
+<h3 id="q44-what-is-zscaler-risk360-and-posture-control">Q44: What is
+Zscaler Risk360 and Posture Control?</h3>
+<p><strong>Risk360</strong> quantifies cyber risk by combining Zscaler
+telemetry and external data into a score across the attack kill chain
+(external attack surface, compromise, lateral propagation, data loss),
+with financial exposure modelling and board-ready reporting and
+recommended mitigations.</p>
+<p><strong>Posture Control (CNAPP)</strong> covers cloud security
+posture management, workload and container vulnerability scanning, IaC
+scanning, entitlement/CIEM analysis and data security posture in AWS,
+Azure and GCP, with risk correlation. Product names and packaging
+evolve, so always verify against current Zscaler documentation.</p>
+<h3 id="q45-how-does-zscaler-integrate-with-sd-wan">Q45: How does
+Zscaler integrate with SD-WAN?</h3>
+<p>Typical integration patterns:</p>
+<ul>
+<li><strong>Automated IPsec/GRE tunnels</strong> created by the SD-WAN
+controller (Cisco Catalyst SD-WAN, Fortinet, Versa, HPE Aruba,
+VMware/Broadcom, Palo Alto Prisma SD-WAN and others) using Zscaler APIs,
+with primary/secondary tunnels to nearby Service Edges.</li>
+<li><strong>Zscaler Branch Connector</strong> deployed in place of or
+alongside the SD-WAN edge for local breakout.</li>
+<li>Traffic steering rules: send internet/SaaS to ZIA, keep private
+traffic on SD-WAN underlay, and use ZPA for user-to-app.</li>
+</ul>
+<p>Design points: tunnel health checks and failover, MTU/MSS (IPsec/GRE
+overhead), source IP identification via location, and bandwidth control
+per location.</p>
+<h3
+id="q46-how-do-you-handle-mtu-and-mss-issues-with-zscaler-tunnels">Q46:
+How do you handle MTU and MSS issues with Zscaler tunnels?</h3>
+<p>GRE and IPsec add overhead (GRE about 24 bytes; IPsec ESP more,
+varying with algorithm and NAT-T). Without adjustment, large packets are
+fragmented or dropped (often seen as hanging web pages or stalled
+uploads). Solutions: set tunnel interface MTU around 1400 on the branch
+device, clamp TCP MSS (e.g. 1360), allow ICMP 'fragmentation needed'
+messages, and prefer Z-Tunnel 2.0 for endpoints, where the client
+adjusts MTU itself.</p>
+<h3
+id="q47-what-logging-and-siem-integration-options-does-zscaler-provide">Q47:
+What logging and SIEM integration options does Zscaler provide?</h3>
+<ul>
+<li><strong>Nanolog Streaming Service (NSS):</strong> on-prem VM
+streaming web, firewall, DNS and other logs to SIEM over TCP in
+configurable formats.</li>
+<li><strong>Cloud NSS:</strong> cloud-to-cloud streaming over HTTPS to
+Splunk, Microsoft Sentinel, Datadog, Google SecOps, Sumo Logic and
+others without VMs.</li>
+<li><strong>Log Streaming Service (LSS)</strong> for ZPA user, app and
+connector logs.</li>
+<li><strong>APIs</strong> for configuration automation and event
+retrieval, and the Terraform provider for infrastructure as code.</li>
+</ul>
+<p>Retention of full logs is limited in the console, so stream to SIEM
+for investigation and compliance.</p>
+<h3 id="q48-how-can-zscaler-configuration-be-automated">Q48: How can
+Zscaler configuration be automated?</h3>
+<p>Use the <strong>OneAPI / ZIA and ZPA REST APIs</strong> (OAuth 2.0
+client credentials) and the <strong>Terraform provider</strong>
+(zscaler/zia, zscaler/zpa) to manage locations, rule sets, application
+segments and policies as code, with change review in Git and drift
+detection. Keep an activation step in mind: ZIA changes are staged and
+must be activated. Use separate tenants or tagging for dev/test and
+require approval workflows for policy changes.</p>
+<h3
+id="q49-what-are-the-common-reasons-a-website-breaks-with-zscaler-and-how-do-you-troubleshoot-it">Q49:
+What are the common reasons a website breaks with Zscaler and how do you
+troubleshoot it?</h3>
+<ul>
+<li><strong>SSL inspection:</strong> pinned certificates, mutual TLS,
+unsupported ciphers; fix with an inspection bypass or by trusting the
+CA.</li>
+<li><strong>URL/cloud app rule blocking</strong> a dependency domain;
+check the Web Insights log for the blocked URL and rule name.</li>
+<li><strong>Authentication loop</strong> for non-browser or IP-based
+sessions; use surrogate IP or bypass authentication for that app.</li>
+<li><strong>Sandbox hold</strong> on downloaded files; check sandbox
+policy and file types.</li>
+<li><strong>Firewall/IPS</strong> blocking a port or signature;
+<strong>QUIC</strong> not falling back.</li>
+<li><strong>IP reputation / geo restrictions</strong> where the site
+rejects Zscaler egress IPs; use Source IP Anchoring or a dedicated
+egress IP.</li>
+</ul>
+<p>Method: reproduce, review insights logs by user, use the browser's
+developer tools, then test with a temporary bypass to confirm the
+cause.</p>
+<h3
+id="q50-how-would-you-migrate-from-an-on-prem-proxy-and-vpn-to-zscaler-with-minimal-disruption">Q50:
+How would you migrate from an on-prem proxy and VPN to Zscaler with
+minimal disruption?</h3>
+<p>Run both in parallel and migrate in waves: pilot IT group first;
+mirror policies from the legacy proxy (URL categories, exceptions);
+deploy Client Connector in monitor-only or log-only mode; validate SSL
+inspection with a broad bypass list then shrink it; migrate private apps
+to ZPA application by application using a discovery tool (ZPA app
+discovery) and keep VPN as fallback; communicate to users, train the
+helpdesk with a runbook; define rollback per wave; decommission VPN only
+when usage reaches zero and logs confirm no remaining flows.</p>
+<h3
+id="q51-what-are-the-latest-trends-in-the-zero-trust-and-sse-market-that-a-candidate-should-know">Q51:
+What are the latest trends in the Zero Trust and SSE market that a
+candidate should know?</h3>
+<ul>
+<li><strong>AI-powered security operations:</strong> AI/ML for detection
+and policy recommendations; AI assistants in consoles.</li>
+<li><strong>Securing generative AI usage:</strong> shadow-AI discovery,
+prompt/response DLP, controls for sanctioned vs unsanctioned AI apps,
+and protection for AI models and agents (the vendor space has seen
+acquisitions here).</li>
+<li><strong>Convergence of SSE with managed detection and response
+(MDR)</strong> and data security (DSPM).</li>
+<li><strong>Identity-first security</strong> and ITDR (identity threat
+detection and response), passkeys.</li>
+<li><strong>Zero Trust for branch, OT and workloads</strong>
+(segmentation without agents).</li>
+<li><strong>Digital experience as a security/operations tool</strong>,
+tying ZDX with SOC.</li>
+<li><strong>Post-quantum readiness</strong> and TLS 1.3/ECH impacts on
+inspection.</li>
+<li><strong>Single-vendor SASE</strong> vs best-of-breed
+integration.</li>
+</ul>
+<p>Be ready to give an opinion with evidence from your own experience
+rather than listing buzzwords.</p>
+<h3
+id="q52-how-does-encrypted-clienthello-ech-and-tls-1.3-affect-inspection-in-a-zero-trust-proxy">Q52:
+How does encrypted ClientHello (ECH) and TLS 1.3 affect inspection in a
+Zero Trust proxy?</h3>
+<p>TLS 1.3 encrypts more of the handshake (certificates), so passive
+devices lose visibility; an inline TLS proxy that terminates the session
+still works because it is a legitimate endpoint. <strong>ECH</strong>
+hides the SNI, which many filters rely on; proxies handle it by
+controlling DNS (blocking HTTPS/SVCB ECH records or resolving DNS
+themselves), by terminating TLS, or by blocking ECH-using destinations.
+For endpoints, forcing DNS through the Zero Trust platform and blocking
+DoH to unmanaged resolvers keeps policy enforceable.</p>
+<h3
+id="q53-how-do-you-measure-the-success-of-a-zero-trust-programme">Q53:
+How do you measure the success of a Zero Trust programme?</h3>
+<p>Use measurable outcomes: percentage of apps behind ZTNA, VPN users
+and open inbound ports eliminated, MFA coverage, device compliance rate,
+mean time to detect and contain, number of lateral-movement paths,
+policy coverage with least privilege, user experience scores (ZDX),
+helpdesk tickets, and audit findings. Track maturity by CISA pillar and
+review quarterly.</p>
+<h3
+id="q54-what-is-the-shared-responsibility-between-zscaler-and-the-customer">Q54:
+What is the shared responsibility between Zscaler and the customer?</h3>
+<p>Zscaler operates the cloud platform (availability, patching of the
+service, data-centre security, global edge, certifications). The
+customer owns identity and group hygiene, policy design, endpoint
+deployment and configuration, certificate trust, log monitoring,
+connector patching/infrastructure (App Connector VMs), incident response
+and compliance mapping. A misconfigured bypass or a stale policy is a
+customer risk, not a platform failure.</p>
+<h3
+id="q55-compare-zscaler-with-other-sse-vendors-at-a-conceptual-level.">Q55:
+Compare Zscaler with other SSE vendors at a conceptual level.</h3>
+<p>Zscaler is a <strong>cloud-native, proxy-architecture</strong> SSE:
+all traffic terminates at its global edge (single-pass inspection). Palo
+Alto Prisma Access, Netskope, Cloudflare One, Cisco Secure Access,
+Microsoft Entra Internet/Private Access and Fortinet FortiSASE take
+different approaches (firewall-heritage stack, data-centric CASB
+heritage, network-edge heritage, ecosystem integration). Evaluate on:
+inspection capacity and latency, number and proximity of edges, ZTNA
+depth, DLP/CASB quality, SD-WAN integration, management simplicity,
+price and the existing ecosystem. Avoid claiming absolute superiority;
+use your own testing criteria.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

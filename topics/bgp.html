@@ -1,0 +1,1099 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>BGP Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Path selection, attributes, route reflectors, communities, RPKI and large-scale operations."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/bgp.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/bgp">Open the interactive version</a> · <a href="../">Home</a></p><h1>BGP</h1><p>Path selection, attributes, route reflectors, communities, RPKI and large-scale operations.</p>
+<h3 id="q1-what-is-bgp">Q1: What is BGP?</h3>
+<p><strong>Answer:</strong> <strong>BGP (Border Gateway
+Protocol)</strong> is a path-vector protocol that exchanges routing and
+reachability information between different autonomous systems (AS). Each
+BGP router advertises prefixes it can reach, along with path attributes
+that describe how to reach those networks.</p>
+<p>Unlike IGPs (e.g., OSPF, EIGRP), BGP doesn’t rely on link cost—it
+relies on <strong>policy and attributes</strong>, making it ideal for
+controlling traffic between ISPs or large enterprises.</p>
+<p><strong>Example:</strong> If an enterprise connects to two ISPs, BGP
+ensures outbound traffic takes the most efficient or cost-effective
+link, while inbound traffic is influenced using tools like <strong>AS
+Path Prepending</strong> or <strong>Local Preference</strong>.</p>
+<h3 id="q2-what-are-the-types-of-bgp">Q2: What are the types of
+BGP?</h3>
+<p><strong>Answer:</strong> There are two operational modes of BGP:</p>
+<ul>
+<li><strong>External BGP (eBGP):</strong>
+<ul>
+<li>Runs between routers in <strong>different</strong> autonomous
+systems.</li>
+<li>Typically used for Internet and inter-organization connections.</li>
+<li>Default TTL = 1 (neighbor must be directly connected).</li>
+</ul></li>
+<li><strong>Internal BGP (iBGP):</strong>
+<ul>
+<li>Runs between routers <strong>within the same AS</strong>.</li>
+<li>Used to distribute BGP routes internally once learned via eBGP.</li>
+<li>Requires a full mesh or route reflectors to prevent loops.</li>
+<li>Default TTL = 255.</li>
+</ul></li>
+</ul>
+<p><strong>Example:</strong> In a multi-site enterprise, edge routers
+form eBGP sessions with ISPs, while core routers form iBGP sessions
+internally to share those learned routes.</p>
+<h3 id="q3-which-transport-protocol-does-bgp-use">Q3: Which transport
+protocol does BGP use?</h3>
+<p><strong>Answer:</strong> BGP uses <strong>Transmission Control
+Protocol (TCP)</strong> on <strong>port 179</strong> for establishing
+neighbor relationships. TCP ensures reliable delivery of BGP messages
+and protects against packet loss, retransmissions, and ordering
+issues—something UDP cannot guarantee.</p>
+<p><strong>Interview Tip:</strong> Mention that because BGP relies on
+TCP, it does not have its own mechanism for periodic hello packets like
+OSPF; instead, TCP session state determines connectivity.</p>
+<h3 id="q4-what-is-an-autonomous-system-as">Q4: What is an Autonomous
+System (AS)?</h3>
+<p><strong>Answer:</strong> An <strong>Autonomous System (AS)</strong>
+is a group of routers under a single administrative authority that
+follow a unified routing policy. Each AS is assigned a unique
+<strong>Autonomous System Number (ASN)</strong> by IANA or regional
+registries.</p>
+<ul>
+<li><strong>Public ASNs:</strong> Used for Internet-visible routing
+(1–64511, 131072–4199999999).</li>
+<li><strong>Private ASNs:</strong> Used within organizations
+(64512–65534 for 16-bit, 4200000000–4294967294 for 32-bit).</li>
+</ul>
+<p><strong>Example:</strong> AS65001 belongs to a corporate network;
+AS65002 belongs to an ISP. eBGP sessions between them exchange external
+routes.</p>
+<h3 id="q5-what-are-bgp-path-attributes">Q5: What are BGP Path
+Attributes?</h3>
+<p><strong>Answer:</strong> Path attributes define how BGP evaluates
+routes and makes policy-based routing decisions.</p>
+<p><strong>Common attributes include:</strong></p>
+<ul>
+<li><strong>Weight:</strong> Cisco-specific, local to the router (higher
+= preferred).</li>
+<li><strong>Local Preference:</strong> Influences outbound traffic
+within the AS (higher = better).</li>
+<li><strong>AS-Path:</strong> Sequence of AS numbers; shorter = more
+preferred.</li>
+<li><strong>Origin:</strong> Indicates the method of route learning
+(IGP, EGP, or Incomplete).</li>
+<li><strong>MED (Multi-Exit Discriminator):</strong> Suggests preferred
+entry point into an AS (lower = better).</li>
+<li><strong>Next-Hop:</strong> IP address of the next router for a given
+prefix.</li>
+</ul>
+<p><strong>Real-world scenario:</strong> When two ISPs advertise the
+same prefix, you can use <strong>Local Preference</strong> to choose
+which ISP link to prefer for outbound traffic.</p>
+<h3 id="q6-explain-the-bgp-decision-process.">Q6: Explain the BGP
+Decision Process.</h3>
+<p><strong>Answer:</strong> When multiple routes to the same destination
+exist, BGP follows a specific decision sequence:</p>
+<ul>
+<li><strong>Highest Weight</strong> (Cisco proprietary).</li>
+<li><strong>Highest Local Preference.</strong></li>
+<li><strong>Locally originated routes</strong> (via network or
+aggregate).</li>
+<li><strong>Shortest AS-Path.</strong></li>
+<li><strong>Lowest Origin type</strong> (IGP &lt; EGP &lt;
+Incomplete).</li>
+<li><strong>Lowest MED.</strong></li>
+<li><strong>eBGP learned routes</strong> preferred over iBGP.</li>
+<li><strong>Lowest IGP metric</strong> to next-hop.</li>
+<li><strong>Oldest route preferred</strong> (stability).</li>
+<li><strong>Lowest Router ID</strong> (tie-breaker).</li>
+</ul>
+<p><strong>Example:</strong> If a router learns 10.1.1.0/24 via two
+paths, one from ISP1 and another from ISP2, the router evaluates each
+attribute in the above order until it finds the best route.</p>
+<figure>
+<img src="../assets/img/bgp-fig1.webp"
+alt="Figure 1: Best-path selection order, highest precedence first." />
+<figcaption aria-hidden="true">Figure 1: Best-path selection order,
+highest precedence first.</figcaption>
+</figure>
+<h3 id="q7-what-is-the-difference-between-ibgp-and-ebgp">Q7: What is the
+difference between iBGP and eBGP?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>iBGP</th>
+<th>eBGP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>AS Relationship</td>
+<td>Within same AS</td>
+<td>Between different ASes</td>
+</tr>
+<tr class="even">
+<td>TTL Value</td>
+<td>255</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>Route Propagation</td>
+<td>Requires full mesh or route reflectors</td>
+<td>Automatic between peers</td>
+</tr>
+<tr class="even">
+<td>Use Case</td>
+<td>Internal policy control</td>
+<td>External connectivity</td>
+</tr>
+<tr class="odd">
+<td>Next-Hop Behavior</td>
+<td>Must be changed manually using next-hop-self</td>
+<td>Automatically set to peer IP</td>
+</tr>
+<tr class="even">
+<td>Administrative Distance</td>
+<td>200</td>
+<td>20</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong> In a large enterprise network, iBGP
+distributes Internet routes from the edge router to all core routers,
+while eBGP handles communication with external ISPs.</p>
+<div class="accuracy">
+<p>TTL values are implementation defaults, not protocol rules: Cisco IOS
+sends eBGP with TTL 1 (changed by ebgp-multihop or GTSM) and iBGP with
+TTL 255. Likewise AD 20 / 200 are Cisco defaults (Junos uses 170 for
+both), and can be tuned per router. Also note that OSPF is 110 and EIGRP
+internal 90, so an iBGP route (200) loses to both.</p>
+</div>
+<figure>
+<img src="../assets/img/bgp-fig2.webp"
+alt="Figure 2: eBGP vs iBGP: TTL, session scope and the next-hop behaviour." />
+<figcaption aria-hidden="true">Figure 2: eBGP vs iBGP: TTL, session
+scope and the next-hop behaviour.</figcaption>
+</figure>
+<h3 id="q8-what-is-bgp-peering">Q8: What is BGP Peering?</h3>
+<p><strong>Answer:</strong> <strong>BGP Peering</strong> is the process
+of establishing a TCP session between two routers to exchange routing
+information. Each router must be able to reach the other's IP address
+(typically via a loopback interface for iBGP).</p>
+<p><strong>Configuration Example:</strong></p>
+<pre><code>router bgp 65001
+neighbor 10.1.1.2 remote-as 65002</code></pre>
+<p><strong>Verification:</strong></p>
+<pre><code>show ip bgp summary</code></pre>
+<p>Once the state shows as <strong>Established</strong>, the routers
+begin exchanging routes.</p>
+<p><strong>Troubleshooting Tip:</strong> If a session is stuck in
+<strong>Active</strong>, check connectivity (ping to peer IP) and
+ACL/firewall filters blocking port 179.</p>
+<h3 id="q9-what-are-bgp-states">Q9: What are BGP States?</h3>
+<p><strong>Answer:</strong> BGP operates as a <strong>Finite State
+Machine (FSM)</strong> with six distinct states:</p>
+<ul>
+<li><strong>Idle:</strong> BGP process waiting to start a
+connection.</li>
+<li><strong>Connect:</strong> Attempting to establish a TCP
+connection.</li>
+<li><strong>Active:</strong> Actively trying to connect but not yet
+successful.</li>
+<li><strong>OpenSent:</strong> TCP connection established, sending OPEN
+message.</li>
+<li><strong>OpenConfirm:</strong> Waiting for Keepalive message from
+peer.</li>
+<li><strong>Established:</strong> Peering is active and route exchange
+occurs.</li>
+</ul>
+<p><strong>Interview Tip:</strong> If BGP is stuck in
+<strong>Active</strong>, it usually indicates reachability issues or TCP
+port 179 being blocked.</p>
+<figure>
+<img src="../assets/img/bgp-fig3.webp"
+alt="Figure 3: BGP finite state machine; stuck in Active means TCP to port 179 is failing." />
+<figcaption aria-hidden="true">Figure 3: BGP finite state machine; stuck
+in Active means TCP to port 179 is failing.</figcaption>
+</figure>
+<h3 id="q10-what-is-a-bgp-route-reflector-rr">Q10: What is a BGP Route
+Reflector (RR)?</h3>
+<p><strong>Answer:</strong> A <strong>Route Reflector</strong>
+simplifies iBGP scalability. In standard iBGP, all routers must form a
+full mesh, which becomes impractical in large networks. RRs allow
+selected routers (clients) to share routes through the reflector instead
+of direct peering.</p>
+<p><strong>Configuration Example:</strong></p>
+<pre><code>router bgp 65001
+bgp cluster-id 1
+neighbor 10.1.1.2 route-reflector-client</code></pre>
+<p><strong>Benefits:</strong></p>
+<ul>
+<li>Reduces number of iBGP sessions.</li>
+<li>Simplifies configuration and resource usage.</li>
+</ul>
+<p><strong>Design Note:</strong> Use <strong>at least two RRs per
+cluster</strong> for redundancy.</p>
+<div class="update">
+<p>Typical cluster design: two RRs in the same cluster-id or different
+cluster-ids (different ids give more path diversity but more state).
+Clients never peer with each other in the same cluster when RRs reflect
+to them. RFC 4456 loop prevention uses ORIGINATOR_ID and
+CLUSTER_LIST.</p>
+</div>
+<figure>
+<img src="../assets/img/bgp-fig4.webp"
+alt="Figure 4: Full mesh versus a route reflector design and the reflection rules." />
+<figcaption aria-hidden="true">Figure 4: Full mesh versus a route
+reflector design and the reflection rules.</figcaption>
+</figure>
+<h3 id="q11-what-is-a-bgp-confederation">Q11: What is a BGP
+Confederation?</h3>
+<p><strong>Answer:</strong> A <strong>BGP Confederation</strong> is a
+logical grouping technique that divides a large AS into multiple smaller
+sub-ASes to reduce the iBGP full-mesh requirement. Externally, the
+entire confederation still appears as a single AS.</p>
+<p><strong>Example:</strong> An ISP with AS 65000 can divide into
+sub-ASes 65001, 65002, and 65003 internally.</p>
+<p><strong>Advantages:</strong></p>
+<ul>
+<li>Simplifies management in very large ASes.</li>
+<li>Reduces CPU and memory load from too many iBGP sessions.</li>
+</ul>
+<p><strong>Command Example:</strong></p>
+<pre><code>router bgp 65001
+bgp confederation identifier 65000
+bgp confederation peers 65002 65003</code></pre>
+<h3
+id="q12-what-is-the-difference-between-weight-and-local-preference">Q12:
+What is the difference between Weight and Local Preference?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Attribute</th>
+<th>Weight</th>
+<th>Local Preference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Scope</td>
+<td>Cisco-specific</td>
+<td>Standard BGP</td>
+</tr>
+<tr class="even">
+<td>Propagation</td>
+<td>Local router only</td>
+<td>Propagated within AS</td>
+</tr>
+<tr class="odd">
+<td>Higher Value Preferred?</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Default Value</td>
+<td>0 (except for locally originated routes = 32768)</td>
+<td>100</td>
+</tr>
+<tr class="odd">
+<td>Use Case</td>
+<td>Influences a single router’s decision</td>
+<td>Influences outbound policy for the entire AS</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example:</strong> If you want only one edge router to prefer
+a specific ISP, set a higher <strong>Weight</strong>. If the entire AS
+should prefer it, use <strong>Local Preference</strong> instead.</p>
+<h3 id="q13-what-is-as-path-prepending">Q13: What is AS Path
+Prepending?</h3>
+<p><strong>Answer:</strong> <strong>AS Path Prepending</strong> is a
+traffic-engineering technique used to control <strong>inbound
+routing</strong> by artificially extending the AS Path length.</p>
+<p>When an AS advertises a route to multiple upstream ISPs, it can make
+one route appear “longer” by repeating its own ASN several times. Other
+networks will prefer the shorter AS Path route, directing most traffic
+to the preferred ISP.</p>
+<p><strong>Example:</strong></p>
+<pre><code>route-map PREPEND permit 10
+set as-path prepend 65001 65001 65001</code></pre>
+<p><strong>Interview Tip:</strong> Explain that prepending influences
+<strong>inbound</strong> traffic and should be used carefully to avoid
+unintended routing asymmetry.</p>
+<figure>
+<img src="../assets/img/bgp-fig5.webp"
+alt="Figure 5: Prepending makes a path look longer so remote ASes prefer the other provider." />
+<figcaption aria-hidden="true">Figure 5: Prepending makes a path look
+longer so remote ASes prefer the other provider.</figcaption>
+</figure>
+<h3 id="q14-what-is-bgp-next-hop-attribute">Q14: What is BGP Next-Hop
+Attribute?</h3>
+<p><strong>Answer:</strong> The <strong>Next-Hop</strong> attribute
+defines the IP address that should be used to reach a destination
+network. In eBGP, the next hop is automatically set to the neighbor’s
+IP, while in iBGP, it must often be modified using the next-hop-self
+command.</p>
+<p><strong>Example:</strong></p>
+<pre><code>router bgp 65001
+neighbor 10.1.1.2 next-hop-self</code></pre>
+<p>This ensures that downstream routers can reach external prefixes
+without requiring knowledge of the external next hop.</p>
+<p><strong>Troubleshooting:</strong> If internal routers can’t reach
+external networks, check if next-hop-self was configured properly.</p>
+<h3 id="q15-what-is-the-default-bgp-administrative-distance">Q15: What
+is the default BGP Administrative Distance?</h3>
+<p><strong>Answer:</strong> BGP uses <strong>administrative distances
+(AD)</strong> to determine route preference relative to other routing
+protocols.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Protocol</th>
+<th>AD Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>eBGP</td>
+<td>20</td>
+</tr>
+<tr class="even">
+<td>iBGP</td>
+<td>200</td>
+</tr>
+<tr class="odd">
+<td>OSPF</td>
+<td>110</td>
+</tr>
+<tr class="even">
+<td>EIGRP</td>
+<td>90</td>
+</tr>
+<tr class="odd">
+<td>Static Route</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Interpretation:</strong></p>
+<ul>
+<li>Lower AD = Higher priority.</li>
+<li>eBGP routes are preferred over OSPF or iBGP.</li>
+</ul>
+<p><strong>Example:</strong> If the same route exists in both OSPF and
+eBGP tables, the router will prefer the eBGP path because of its lower
+administrative distance (20 vs. 110).</p>
+<h3 id="q16-what-is-bgp-synchronization-rule">Q16: What is BGP
+Synchronization Rule?</h3>
+<p><strong>Answer:</strong> BGP synchronization ensures that BGP does
+not advertise routes to external peers until those routes are known to
+the Interior Gateway Protocol (IGP). This rule prevents black-holing of
+traffic in networks not yet fully converged.</p>
+<p>However, in modern networks with full-mesh iBGP or route reflectors,
+synchronization is usually disabled.</p>
+<div class="accuracy">
+<p>Synchronization is disabled by default in all current Cisco IOS
+releases (and does not exist on Junos / NX-OS). Instead, black-holing is
+avoided by a full iBGP mesh, route reflectors, or redistributing/
+carrying all transit prefixes in the IGP or via MPLS.</p>
+</div>
+<h3 id="q17-what-are-bgp-communities">Q17: What are BGP
+Communities?</h3>
+<p><strong>Answer:</strong> BGP communities are <strong>optional
+transitive attributes</strong> used to group routes for applying common
+routing policies.</p>
+<p><strong>Example:</strong></p>
+<ul>
+<li>no-export → Do not advertise outside the local AS.</li>
+<li>no-advertise → Do not advertise to any peer.</li>
+</ul>
+<h3 id="q18-what-is-route-aggregation-in-bgp">Q18: What is Route
+Aggregation in BGP?</h3>
+<p><strong>Answer:</strong> Route aggregation (summarization) allows
+combining multiple prefixes into a <strong>single
+advertisement</strong>. This reduces routing table size and improves
+efficiency.</p>
+<p><strong>Command Example:</strong></p>
+<pre><code>aggregate-address 192.168.0.0 255.255.0.0 summary-only</code></pre>
+<h3
+id="q19-what-is-the-difference-between-hard-reset-and-soft-reset-in-bgp">Q19:
+What is the difference between Hard Reset and Soft Reset in BGP?</h3>
+<p><strong>Answer:</strong></p>
+<ul>
+<li><strong>Hard Reset:</strong> Tears down and re-establishes the BGP
+session; all routes are re-learned.</li>
+<li><strong>Soft Reset:</strong> Refreshes routing information without
+interrupting the session.</li>
+</ul>
+<p>Soft resets can be <strong>inbound</strong> or
+<strong>outbound</strong> using the command:</p>
+<pre><code>clear ip bgp * soft</code></pre>
+<div class="accuracy">
+<p>Prefer the <code>route-refresh</code> capability
+(<code>clear ip bgp * in</code> / <code>soft in</code>) over stored
+<code>soft-reconfiguration inbound</code>, which consumes memory.
+<code>clear ip bgp * soft</code> does both inbound and outbound
+refreshes.</p>
+</div>
+<h3 id="q20-what-is-bgp-route-dampening">Q20: What is BGP Route
+Dampening?</h3>
+<p><strong>Answer:</strong> Route dampening prevents <strong>unstable
+(flapping)</strong> routes from impacting the network by temporarily
+suppressing them. Once the penalty decreases below a threshold, the
+route is re-advertised.</p>
+<div class="accuracy">
+<p>RFC 7196 and RIPE-580 recommend against aggressive dampening on the
+Internet (it can suppress legitimate prefixes for hours). If used,
+penalty is 1000 per flap, default suppress limit 2000, reuse limit 750,
+half-life 15 min and max suppress 60 min; modern designs prefer BFD,
+fast convergence and prefix-limit instead.</p>
+</div>
+<h3 id="q21-what-is-the-difference-between-bgp-and-ospf">Q21: What is
+the difference between BGP and OSPF?</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>BGP</th>
+<th>OSPF</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Type</td>
+<td>Path Vector</td>
+<td>Link State</td>
+</tr>
+<tr class="even">
+<td>Use Case</td>
+<td>Inter-AS Routing</td>
+<td>Intra-AS Routing</td>
+</tr>
+<tr class="odd">
+<td>Metric</td>
+<td>Path Attributes</td>
+<td>Cost</td>
+</tr>
+<tr class="even">
+<td>Convergence</td>
+<td>Slow</td>
+<td>Fast</td>
+</tr>
+<tr class="odd">
+<td>Scalability</td>
+<td>Very High</td>
+<td>Moderate</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q22-how-do-you-configure-a-bgp-neighbor">Q22: How do you
+configure a BGP Neighbor?</h3>
+<p><strong>Answer:</strong> Example on Cisco IOS:</p>
+<pre><code>router bgp 65001
+neighbor 10.1.1.2 remote-as 65002</code></pre>
+<p>This command establishes an eBGP session between AS 65001 and AS
+65002.</p>
+<h3 id="q23-what-is-bgp-multipath">Q23: What is BGP Multipath?</h3>
+<p><strong>Answer:</strong> BGP multipath allows the router to install
+<strong>multiple equal-cost paths</strong> to the same destination,
+enabling <strong>load balancing</strong> across several links.</p>
+<div class="update">
+<p>Multipath requires equal best-path attributes up to the IGP metric
+step; eBGP multipath across different neighbouring ASes needs
+<code>bestpath as-path multipath-relax</code>. For ECMP in data centres
+this is the standard design (unique ASN per leaf, RFC 7938).</p>
+</div>
+<h3 id="q24-what-is-route-reflector-cluster-id">Q24: What is Route
+Reflector Cluster ID?</h3>
+<p><strong>Answer:</strong> A <strong>Cluster ID</strong> identifies a
+route reflector domain. If multiple RRs exist in a cluster, they must
+share the same cluster ID to prevent routing loops.</p>
+<h3 id="q25-what-is-the-bgp-ttl-security-feature-gtsm">Q25: What is the
+BGP TTL Security Feature (GTSM)?</h3>
+<p><strong>Answer:</strong> GTSM (Generalized TTL Security Mechanism)
+uses TTL values to protect BGP sessions from spoofing or DoS attacks.
+For eBGP peers, routers typically expect <strong>TTL = 1</strong>, but
+GTSM enforces higher values to validate peer proximity.</p>
+<div class="accuracy">
+<p>GTSM is the opposite of what the answer implies: the sender sets TTL
+= 255 and the receiver accepts only packets with TTL &gt;= 255 - hops
+(for a directly connected peer, 254 or 255), so off-link spoofers cannot
+pass. Configure with <code>neighbor X ttl-security hops N</code>.</p>
+</div>
+<h3 id="q26-what-is-bgp-route-filtering">Q26: What is BGP Route
+Filtering?</h3>
+<p><strong>Answer:</strong> BGP route filtering controls which routes
+are advertised or accepted using:</p>
+<ul>
+<li>Prefix lists</li>
+<li>AS-path filters</li>
+<li>Route maps</li>
+</ul>
+<p>It ensures routing policies align with business or security
+needs.</p>
+<h3 id="q27-what-is-the-bgp-update-message-structure">Q27: What is the
+BGP Update Message Structure?</h3>
+<p><strong>Answer:</strong> A BGP Update message includes:</p>
+<ul>
+<li>Withdrawn Routes</li>
+<li>Path Attributes</li>
+<li>NLRI (Network Layer Reachability Information)</li>
+</ul>
+<p>It is used to advertise or withdraw routes dynamically.</p>
+<h3 id="q28-how-does-bgp-prevent-routing-loops">Q28: How does BGP
+prevent routing loops?</h3>
+<p><strong>Answer:</strong> BGP uses the <strong>AS Path</strong>
+attribute — if a router sees its own AS number in the AS Path, it
+discards the route to prevent looping.</p>
+<h3
+id="q29-what-is-the-difference-between-bgp-active-and-idle-states">Q29:
+What is the difference between BGP Active and Idle states?</h3>
+<ul>
+<li><strong>Idle:</strong> BGP is waiting to start a connection.</li>
+<li><strong>Active:</strong> BGP is actively trying to connect but
+hasn’t succeeded yet.</li>
+</ul>
+<p>If a session remains stuck in the <strong>Active</strong> state, it
+usually indicates connectivity or TCP issues.</p>
+<div class="accuracy">
+<p>Active does not mean the session is healthy: it means the router is
+listening and retrying TCP. Idle often means no route to the neighbour,
+an administrative shutdown, a max-prefix shutdown, or a backoff after
+earlier errors.</p>
+</div>
+<h3 id="q30-what-is-the-significance-of-local-preference-in-bgp">Q30:
+What is the significance of Local Preference in BGP?</h3>
+<p><strong>Answer:</strong> Local Preference determines outbound traffic
+path within an AS. Higher Local Preference = more preferred route.
+<strong>Default value:</strong> 100</p>
+<h3 id="q31-what-are-bgp-attributes-mandatory-for-all-routes">Q31: What
+are BGP Attributes Mandatory for All Routes?</h3>
+<p><strong>Mandatory attributes include:</strong></p>
+<ul>
+<li>ORIGIN</li>
+<li>AS_PATH</li>
+<li>NEXT_HOP</li>
+</ul>
+<p>These must be present in all BGP updates.</p>
+<h3 id="q32-what-is-bgp-med-multi-exit-discriminator">Q32: What is BGP
+MED (Multi-Exit Discriminator)?</h3>
+<p><strong>Answer:</strong> MED influences <strong>inbound
+routing</strong> by suggesting a preferred entry point into an AS. Lower
+MED values are more preferred.</p>
+<h3 id="q33-what-is-the-difference-between-bgp-route-and-bgp-path">Q33:
+What is the difference between BGP Route and BGP Path?</h3>
+<ul>
+<li><strong>Route:</strong> A specific prefix being advertised.</li>
+<li><strong>Path:</strong> The set of attributes that describe how to
+reach that route.</li>
+</ul>
+<h3 id="q34-what-is-the-purpose-of-bgp-keepalive-messages">Q34: What is
+the purpose of BGP Keepalive messages?</h3>
+<p><strong>Answer:</strong> Keepalive messages are exchanged
+periodically to maintain the BGP <strong>session</strong>.
+<strong>Default timer:</strong> Every 60 seconds.</p>
+<h3 id="q35-what-are-the-four-bgp-message-types">Q35: What are the four
+BGP message types?</h3>
+<ul>
+<li>OPEN</li>
+<li>UPDATE</li>
+<li>KEEPALIVE</li>
+<li>NOTIFICATION</li>
+</ul>
+<p>Each message type serves a specific role in establishing and
+maintaining sessions.</p>
+<figure>
+<img src="../assets/img/bgp-fig6.webp"
+alt="Figure 6: Message exchange from TCP setup to NOTIFICATION." />
+<figcaption aria-hidden="true">Figure 6: Message exchange from TCP setup
+to NOTIFICATION.</figcaption>
+</figure>
+<h3
+id="q36-what-is-the-difference-between-bgp-confederations-and-route-reflectors">Q36:
+What is the difference between BGP Confederations and Route
+Reflectors?</h3>
+<ul>
+<li><strong>Confederations:</strong> Divide large AS into smaller
+sub-ASes.</li>
+<li><strong>Route Reflectors:</strong> Centralize route advertisement
+within the same AS.</li>
+</ul>
+<p>Both solve the full-mesh scalability problem.</p>
+<h3 id="q37-what-is-bgp-origin-attribute">Q37: What is BGP Origin
+Attribute?</h3>
+<p><strong>Answer:</strong> It identifies the origin of a route:</p>
+<ul>
+<li><strong>IGP (i)</strong> — learned via internal BGP</li>
+<li><strong>EGP (e)</strong> — learned via external protocol</li>
+<li><strong>Incomplete (?)</strong> — learned from static or
+redistribution</li>
+</ul>
+<h3 id="q38-what-is-the-purpose-of-bgp-peer-groups">Q38: What is the
+purpose of BGP Peer Groups?</h3>
+<p><strong>Answer:</strong> BGP Peer Groups optimize configuration and
+update efficiency by allowing routers to share identical outbound
+policies.</p>
+<h3 id="q39-what-is-bgp-route-advertisement-interval">Q39: What is BGP
+Route Advertisement Interval?</h3>
+<p><strong>Answer:</strong> The <strong>Minimum Route Advertisement
+Interval (MRAI)</strong> defines how often updates can be sent — default
+is <strong>30 seconds</strong> for eBGP and <strong>5 seconds</strong>
+for iBGP.</p>
+<div class="accuracy">
+<p>MRAI defaults: 30 s for eBGP and 0 s for iBGP on Cisco IOS (RFC 4271
+suggests 30 s eBGP / 5 s iBGP, but many vendors use 0 for iBGP). Value
+is per peer and can be changed with <code>neighbor X</code>
+<code>advertisement-interval</code>.</p>
+</div>
+<h3 id="q40-what-is-the-bgp-backdoor-route">Q40: What is the BGP
+Backdoor Route?</h3>
+<p><strong>Answer:</strong> Backdoor routes mark specific prefixes as
+<strong>less preferred</strong> than IGP routes, ensuring local routes
+are used instead of BGP ones.</p>
+<div class="accuracy">
+<p>The <code>network ... backdoor</code> command makes the eBGP route
+learned for that prefix get an AD of 200 (local-like), so an IGP route
+(AD &lt; 200) wins. It does not advertise the prefix to neighbours.</p>
+</div>
+<h3
+id="q41-what-is-the-difference-between-bgp-static-and-dynamic-peering">Q41:
+What is the difference between BGP Static and Dynamic Peering?</h3>
+<ul>
+<li><strong>Static Peering:</strong> Manually configured neighbor
+IPs.</li>
+<li><strong>Dynamic Peering:</strong> Uses templates and discovery
+(e.g., BGP Dynamic Neighbor).</li>
+</ul>
+<p>Dynamic peering simplifies large-scale management.</p>
+<h3 id="q42-what-is-graceful-restart-in-bgp">Q42: What is Graceful
+Restart in BGP?</h3>
+<p><strong>Answer:</strong> Graceful Restart allows a router to
+<strong>restart without tearing down</strong> BGP sessions, maintaining
+traffic forwarding during control plane restarts.</p>
+<div class="update">
+<p>Graceful Restart needs the peer to be a helper and the router to keep
+forwarding state (NSF). Stale routes are retained for the restart /
+stale time. Long-lived Graceful Restart (LLGR, RFC 9494) extends this
+for days, with the LLGR_STALE community.</p>
+</div>
+<h3 id="q43-what-is-bgp-route-flap-damping">Q43: What is BGP Route Flap
+Damping?</h3>
+<p><strong>Answer:</strong> It suppresses routes that <strong>oscillate
+frequently</strong>, minimizing network instability.</p>
+<h3 id="q44-what-is-bgp-route-selection-policy-control">Q44: What is BGP
+Route Selection Policy Control?</h3>
+<p><strong>Answer:</strong> Network administrators define routing
+<strong>policies using route maps</strong>, prefix lists, and
+communities to control how routes are imported and exported.</p>
+<h3 id="q45-what-is-the-function-of-bgp-next-hop-self-command">Q45: What
+is the function of BGP Next-Hop-Self Command?</h3>
+<p><strong>Answer:</strong> The next-hop-self command ensures that the
+<strong>next-hop IP</strong> of routes advertised to iBGP peers is
+changed to the advertising router itself.</p>
+<h3 id="q46-what-is-bgp-confederation-identifier">Q46: What is BGP
+Confederation Identifier?</h3>
+<p><strong>Answer:</strong> A <strong>Confederation Identifier</strong>
+is the AS number seen externally. Internally, sub-AS numbers are hidden
+to maintain external consistency.</p>
+<h3
+id="q47-what-is-the-difference-between-bgp-and-eigrp-route-advertisement">Q47:
+What is the difference between BGP and EIGRP Route Advertisement?</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>BGP</th>
+<th>EIGRP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Algorithm</td>
+<td>Path Vector</td>
+<td>DUAL</td>
+</tr>
+<tr class="even">
+<td>Convergence</td>
+<td>Slow</td>
+<td>Fast</td>
+</tr>
+<tr class="odd">
+<td>Policy Control</td>
+<td>Extensive</td>
+<td>Limited</td>
+</tr>
+<tr class="even">
+<td>Metric</td>
+<td>Path Attributes</td>
+<td>Composite Metric</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q48-what-is-bgp-graceful-shutdown">Q48: What is BGP Graceful
+Shutdown?</h3>
+<p><strong>Answer:</strong> It ensures minimal traffic loss during
+maintenance by marking routes with a <strong>graceful shutdown</strong>
+community to redirect traffic before tearing down sessions.</p>
+<div class="accuracy">
+<p>Graceful Shutdown (RFC 8326) uses the well-known community
+GRACEFUL_SHUTDOWN 65535:0 and sets LOCAL_PREF to 0 on receipt so
+neighbours pick an alternate path before the session is closed.</p>
+</div>
+<h3 id="q49-how-does-bgp-handle-ipv6-routes">Q49: How does BGP handle
+IPv6 routes?</h3>
+<p><strong>Answer:</strong> BGP uses <strong>Multiprotocol Extensions
+(MP-BGP)</strong> to advertise IPv6 prefixes alongside IPv4 routes
+within the same session.</p>
+<div class="update">
+<p>BGP carries IPv6 via MP-BGP (RFC 4760, AFI 2 / SAFI 1). The session
+can run over an IPv4 or IPv6 transport; next hops are global (plus
+link-local on directly connected peers). RFC 5549 allows IPv4 NLRI with
+an IPv6 next hop (unnumbered BGP).</p>
+</div>
+<h3 id="q50-what-are-some-common-bgp-troubleshooting-commands">Q50: What
+are some common BGP Troubleshooting Commands?</h3>
+<p><strong>Answer:</strong></p>
+<ul>
+<li><strong>show ip bgp summary</strong> — Check neighbor states.</li>
+<li><strong>show ip bgp</strong> — View routing table.</li>
+<li><strong>debug ip bgp updates</strong> — Monitor update
+messages.</li>
+<li><strong>clear ip bgp * soft</strong> — Refresh routes without
+reset.</li>
+</ul>
+<h3
+id="n1-what-is-rpki-and-how-does-route-origin-validation-rov-stop-hijacks">N1:
+What is RPKI and how does Route Origin Validation (ROV) stop
+hijacks?</h3>
+<p>RPKI binds an IP prefix to an authorised origin AS using signed
+<strong>ROAs</strong> (Route Origin Authorizations) issued from the RIR
+trust anchors.</p>
+<ul>
+<li>A validator (Routinator, rpki-client, OctoRPKI) downloads and
+validates the ROAs.</li>
+<li>The router receives the validated payload over the <strong>RTR
+protocol</strong> (RFC 8210).</li>
+<li>Each received route is classified <strong>Valid</strong> (ROA
+matches origin and max-length), <strong>Invalid</strong> (ROA exists but
+origin or length mismatches) or <strong>NotFound</strong>.</li>
+<li>Policy: drop Invalid at all eBGP edges; prefer Valid over NotFound
+where policy allows.</li>
+</ul>
+<pre><code>route-map RPKI permit 10
+ match rpki invalid
+ set local-preference 0   ! or deny</code></pre>
+<p><strong>Limits:</strong> ROV only checks the origin, not the whole
+path, so a forged path with the correct origin is still accepted. This
+is why ASPA and BGPsec exist.</p>
+<figure>
+<img src="../assets/img/bgp-fig7.webp"
+alt="Figure 7: RPKI origin validation pipeline from ROAs to the router decision." />
+<figcaption aria-hidden="true">Figure 7: RPKI origin validation pipeline
+from ROAs to the router decision.</figcaption>
+</figure>
+<h3 id="n2-what-is-aspa-and-how-does-it-improve-on-rov">N2: What is ASPA
+and how does it improve on ROV?</h3>
+<p>ASPA (Autonomous System Provider Authorization) lets an AS publish
+the list of its upstream providers in a signed RPKI object. A receiving
+router can then check that each hop of an AS_PATH is a plausible
+customer-to-provider (up-ramp) or provider-to-customer (down-ramp)
+transition.</p>
+<ul>
+<li>Detects <strong>route leaks</strong> and many forged-path hijacks
+that ROV misses.</li>
+<li>Much lighter than BGPsec because it does not sign each UPDATE.</li>
+<li>It is an IETF draft path to standardisation; support is arriving in
+RPKI validators and some routers, so mention it as the next step after
+ROV.</li>
+</ul>
+<h3 id="n3-why-is-bgpsec-not-widely-deployed">N3: Why is BGPsec not
+widely deployed?</h3>
+<p>BGPsec (RFC 8205) signs every AS hop, which gives full path
+validation, but it:</p>
+<ul>
+<li>requires every AS on the path to sign (no benefit in partial
+deployment),</li>
+<li>cannot aggregate or share attribute sets between prefixes, causing
+large UPDATEs and high CPU and memory,</li>
+<li>needs a key per router.</li>
+</ul>
+<p>Industry has focused on ROV today and ASPA next instead.</p>
+<h3
+id="n4-what-are-the-bgp-session-security-best-practices-md5-tcp-ao-gtsm-max-prefix">N4:
+What are the BGP session security best practices (MD5, TCP-AO, GTSM,
+max-prefix)?</h3>
+<ul>
+<li><strong>TCP-AO</strong> (RFC 5925) replaces the weak TCP MD5 option
+and supports key rollover.</li>
+<li><strong>GTSM</strong> (<code>ttl-security</code>) drops packets from
+outside the expected hop distance.</li>
+<li><strong>maximum-prefix</strong> with a warning threshold protects
+against leaks and table overload.</li>
+<li><strong>Prefix and AS-path filters</strong> (or IRR / RPKI-derived)
+in both directions with every customer; reject bogons and own
+space.</li>
+<li><strong>Control-plane policing</strong> and interface ACLs allowing
+TCP/179 only from configured peers.</li>
+<li>Follow MANRS actions: filtering, anti-spoofing (uRPF), coordination,
+global validation.</li>
+</ul>
+<h3
+id="n5-how-would-you-prevent-a-route-leak-to-or-from-your-upstream">N5:
+How would you prevent a route leak to or from your upstream?</h3>
+<p>Combine layered controls:</p>
+<ul>
+<li>Outbound filter: only advertise own and customer prefixes
+(prefix-list / AS-path regex <code>^$</code> for customers' routes
+policy).</li>
+<li>Tag routes on ingress with communities (customer / peer / provider)
+and permit export by policy: customer routes to everyone, peer and
+provider routes only to customers.</li>
+<li>Inbound max-prefix and ROV.</li>
+<li>Role-based BGP (<strong>RFC 9234</strong> roles and the
+Only-to-Customer attribute, OTC) which makes leaks detectable
+automatically between neighbours with matching roles.</li>
+</ul>
+<h3
+id="n6-how-does-bgp-add-path-improve-convergence-in-route-reflector-networks">N6:
+How does BGP Add-Path improve convergence in route-reflector
+networks?</h3>
+<p>A route reflector advertises only its single best path, hiding
+alternatives and causing slow convergence and path-oscillation.
+<strong>Add-Path</strong> (RFC 7911) lets a speaker advertise multiple
+paths for the same prefix, each identified by a Path ID.</p>
+<ul>
+<li>Enables fast re-route with an already-installed backup (BGP PIC
+Edge).</li>
+<li>Allows ECMP across more than one egress.</li>
+<li>Cost: more memory and updates; choose 'best N' or 'all paths within
+X of best'.</li>
+</ul>
+<h3 id="n7-what-is-bgp-pic-prefix-independent-convergence">N7: What is
+BGP PIC (Prefix Independent Convergence)?</h3>
+<p>PIC gives a convergence time that is independent of the number of
+prefixes.</p>
+<ul>
+<li><strong>PIC Core:</strong> the FIB uses a shared next-hop structure;
+an IGP change updates one pointer, not 900k prefixes.</li>
+<li><strong>PIC Edge:</strong> a precomputed backup path (via Add-Path,
+best-external or diverse RDs) is installed in the FIB, and traffic
+switches as soon as the primary next hop fails.</li>
+</ul>
+<p>Result: sub-second failover on routers with a hierarchical FIB.</p>
+<h3 id="n8-explain-bgp-best-external-and-when-you-need-it.">N8: Explain
+BGP best-external and when you need it.</h3>
+<p>By default, a PE that prefers an iBGP path (high LocalPref) will not
+advertise its own eBGP route to the RRs, so the network has no backup
+visible. <code>bgp advertise-best-external</code> advertises the best
+eBGP path anyway so remote nodes can pre-install the backup. Typical in
+dual-homed MPLS/SD-WAN edges.</p>
+<h3
+id="n9-route-reflector-vs-confederation-vs-full-mesh-how-do-you-decide">N9:
+Route reflector vs confederation vs full mesh: how do you decide?</h3>
+<ul>
+<li><strong>Full mesh:</strong> simple, but n(n-1)/2 sessions; fine for
+&lt;10 routers.</li>
+<li><strong>Route reflectors:</strong> the default for service providers
+and DC overlays; run redundant RRs (ideally out of path) and place them
+hierarchically.</li>
+<li><strong>Confederations:</strong> make sense after M&amp;A or when
+separate administrative domains need local policy; adds sub-AS
+complexity (AS_CONFED_SEQUENCE).</li>
+</ul>
+<p>In practice a hybrid is possible. Always control RR path-hiding with
+Add-Path or diverse cluster-ids.</p>
+<h3
+id="n10-what-are-bgp-large-communities-and-when-would-you-use-them-over-standard-communities">N10:
+What are BGP large communities and when would you use them over standard
+communities?</h3>
+<p>A large community (RFC 8092) is 12 bytes:
+<code>Global Administrator (4 bytes ASN) : Local data 1 (4) : Local</code>
+<code>data 2 (4)</code>.</p>
+<ul>
+<li>Standard communities only fit a 2-byte ASN (<code>AS:value</code>),
+which fails for 4-byte ASNs.</li>
+<li>Large communities allow <code>ASN:function:parameter</code>, e.g.
+<code>64500:1:174</code> = 'prepend once towards AS 174'.</li>
+<li>Extended communities carry route-targets and cost (bandwidth)
+data.</li>
+</ul>
+<h3 id="n11-how-does-bgp-flowspec-work-and-what-are-the-risks">N11: How
+does BGP FlowSpec work and what are the risks?</h3>
+<p>FlowSpec (RFC 8955 / 8956) distributes traffic filtering rules via
+BGP (AFI 1 SAFI 133). Match fields include destination/source prefix,
+protocol, ports, TCP flags, packet length, DSCP; actions are drop,
+rate-limit, redirect-to-VRF, mark.</p>
+<ul>
+<li>Excellent for DDoS mitigation across the edge in seconds.</li>
+<li>Risks: rules consume TCAM, a malformed or leaked rule can black-hole
+good traffic. Mitigate by only accepting FlowSpec from trusted sessions,
+validating that the rule's destination is originated by the sender (RFC
+8955 section 6) and limiting counts.</li>
+</ul>
+<h3
+id="n12-why-use-ebgp-as-the-underlay-in-a-leaf-spine-data-center-and-how-are-asns-assigned">N12:
+Why use eBGP as the underlay in a leaf-spine data center, and how are
+ASNs assigned?</h3>
+<p>RFC 7938 describes eBGP-only fabrics: simple, scalable, with per-hop
+policy and fast failure detection.</p>
+<ul>
+<li>Common design: all spines share one ASN, each leaf (or ToR pair) has
+its own ASN (private 4-byte).</li>
+<li>ECMP with <code>maximum-paths</code> and
+<code>as-path multipath-relax</code>.</li>
+<li>Use BFD and remove IGP; use unnumbered sessions (RFC 5549) to save
+addresses.</li>
+<li>Overlay: iBGP or eBGP EVPN (AFI 25 SAFI 70) for VXLAN.</li>
+</ul>
+<h3
+id="n13-how-does-bgp-evpn-differ-from-plain-bgp-and-which-route-types-matter">N13:
+How does BGP EVPN differ from plain BGP, and which route types
+matter?</h3>
+<p>EVPN is an MP-BGP address family (L2VPN/EVPN) that carries MAC and IP
+reachability for VXLAN overlays.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Ethernet auto-discovery (multihoming, fast withdraw)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>MAC / IP advertisement</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Inclusive multicast (BUM replication list)</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Ethernet segment (DF election)</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>IP prefix (inter-subnet / external routes)</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="n14-how-do-you-use-bfd-with-bgp-and-what-timers-are-sensible">N14:
+How do you use BFD with BGP, and what timers are sensible?</h3>
+<p>BFD (RFC 5880) gives sub-second failure detection, instead of waiting
+for the BGP hold time (default 180 s on Cisco, 90 s on Junos).</p>
+<pre><code>neighbor 10.0.0.2 fail-over bfd
+bfd interval 300 min_rx 300 multiplier 3</code></pre>
+<p>Combine with <code>bgp fast-external-fallover</code> only for
+directly connected eBGP. Beware aggressive timers on shared CPU control
+planes: use hardware-offloaded BFD.</p>
+<h3 id="n15-what-is-bgp-ls-and-what-is-it-used-for">N15: What is BGP-LS
+and what is it used for?</h3>
+<p>BGP Link-State (RFC 7752, AFI 16388 / SAFI 71) exports IGP topology
+(nodes, links, prefixes, TE attributes) to a controller such as a PCE or
+SDN application.</p>
+<ul>
+<li>Controllers use it to compute SR-TE and RSVP-TE paths.</li>
+<li>A single router per IGP area acts as the BGP-LS speaker.</li>
+</ul>
+<h3
+id="n16-how-do-you-troubleshoot-a-bgp-neighbour-that-will-not-come-up-or-flaps">N16:
+How do you troubleshoot a BGP neighbour that will not come up or
+flaps?</h3>
+<ol type="1">
+<li><p><code>show ip bgp summary</code>: state and the uptime / prefix
+count.</p></li>
+<li><p>Idle: route to peer? <code>show ip route &lt;peer&gt;</code>;
+admin shut; max-prefix hit.</p></li>
+<li><p>Active: TCP unreachable, ACL on 179, MD5 / TCP-AO mismatch, wrong
+update-source, TTL (eBGP</p></li>
+</ol>
+<p>multihop).</p>
+<ol start="4" type="1">
+<li>OpenSent / OpenConfirm loops: ASN mismatch, hold-time or capability
+mismatch, router-id duplicate.</li>
+</ol>
+<p><code>debug bgp ipv4 unicast events</code> (use carefully) or logs
+<code>%BGP-3-NOTIFICATION</code>.</p>
+<ol start="5" type="1">
+<li>Flapping: interface errors, hold timer expiry (CPU, MTU or
+fragmentation on large UPDATE), dampening,</li>
+</ol>
+<p>BFD.</p>
+<ol start="6" type="1">
+<li>Path issues: <code>show ip bgp &lt;prefix&gt;</code>,
+<code>show ip bgp neighbors X received-routes / advertised-routes</code>.</li>
+</ol>
+<h3
+id="n17-how-does-bgp-behave-in-multi-cloud-and-hybrid-designs-direct-connect-expressroute-cloud-router">N17:
+How does BGP behave in multi-cloud and hybrid designs (Direct Connect /
+ExpressRoute / Cloud Router)?</h3>
+<ul>
+<li>Providers use eBGP with documented prefix limits (for example AWS
+Direct Connect accepts a limited number of on-prem prefixes per private
+VIF, so summarise).</li>
+<li>Influence path with AS-path prepending and communities that the
+provider documents (e.g. AWS local-preference communities
+7224:7100/7200/7300).</li>
+<li>Use BFD and ECMP with multiple VIFs; summarise on-prem prefixes to
+stay under limits; avoid asymmetric stateful inspection.</li>
+</ul>
+<h3 id="n18-explain-bgp-route-aggregation-and-the-effects-of-and-.">N18:
+Explain BGP route aggregation and the effects of | and | .</h3>
+<div class="accuracy">
+<p><code>as-set summary-only</code></p>
+</div>
+<p><code>aggregate-address 10.0.0.0 255.255.0.0</code> creates a summary
+when a more specific route exists.</p>
+<ul>
+<li><code>summary-only</code> suppresses the specifics.</li>
+<li><code>as-set</code> retains the AS numbers of the contributing
+routes (prevents loops, but makes the aggregate flap when a specific
+changes).</li>
+<li>Use <code>atomic-aggregate</code> flagging, and avoid aggregation
+that hides a more-specific path used for traffic engineering.</li>
+</ul>
+<h3
+id="n19-what-are-the-common-ways-to-change-the-path-inbound-and-outbound">N19:
+What are the common ways to change the path inbound and outbound?</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Direction</th>
+<th>Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Outbound (leaving your AS)</td>
+<td>Weight (Cisco), LocalPref, community-driven LocalPref from
+provider</td>
+</tr>
+<tr class="even">
+<td>Inbound (entering your AS)</td>
+<td>AS-path prepend, MED (only between the same neighbour AS),
+more-specific prefix advertisement, provider communities (no-export to
+region, prepend toward peer)</td>
+</tr>
+</tbody>
+</table>
+<p>Inbound control is only a request: the remote AS ultimately
+decides.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

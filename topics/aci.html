@@ -1,0 +1,1853 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Cisco ACI Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="APIC, tenants, EPGs, contracts, L3Out, service insertion and automation."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/aci.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/aci">Open the interactive version</a> · <a href="../">Home</a></p><h1>Cisco ACI</h1><p>APIC, tenants, EPGs, contracts, L3Out, service insertion and automation.</p>
+<h3 id="q1-what-is-the-hardware-series-used-in-cisco-aci">Q1: What is
+the hardware series used in Cisco ACI?</h3>
+<p>The Cisco ACI solution utilizes the <strong>Cisco Nexus 9000</strong>
+series switches, including spine and leaf switches, which serve as the
+foundational hardware for ACI deployments.</p>
+<h3
+id="q2-what-operational-modes-are-available-in-nexus-9000-series-switches">Q2:
+What operational modes are available in Nexus 9000 series switches?</h3>
+<p>Nexus 9000 series switches operate in two distinct modes: NX-OS mode,
+which functions as a traditional switch, and ACI mode, which integrates
+with the Application Policy Infrastructure Controller (APIC) for a
+policy-driven networking environment.</p>
+<h3 id="q3-what-is-clos-architecture-or-aci-spine-leaf-architecture">Q3:
+What is CLOS architecture or ACI Spine-Leaf Architecture?</h3>
+<p>CLOS architecture, also known as the Spine-Leaf topology in ACI, is a
+network design that features spine switches as the core and leaf
+switches that connect to all devices, ensuring low latency, high
+bandwidth, and scalability.</p>
+<figure>
+<img src="../assets/img/aci-fig1.webp"
+alt="Figure 1: Spine-leaf fabric with APIC cluster, endpoints and the control planes that run on it." />
+<figcaption aria-hidden="true">Figure 1: Spine-leaf fabric with APIC
+cluster, endpoints and the control planes that run on it.</figcaption>
+</figure>
+<h3 id="q4-what-role-does-the-apic-controller-play-in-aci">Q4: What role
+does the APIC controller play in ACI?</h3>
+<p>The Application Policy Infrastructure Controller (APIC) is the
+central management component of ACI, responsible for fabric
+configuration, policy enforcement, network automation, and providing a
+single point of control.</p>
+<h3
+id="q5-how-many-spine-leaf-switches-and-fex-units-can-be-deployed-in-an-aci-fabric">Q5:
+How many Spine, Leaf switches, and FEX units can be deployed in an ACI
+fabric?</h3>
+<p>ACI fabric supports multiple spine and leaf switches, along with
+Fabric Extenders (FEX), with specific deployment limits governed by the
+hardware capabilities and software version in use.</p>
+<h3
+id="q6-what-advantages-does-cisco-aci-offer-compared-to-traditional-network-solutions">Q6:
+What advantages does Cisco ACI offer compared to traditional network
+solutions?</h3>
+<p>Cisco ACI provides numerous benefits over traditional networking,
+including simplified management through centralized control, automated
+policy enforcement, enhanced security, faster application deployments,
+and better network visibility.</p>
+<h3
+id="q7-what-specific-role-does-the-apic-controller-have-in-the-aci-fabric">Q7:
+What specific role does the APIC controller have in the ACI fabric?</h3>
+<p>The APIC controller orchestrates the entire ACI fabric by configuring
+switches, managing policies, and monitoring the overall network health,
+ensuring consistent network behavior.</p>
+<h3
+id="q8-what-happens-if-all-apic-controllers-in-the-fabric-are-down">Q8:
+What happens if all APIC controllers in the fabric are down?</h3>
+<p>If all APIC controllers fail, the ACI fabric continues to operate
+based on the last-known configurations, but policy updates and
+management functions will be unavailable until an APIC controller is
+restored.</p>
+<div class="accuracy">
+<p>More precisely: the data plane keeps forwarding and existing
+endpoints keep being learned, but no policy can be changed, new switches
+cannot be registered, and faults/stats stop updating. A
+<strong>partial</strong> failure matters too: with a 3-node cluster,
+losing two nodes leaves the survivor without quorum and the
+configuration is read-only.</p>
+</div>
+<h3
+id="q9-where-do-servers-connect-within-the-aci-spine-leaf-architecture">Q9:
+Where do servers connect within the ACI Spine-Leaf architecture?</h3>
+<p>In ACI’s architecture, servers and other endpoint devices are
+connected to the leaf switches, which handle traffic forwarding to and
+from the spine switches.</p>
+<h3 id="q10-what-is-a-bridge-domain-in-cisco-aci">Q10: What is a Bridge
+Domain in Cisco ACI?</h3>
+<p>A Bridge Domain (BD) is a Layer 2 networking construct in ACI that
+defines a broadcast domain and specifies forwarding rules between
+endpoints within the domain.</p>
+<h3 id="q11-what-is-an-endpoint-and-an-endpoint-group-epg-in-aci">Q11:
+What is an Endpoint and an Endpoint Group (EPG) in ACI?</h3>
+<p>An Endpoint refers to any device that communicates within the ACI
+network, such as a server or virtual machine. An <strong>Endpoint Group
+(EPG)</strong> is a logical grouping of endpoints that share similar
+network and security policies.</p>
+<h3
+id="q12-what-is-a-tenant-in-aci-explain-the-common-tenant-infrastructure-tenant-and-mgmt-tenant.">Q12:
+What is a Tenant in ACI? Explain the Common Tenant, Infrastructure
+Tenant, and MGMT Tenant.</h3>
+<p>A Tenant in ACI is an administrative and logical isolation unit that
+manages resources. The Common Tenant hosts shared resources, the
+Infrastructure Tenant manages fabric-wide policies, and the MGMT Tenant
+is used for management functions.</p>
+<figure>
+<img src="../assets/img/aci-fig2.webp"
+alt="Figure 2: Policy object model: a tenant holds VRFs, bridge domains, application profiles, EPGs and contracts." />
+<figcaption aria-hidden="true">Figure 2: Policy object model: a tenant
+holds VRFs, bridge domains, application profiles, EPGs and
+contracts.</figcaption>
+</figure>
+<h3
+id="q13-what-is-an-interface-policy-in-aci-and-what-are-the-effects-of-not-having-one">Q13:
+What is an Interface Policy in ACI, and what are the effects of not
+having one?</h3>
+<p>Interface Policies in ACI set configurations like speed, duplex, and
+other settings for switch ports. Without these policies, the interfaces
+may not work as intended or might perform sub-optimally.</p>
+<figure>
+<img src="../assets/img/aci-fig3.webp"
+alt="Figure 3: Fabric access policy chain that must exist before an EPG can use a physical port and VLAN." />
+<figcaption aria-hidden="true">Figure 3: Fabric access policy chain that
+must exist before an EPG can use a physical port and VLAN.</figcaption>
+</figure>
+<h3
+id="q14-can-trunk-ports-and-access-ports-be-included-in-the-same-epg">Q14:
+Can trunk ports and access ports be included in the same EPG?</h3>
+<p>Yes, both trunk and access <strong>ports</strong> can coexist within
+the same Endpoint Group, allowing a combination of different types of
+connections under the same policy group.</p>
+<h3 id="q15-what-is-the-concept-of-shards-in-aci">Q15: What is the
+concept of SHARDS in ACI?</h3>
+<p>SHARDS are partitions within the APIC database that help distribute
+data load and improve the performance of policy and configuration
+management across the ACI fabric.</p>
+<div class="accuracy">
+<p>Incomplete. Each shard has <strong>three replicas</strong>, one
+acting as leader for writes, spread over the APICs. This is why a 3-node
+cluster tolerates one failure with full write access, and why adding
+more than 3 APICs adds scale but not more replicas per shard. A shard
+that loses its majority (two of three replicas) becomes read-only.</p>
+</div>
+<h3
+id="q16-what-routing-protocol-is-utilized-between-aci-spine-and-leaf-switches">Q16:
+What routing protocol is utilized between ACI Spine and Leaf
+switches?</h3>
+<p>The ACI fabric uses the IS-IS (Intermediate System to Intermediate
+System) protocol to facilitate routing and communication between spine
+and leaf switches.</p>
+<h3 id="q17-how-does-multiport-differ-from-multisite-in-aci">Q17: How
+does multiport differ from multisite in ACI?</h3>
+<p>Multiport refers to utilizing multiple physical connections for
+redundancy or performance, while multisite connects and manages multiple
+ACI fabrics across different locations as a unified network.</p>
+<div class="accuracy">
+<p>"Multiport" is not an ACI architecture and the answer is incorrect.
+The usual comparison is <strong>Multi-Pod versus Multi-Site</strong>:
+Multi-Pod is one fabric and one APIC cluster stretched over several pods
+connected by an inter-pod network (IPN); Multi-Site is several
+independent fabrics, each with its own APIC cluster, managed together by
+Nexus Dashboard Orchestrator and connected through an inter-site network
+(ISN).</p>
+</div>
+<h3 id="q18-what-types-of-tables-exist-on-leaf-nodes-in-cisco-aci">Q18:
+What types of tables exist on Leaf Nodes in Cisco ACI?</h3>
+<p>Leaf Nodes in ACI have two main types of tables: the Local Station
+Table, which contains local endpoint information, and the Global Station
+Table, which handles routing information between different EPGs.</p>
+<div class="accuracy">
+<p>The Global Station Table does not hold "routing information between
+EPGs". The <strong>Local Station</strong> <strong>Table (LST)</strong>
+holds endpoints learned locally on that leaf; the <strong>Global Station
+Table (GST)</strong> is a cache of <strong>remote</strong> endpoints
+learned from traffic. The authoritative database of all endpoints is the
+COOP database on the spines, queried implicitly through the spine proxy.
+Policy is stored separately in the leaf's policy CAM as zoning
+rules.</p>
+</div>
+<figure>
+<img src="../assets/img/aci-fig4.webp"
+alt="Figure 4: Endpoint learning and hardware-proxy forwarding: local learning, COOP, spine proxy, then direct leaf-to-leaf." />
+<figcaption aria-hidden="true">Figure 4: Endpoint learning and
+hardware-proxy forwarding: local learning, COOP, spine proxy, then
+direct leaf-to-leaf.</figcaption>
+</figure>
+<h3
+id="q19-is-connecting-access-layer-switches-to-leaf-nodes-in-aci-allowed">Q19:
+Is connecting Access Layer switches to Leaf Nodes in ACI allowed?</h3>
+<p>Yes, Access Layer switches can be connected to Leaf Nodes in ACI,
+extending the reach of the ACI fabric and integrating traditional
+network devices.</p>
+<h3 id="q20-what-is-l3out-in-aci-and-why-is-it-needed">Q20: What is
+L3Out in ACI, and why is it needed?</h3>
+<p>L3Out is a configuration in ACI that provides external Layer 3
+connectivity to outside networks, essential for routing traffic between
+the ACI fabric and external environments.</p>
+<figure>
+<img src="../assets/img/aci-fig5.webp"
+alt="Figure 5: L3Out data plane and control plane through the border leaf." />
+<figcaption aria-hidden="true">Figure 5: L3Out data plane and control
+plane through the border leaf.</figcaption>
+</figure>
+<h3
+id="q21-what-does-cisco-aci-offer-and-what-are-its-primary-benefits">Q21:
+What does Cisco ACI offer, and what are its primary benefits?</h3>
+<p>Cisco ACI is a software-defined networking solution that offers
+centralized policy management, simplified network operations, enhanced
+security, and improved scalability, making it ideal for modern data
+centers.</p>
+<h3
+id="q22-what-key-features-differentiate-cisco-aci-from-other-networking-solutions">Q22:
+What key features differentiate Cisco ACI from other networking
+solutions?</h3>
+<p>Key features of Cisco ACI include policy-driven automation,
+centralized management, application-centric design, and seamless
+integration with other Cisco technologies, which set it apart from
+traditional networking approaches.</p>
+<h3
+id="q23-how-does-cisco-aci-simplify-network-architecture-and-management">Q23:
+How does Cisco ACI simplify network architecture and management?</h3>
+<p>ACI reduces network complexity by centralizing policy and
+configuration management through APIC, automating many manual tasks, and
+enabling rapid network adjustments based on application
+requirements.</p>
+<h3
+id="q24-can-you-describe-your-experience-with-cisco-acis-policy-driven-automation">Q24:
+Can you describe your experience with Cisco ACI’s policy-driven
+automation?</h3>
+<p>Cisco ACI’s policy-driven automation allows administrators to define
+how the network should behave based on application needs, significantly
+reducing manual configurations and errors while improving operational
+efficiency.</p>
+<h3
+id="q25-how-does-the-application-centric-approach-of-cisco-aci-enhance-network-operations">Q25:
+How does the application-centric approach of Cisco ACI enhance network
+operations?</h3>
+<p>ACI’s application-centric model aligns network policies directly with
+application needs, ensuring that network resources are optimized for
+performance, security, and compliance, streamlining overall
+operations.</p>
+<h3
+id="q26-what-are-the-advantages-of-integrating-cisco-aci-with-other-cisco-technologies-like-ucs-or-nexus">Q26:
+What are the advantages of integrating Cisco ACI with other Cisco
+technologies like UCS or Nexus?</h3>
+<p>Integrating ACI with other Cisco technologies, such as UCS or Nexus
+switches, provides a cohesive infrastructure that improves performance,
+enhances security, and simplifies management across the entire data
+center ecosystem.</p>
+<h3
+id="q27-what-is-your-experience-with-deploying-and-configuring-aci-fabrics">Q27:
+What is your experience with deploying and configuring ACI fabrics?</h3>
+<p>Deploying and configuring ACI fabrics involves setting up the APIC
+controllers, configuring policies, integrating leaf and spine switches,
+and ensuring smooth communication between all fabric components.</p>
+<h3
+id="q28-how-does-acis-multi-tenant-architecture-cater-to-the-needs-of-various-organizational-units">Q28:
+How does ACI’s multi-tenant architecture cater to the needs of various
+organizational units?</h3>
+<p>ACI’s multi-tenant architecture allows different departments or
+business units to operate within isolated environments, each with its
+policies and resources, while still leveraging shared
+infrastructure.</p>
+<h3
+id="q29-how-does-the-troubleshooting-and-problem-solving-process-work-in-an-aci-environment">Q29:
+How does the troubleshooting and problem-solving process work in an ACI
+environment?</h3>
+<p>ACI provides robust troubleshooting tools through APIC, including
+logs, health scores, and analytics, helping identify and resolve network
+issues quickly, and minimizing downtime.</p>
+<h3
+id="q30-what-security-features-does-cisco-aci-offer-and-how-have-you-utilized-them">Q30:
+What security features does Cisco ACI offer, and how have you utilized
+them?</h3>
+<p>Cisco ACI includes security features such as micro-segmentation,
+firewalls, and policy enforcement, which protect network resources.
+These tools help enforce strict access controls and safeguard data.</p>
+<h3
+id="q31-describe-your-experience-with-developing-software-for-cisco-platforms.">Q31:
+Describe your experience with developing software for Cisco
+platforms.</h3>
+<p>Developing software for Cisco platforms often involves working with
+APIs, programming automation scripts, and integrating third-party
+applications to enhance the functionality of Cisco devices.</p>
+<h3
+id="q32-what-programming-languages-and-development-frameworks-are-you-skilled-in-and-how-have-you-applied-them">Q32:
+What programming languages and development frameworks are you skilled
+in, and how have you applied them?</h3>
+<p>Proficiency in languages like Python, Java, or Go, and frameworks
+such as REST APIs or Ansible can be leveraged for automating network
+tasks, developing custom integrations, and enhancing ACI’s
+capabilities.</p>
+<h3
+id="q33-how-have-you-leveraged-network-automation-and-programmability-to-solve-business-challenges">Q33:
+How have you leveraged network automation and programmability to solve
+business challenges?</h3>
+<p>Network automation and programmability allow for faster, error-free
+network changes, improved scalability, and reduced operational costs by
+automating repetitive tasks and simplifying complex configurations.</p>
+<h3
+id="q34-can-you-describe-a-recent-project-you-worked-on-and-how-you-approached-its-development-and-implementation">Q34:
+Can you describe a recent project you worked on, and how you approached
+its development and implementation?</h3>
+<p>Successful project development typically involves thorough planning,
+defining clear objectives, iterative testing, and deploying solutions in
+a controlled manner to ensure performance and stability.</p>
+<h3
+id="q35-how-do-you-keep-up-to-date-with-advancements-in-software-development-and-network-automation">Q35:
+How do you keep up-to-date with advancements in software development and
+network automation?</h3>
+<p>Staying current involves continuous learning through industry
+certifications, attending webinars, reading technical blogs, and
+participating in community forums focused on network automation and
+software development.</p>
+<h3
+id="q36-how-do-you-work-with-cross-functional-teams-to-develop-new-solutions">Q36:
+How do you work with cross-functional teams to develop new
+solutions?</h3>
+<p>Effective collaboration with cross-functional teams involves clear
+communication, aligning goals, sharing knowledge, and working together
+through agile processes to ensure that solutions meet all
+requirements.</p>
+<h3
+id="q37-what-is-your-experience-with-agile-methodologies-and-how-have-you-applied-them">Q37:
+What is your experience with Agile methodologies, and how have you
+applied them?</h3>
+<p>Agile methodologies focus on iterative development, regular feedback,
+and adaptive planning. Applying these practices ensures that projects
+are delivered on time and can quickly adapt to changes.</p>
+<h3 id="q38-what-are-contracts-in-aci-and-why-are-they-important">Q38:
+What are Contracts in ACI, and why are they important?</h3>
+<p><strong>Contracts in ACI</strong> define the rules and policies that
+govern communication between Endpoint Groups (EPGs). They specify what
+kind of traffic is allowed or denied, enhancing security and ensuring
+proper communication within the ACI fabric.</p>
+<h3 id="q39-what-is-a-service-graph-in-aci-and-how-is-it-used">Q39: What
+is a Service Graph in ACI, and how is it used?</h3>
+<p>A Service Graph in ACI is a logical representation of service nodes,
+such as firewalls or <strong>load balancers</strong>, used within a
+network to apply specific traffic policies between EPGs. It helps
+integrate external services directly into the ACI policy model.</p>
+<figure>
+<img src="../assets/img/aci-fig6.webp"
+alt="Figure 6: Service graph with policy-based redirect to a firewall." />
+<figcaption aria-hidden="true">Figure 6: Service graph with policy-based
+redirect to a firewall.</figcaption>
+</figure>
+<h3 id="q40-how-does-micro-segmentation-work-in-aci">Q40: How does
+micro-segmentation work in ACI?</h3>
+<p>Micro-segmentation in ACI allows for granular control of traffic
+within a network, isolating endpoints even within the same EPG based on
+policies. This enhances security by limiting communication between
+endpoints to only what is explicitly allowed.</p>
+<div class="accuracy">
+<p>A microsegmented (uSeg) EPG is a <strong>separate EPG</strong> that
+classifies endpoints by attributes (VM name, VM tag, IP, MAC, OS and so
+on) ahead of the base EPG; it is not isolation inside one EPG. Isolation
+inside one EPG is a different feature, <strong>intra-EPG
+isolation</strong>. For new designs Cisco recommends Endpoint Security
+Groups (ESG) instead of uSeg EPGs.</p>
+</div>
+<h3
+id="q41-what-is-golf-global-orchestrator-for-l3out-fabrics-in-aci">Q41:
+What is GOLF (Global Orchestrator for L3Out Fabrics) in ACI?</h3>
+<p>GOLF is a feature that allows for simplified and scalable Layer 3
+connectivity across multiple ACI fabrics. It provides a streamlined way
+to manage external routing connections for multiple ACI sites, enhancing
+operational efficiency.</p>
+<div class="accuracy">
+<p>GOLF does <strong>not</strong> stand for "Global Orchestrator for
+L3Out Fabrics" and is not a multi-fabric feature. GOLF is <strong>Giant
+Overlay Forwarding</strong>: the spines run OpFlex and MP-BGP EVPN to a
+WAN/DC gateway (Nexus 7000/9000, ASR 9000, ASR 1000) so external L3
+connectivity for a VRF is provided over a VXLAN tunnel from the spine
+instead of per-VRF L3Outs on border leaves.</p>
+</div>
+<h3
+id="q42-how-does-cisco-aci-handle-vlan-pooling-and-what-are-its-benefits">Q42:
+How does Cisco ACI handle VLAN pooling, and what are its benefits?</h3>
+<p>VLAN pooling in ACI allows multiple VLANs to be grouped together and
+dynamically assigned to EPGs. This helps efficiently manage VLAN
+resources, reduce configuration overhead, and avoid VLAN exhaustion.</p>
+<div class="update">
+<p>A VLAN pool is <strong>static</strong> (manual path bindings) or
+<strong>dynamic</strong> (VMM allocation) and is linked to an EPG
+through a domain and an AAEP. The VLAN is port-local by default: two
+EPGs can use the same VLAN ID on different leaves, but on the
+<strong>same leaf</strong> it needs the Layer 2 interface policy with
+<strong>VLAN scope = port local</strong>.</p>
+</div>
+<h3 id="q43-what-is-vxlan-and-why-is-it-used-in-aci">Q43: What is VXLAN,
+and why is it used in ACI?</h3>
+<p>VXLAN (Virtual Extensible LAN) is a tunneling protocol used in ACI to
+encapsulate Layer 2 traffic over Layer 3 networks, enabling greater
+scalability and segmentation capabilities within the data center.</p>
+<figure>
+<img src="../assets/img/aci-fig7.webp"
+alt="Figure 7: iVXLAN header: the source-group (sclass) and VNID fields carry policy and segment identity." />
+<figcaption aria-hidden="true">Figure 7: iVXLAN header: the source-group
+(sclass) and VNID fields carry policy and segment identity.</figcaption>
+</figure>
+<h3
+id="q44-what-methods-does-aci-provide-for-integrating-with-external-security-appliances">Q44:
+What methods does ACI provide for integrating with external security
+appliances?</h3>
+<p>ACI integrates with external security appliances through service
+insertion, contracts, and service graphs, enabling seamless deployment
+of third-party firewalls, intrusion prevention systems, and other
+security solutions.</p>
+<h3 id="q45-explain-the-concept-of-fabric-membership-in-aci.">Q45:
+Explain the concept of Fabric Membership in ACI.</h3>
+<p>Fabric Membership in ACI refers to the process of registering and
+managing leaf and spine switches within the fabric. Each switch is
+authenticated and assigned a role, ensuring it functions correctly
+within the overall topology.</p>
+<h3
+id="q46-how-can-cisco-aci-be-integrated-with-public-cloud-environments">Q46:
+How can Cisco ACI be integrated with public cloud environments?</h3>
+<p>Cisco ACI can extend to public clouds using solutions like ACI
+Multi-Site or Cloud APIC, which manage consistent policy enforcement and
+connectivity between on-premises ACI fabrics and cloud environments like
+<strong>AWS</strong>, <strong>Azure</strong>, or <strong>Google
+Cloud</strong>.</p>
+<h3
+id="q47-what-are-faults-and-events-in-aci-and-how-do-they-impact-the-fabric">Q47:
+What are Faults and Events in ACI, and how do they impact the
+fabric?</h3>
+<p>Faults are error conditions detected by ACI, while Events are
+significant occurrences within the network, such as configuration
+changes. Both are crucial for monitoring the health of the fabric and
+ensuring prompt troubleshooting.</p>
+<figure>
+<img src="../assets/img/aci-fig8.webp"
+alt="Figure 8: Fault lifecycle on the APIC." />
+<figcaption aria-hidden="true">Figure 8: Fault lifecycle on the
+APIC.</figcaption>
+</figure>
+<h3
+id="q48-describe-your-experience-with-aci-fabric-upgrade-processes.">Q48:
+Describe your experience with ACI Fabric Upgrade processes.</h3>
+<p>ACI fabric upgrades involve updating the APIC controllers and fabric
+switches in a staged manner to minimize disruption. Experience in this
+area includes planning, executing pre-checks, running upgrades, and
+validating post-upgrade stability.</p>
+<h3
+id="q49-what-role-does-the-inband-management-network-play-in-aci">Q49:
+What role does the Inband Management network play in ACI?</h3>
+<p>The Inband Management network in ACI provides a path for managing
+APIC controllers and switches within the fabric. It allows operational
+traffic to flow through the same paths as data traffic, reducing the
+need for dedicated out-of-band networks.</p>
+<div class="accuracy">
+<p>Inband is <strong>not</strong> a replacement for out-of-band
+management. Cisco recommends configuring OOB as well because OOB keeps
+working if fabric forwarding is broken. Inband lives in the mgmt tenant
+(inb BD and EPG) and is needed for features such as in-fabric telemetry
+and for reaching APIC through the fabric.</p>
+</div>
+<h3
+id="q50-what-is-the-significance-of-multicast-in-aci-and-how-is-it-managed">Q50:
+What is the significance of Multicast in ACI, and how is it
+managed?</h3>
+<p>Multicast in ACI is used for efficient traffic distribution, such as
+streaming or data replication scenarios. It is managed using IGMP
+(Internet Group Management Protocol) snooping and PIM (Protocol
+Independent Multicast) to control multicast traffic within the
+fabric.</p>
+<div class="accuracy">
+<p>The fabric does not form PIM adjacencies between leaves and spines.
+Multicast inside the fabric is carried over per-BD multicast group
+addresses (GIPo) and IS-IS FTAG trees, and IGMP snooping is enabled per
+BD. <strong>PIM</strong> is used only on L3Outs toward external routers
+(and PIM-bidir in the IPN for Multi-Pod). Layer 3 multicast in the
+fabric is enabled per VRF.</p>
+</div>
+<h3 id="q51-how-does-cisco-aci-handle-quality-of-service-qos">Q51: How
+does Cisco ACI handle Quality of Service (QoS)?</h3>
+<p>ACI implements QoS policies that prioritize network traffic based on
+application needs, ensuring critical traffic gets precedence. QoS can be
+configured on EPGs and enforced across the fabric to manage bandwidth,
+latency, and packet loss.</p>
+<h3
+id="q52-what-tools-do-you-use-for-monitoring-and-analyzing-cisco-aci-environments">Q52:
+What tools do you use for monitoring and analyzing Cisco ACI
+environments?</h3>
+<p>Tools like Cisco Network Insights, ACI App Center, or third-party
+solutions like SolarWinds and Splunk are used to monitor, analyze, and
+visualize ACI fabric performance, troubleshoot issues, and optimize
+network operations.</p>
+<div class="update">
+<p>Cisco Network Insights (NIA/NIR) became <strong>Nexus Dashboard
+Insights</strong>, running on Nexus Dashboard (flow telemetry, endpoint
+analytics, anomaly detection). Built into APIC: Endpoint Tracker, ELAM
+Assistant, Visibility and Troubleshooting, atomic counters and the
+Capacity Dashboard. ACI App Center apps are largely superseded.</p>
+</div>
+<h3 id="q1-2-what-is-cisco-aci-and-why-is-it-important">Q1-2: What is
+Cisco ACI and why is it important?</h3>
+<p>Cisco ACI (Application Centric Infrastructure) is Cisco’s
+software-defined networking (SDN) solution designed to automate, secure,
+and simplify data center management. It uses centralized policies
+instead of manual configurations to deliver scalable and flexible
+networking. Its importance lies in reducing operational complexity and
+accelerating application deployment.</p>
+<h3 id="q2-2-what-are-the-key-benefits-of-cisco-aci">Q2-2: What are the
+key benefits of Cisco ACI?</h3>
+<p>Cisco ACI provides several key benefits, including automation,
+consistent policy enforcement, and centralized visibility. It enhances
+scalability and enables rapid provisioning of network resources. By
+integrating software and hardware under a unified policy model, ACI
+optimizes both operational efficiency and security.</p>
+<h3 id="q3-2-what-are-the-main-components-of-the-cisco-aci-fabric">Q3-2:
+What are the main components of the Cisco ACI Fabric?</h3>
+<p>Main components of the Cisco ACI fabric comprise spine switches, leaf
+switches, and the APIC controller. Spine switches form the backbone of
+the network, leaf switches connect to endpoints, and the APIC
+(Application Policy Infrastructure Controller) provides centralized
+management and policy control.</p>
+<h3 id="q4-2-what-is-the-function-of-the-apic-in-cisco-aci">Q4-2: What
+is the function of the APIC in Cisco ACI?</h3>
+<p>The function of APIC in Cisco ACI is to act as the central brain of
+the ACI fabric. It automates configurations, enforces policies, and
+monitors the health of all fabric devices. APIC ensures consistent
+operations and simplifies network provisioning through its GUI and REST
+APIs.</p>
+<h3 id="q5-2-what-is-a-tenant-in-cisco-aci">Q5-2: What is a Tenant in
+Cisco ACI?</h3>
+<p>A Tenant is a logical container within Cisco ACI that separates
+network configurations and policies. It can represent an organization,
+department, or customer, providing complete isolation between
+environments. Tenants enable secure multi-tenancy within the same ACI
+fabric.</p>
+<h3 id="q6-2-what-is-the-cisco-aci-fabric-architecture">Q6-2: What is
+the Cisco ACI fabric architecture?</h3>
+<p>Cisco ACI fabric architecture follows a spine-leaf topology designed
+for high scalability and efficient east-west traffic flow. Each leaf
+switch connects to all spine switches, ensuring redundancy and
+consistent connectivity. This non-blocking architecture delivers
+predictable performance, enabling organizations to scale their data
+centers smoothly.</p>
+<h3 id="q7-2-what-are-leaf-and-spine-switches-in-aci">Q7-2: What are
+Leaf and Spine switches in ACI?</h3>
+<p>Leaf and spine switches in Cisco ACI are designed for
+high-performance and scalable networking, as follows:</p>
+<ul>
+<li><strong>Leaf Switches:</strong> These switches connect directly to
+servers, firewalls, and other network devices, handling endpoint
+communications.</li>
+<li><strong>Spine Switches:</strong> They form the fabric backbone,
+interconnecting all leaf switches and managing data forwarding between
+them.</li>
+</ul>
+<p>Together, Leaf and Spine switches create a two-tier, low-latency
+architecture that simplifies scalability and performance management.</p>
+<h3 id="q8-2-what-is-an-endpoint-group-epg">Q8-2: What is an Endpoint
+Group (EPG)?</h3>
+<p>In Cisco ACI, an Endpoint Group (EPG) is used to logically organize
+endpoints for efficient policy management, as follows:</p>
+<p><strong>Definition:</strong> An EPG logically groups endpoints such
+as virtual machines or physical servers, that share the same network
+policy.</p>
+<p><strong>Purpose:</strong> Instead of configuring individual
+endpoints, administrators assign policies at the EPG level for
+efficiency.</p>
+<p><strong>Example:</strong> A set of web servers running the same
+application tier can belong to a single EPG to maintain uniform access
+policies.</p>
+<h3 id="q9-2-what-is-a-bridge-domain-in-aci">Q9-2: What is a Bridge
+Domain in ACI?</h3>
+<p>The Main Bridge Domain in ACI is:</p>
+<p><strong>Concept:</strong> A Bridge Domain (BD) serves as a Layer 2
+forwarding construct that defines the broadcast and flooding scope for
+associated EPGs.</p>
+<p><strong>Function:</strong> It manages ARP learning, unknown unicast
+flooding, and Layer 3 gateway association.</p>
+<p><strong>Usage:</strong> Typically, each BD is tied to one or more
+subnets and linked to an EPG, providing isolation and control within a
+tenant.</p>
+<div class="accuracy">
+<p>The relationship is inverted in the answer: each <strong>EPG belongs
+to exactly one BD</strong>, a BD can serve many EPGs, and each BD
+belongs to one VRF. A BD that is only an L2 domain (no unicast routing)
+is common during migrations. Unknown-unicast mode (hardware proxy by
+default, or flood) and ARP flooding are BD settings, not just "ARP
+learning".</p>
+</div>
+<h3 id="q10-2-how-does-aci-handle-routing-between-epgs">Q10-2: How does
+ACI handle routing between EPGs?</h3>
+<p>Routing between EPGs in ACI is handled as follows:</p>
+<p><strong>Method:</strong> Cisco ACI manages inter-EPG routing through
+Contracts, which explicitly define allowed communication.</p>
+<p><strong>Control:</strong> If no contract exists, traffic between EPGs
+is denied by default, ensuring strict segmentation.</p>
+<p><strong>Benefit:</strong> This model enhances network security and
+allows precise control over traffic flow between application tiers.</p>
+<div class="accuracy">
+<p>Contracts do not route anything. Routing between EPGs is done by the
+VRF using the bridge-domain subnets (anycast gateway on every leaf). A
+contract only <strong>permits</strong> the traffic that has already been
+routed or bridged. Also, "no contract = denied" holds only when the VRF
+policy control enforcement is <strong>enforced</strong> (the default)
+and the EPGs are not in a preferred group or covered by a vzAny
+contract. Endpoints inside the same EPG talk freely unless intra-EPG
+isolation is enabled.</p>
+</div>
+<h3 id="q11-2-what-is-a-contract-in-cisco-aci">Q11-2: What is a Contract
+in Cisco ACI?</h3>
+<p>A Contract in Cisco ACI is defined as follows:</p>
+<p><strong>Definition:</strong> A contract defines communication rules
+between EPGs using filters and subjects that specify allowed protocols
+or ports.</p>
+<p><strong>Purpose:</strong> It ensures only authorized traffic flows
+between application components.</p>
+<p><strong>Advantage:</strong> Contracts provide micro-segmentation and
+fine-grained access control, which are vital for secure data center
+operations.</p>
+<div class="update">
+<p>Contracts have a provider and a consumer side, a
+<strong>scope</strong> (VRF, application profile, tenant, global) and
+are not stateful by default: return traffic needs the reverse-port
+setting (on by default with apply both directions). Contracts are
+rendered on each leaf as <strong>zoning rules</strong>
+(<code>show zoning-rule</code>). Use vzAny, preferred groups or policy
+compression to save policy-CAM entries.</p>
+</div>
+<h3 id="q12-2-what-are-application-network-profiles-anps">Q12-2: What
+are Application Network Profiles (ANPs)?</h3>
+<p>An Application Network Profile (ANP) in Cisco ACI is defined as
+follows:</p>
+<p><strong>Role:</strong> An Application Network Profile represents an
+entire application environment in the ACI fabric.</p>
+<p><strong>Structure:</strong> It groups EPGs, bridge domains, and
+contracts into one logical model that reflects real-world application
+relationships.</p>
+<p><strong>Advantage:</strong> ANPs simplify provisioning and management
+of multi-tier or distributed applications.</p>
+<div class="accuracy">
+<p>An Application Profile (ANP) contains <strong>EPGs only</strong>.
+Bridge domains, VRFs, contracts and filters are tenant-level objects
+that EPGs reference (EPG to BD, EPG to contract as provider or
+consumer); they are not grouped inside the profile.</p>
+</div>
+<h3 id="q13-2-what-is-the-significance-of-vrf-in-cisco-aci">Q13-2: What
+is the significance of VRF in Cisco ACI?</h3>
+<p>The significance of VRF in Cisco ACI are:</p>
+<p><strong>Explanation:</strong> Virtual Routing and Forwarding (VRF)
+instances create multiple independent routing tables within the same ACI
+fabric.</p>
+<p><strong>Benefit:</strong> This allows tenants to operate overlapping
+IP address spaces securely.</p>
+<p><strong>Application:</strong> VRFs are essential in multi-tenant and
+service provider networks that require strict traffic isolation.</p>
+<h3
+id="q14-2-what-is-the-difference-between-traditional-vlans-and-aci-epgs">Q14-2:
+What is the difference between Traditional VLANs and ACI EPGs?</h3>
+<p>The difference between Traditional VLANs and ACI EPGs is summarized
+in the table below:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Traditional VLANs</th>
+<th>ACI EPGs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Definition</td>
+<td>Groups of devices based on Layer 2 broadcast domains</td>
+<td>Logical groups of endpoints sharing the same policy</td>
+</tr>
+<tr class="even">
+<td>Policy Assignment</td>
+<td>Applied per VLAN, often manually</td>
+<td>Applied at the EPG level, centrally via policies</td>
+</tr>
+<tr class="odd">
+<td>Segmentation</td>
+<td>L2/L3 boundaries</td>
+<td>Contract-based, more granular segmentation</td>
+</tr>
+<tr class="even">
+<td>Scalability</td>
+<td>Limited by VLAN IDs</td>
+<td>Highly scalable, not limited by VLAN numbers</td>
+</tr>
+<tr class="odd">
+<td>Purpose</td>
+<td>Basic network segmentation</td>
+<td>Segmentation plus policy enforcement and automation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="q15-2-what-is-the-role-of-policies-in-aci">Q15-2: What is the
+role of Policies in ACI?</h3>
+<p>The role of Policies in Cisco ACI is as follows:</p>
+<p><strong>Definition:</strong> Policies in Cisco ACI define the
+intended behavior of network components.</p>
+<p><strong>Types:</strong> Common types include Quality of Service
+(QoS), security, and forwarding policies.</p>
+<p><strong>Purpose:</strong> Policies enable intent-based automation,
+ensuring consistent and predictable network behavior without manual
+configurations.</p>
+<h3 id="q16-2-what-is-a-filter-in-cisco-aci">Q16-2: What is a Filter in
+Cisco ACI?</h3>
+<p>In Cisco ACI, a Filter is described as follows:</p>
+<p><strong>Definition:</strong> A Filter in Cisco ACI specifies the
+conditions that determine which type of traffic can pass between
+Endpoint Groups (EPGs).</p>
+<p><strong>Function:</strong> It defines Layer 4–Layer 7 attributes such
+as protocol types, source and destination ports, and traffic direction.
+Filters act as reusable building blocks that contract reference to
+control communication between applications.</p>
+<p><strong>Purpose:</strong> By separating traffic filtering from
+application logic, administrators can maintain consistency, reuse
+existing policies, and enhance overall efficiency within the fabric.</p>
+<div class="accuracy">
+<p>Filters match <strong>Layer 2 to Layer 4</strong> fields only:
+EtherType, IP protocol, source/destination TCP/UDP port ranges, TCP
+flags (for example established), ICMP type/code and the fragment bit.
+ACI does not inspect Layer 7. Direction is not part of the filter; it
+comes from the contract subject (apply both directions, reverse filter
+ports).</p>
+</div>
+<h3 id="q17-2-how-does-aci-ensure-network-security">Q17-2: How does ACI
+ensure network security?</h3>
+<p>ACI enforces network security in the following ways:</p>
+<p><strong>Security Model:</strong> Cisco ACI is designed around a
+zero-trust security model, meaning no communication occurs between EPGs
+without explicit permission.</p>
+<p><strong>Components:</strong> It leverages contracts, filters, and
+policy enforcement to determine how and when communication happens.</p>
+<p><strong>Benefit:</strong> This architecture ensures strong
+segmentation, limits unauthorized access, and significantly reduces
+potential attack surfaces, especially in multi-tenant or hybrid
+environments.</p>
+<h3 id="q18-2-what-is-multi-tenancy-in-cisco-aci">Q18-2: What is
+Multi-Tenancy in Cisco ACI?</h3>
+<p>The Multi-tenancy in Cisco ACI is as follows:</p>
+<p><strong>Concept:</strong> Multi-tenancy in Cisco ACI allows multiple
+organizations or departments to share the same physical infrastructure
+while maintaining logical isolation.</p>
+<p><strong>Structure:</strong> Each tenant has its own VRFs, bridge
+domains, and contracts, ensuring secure separation between
+environments.</p>
+<p><strong>Advantage:</strong> This model is ideal for service providers
+and enterprises that manage several customers or business units under
+one data center fabric without compromising data security.</p>
+<h3 id="q19-2-what-is-the-role-of-the-fabric-access-policy">Q19-2: What
+is the role of the Fabric Access Policy?</h3>
+<p>The Fabric Access Policy in Cisco ACI functions as follows:</p>
+<p><strong>Definition:</strong> The Fabric Access Policy determines how
+endpoints connect to the ACI fabric through leaf switches.</p>
+<p><strong>Components:</strong> It includes interface settings like
+speed, CDP, LLDP, and VLAN assignments configured via policy groups.</p>
+<p><strong>Purpose:</strong> By using profiles and templates,
+administrators can automate interface provisioning and maintain
+consistent connectivity for all devices across the fabric.</p>
+<h3 id="q20-2-how-does-aci-manage-endpoint-security-dynamically">Q20-2:
+How does ACI manage endpoint security dynamically?</h3>
+<p>ACI manages endpoint security dynamically by:</p>
+<p><strong>Method:</strong> Cisco ACI uses dynamic endpoint learning to
+automatically detect and track endpoints by their IP and MAC
+addresses.</p>
+<p><strong>Security Impact:</strong> When an endpoint moves within the
+network, ACI automatically updates its location and applies the
+appropriate policies.</p>
+<p><strong>Result:</strong> This dynamic approach enhances mobility,
+security, and operational efficiency by removing the need for manual
+reconfiguration.</p>
+<h3 id="q21-2-how-does-cisco-aci-integrate-with-vmware-vcenter">Q21-2:
+How does Cisco ACI integrate with VMware vCenter?</h3>
+<p>Cisco ACI integrates with VMware vCenter to deliver unified
+visibility and policy control across physical and virtual
+infrastructures. Through this integration, the ACI fabric dynamically
+learns information about virtual machines from vCenter and automatically
+applies the right network policies. This coordination allows
+virtualization and network teams to operate together seamlessly,
+ensuring security and consistency as workloads move between servers or
+clusters.</p>
+<h3 id="q22-2-what-is-the-aci-toolkit">Q22-2: What is the ACI
+Toolkit?</h3>
+<p>The ACI Toolkit is a Python-based library that simplifies automation
+and scripting for Cisco ACI environments. It provides access to ACI
+objects such as tenants, bridge domains, and contracts without requiring
+deep API knowledge. Network engineers use this toolkit to automate
+repetitive administrative tasks, perform audits, and make configuration
+changes efficiently, reducing manual work and improving accuracy.</p>
+<div class="update">
+<p>The Python ACI Toolkit (acitoolkit) is no longer the recommended
+path. Current tooling: the <strong>Cobra SDK</strong> for Python, the
+<strong>cisco.aci Ansible collection</strong>, the
+<strong>CiscoDevNet/aci Terraform provider</strong>, and the REST API
+directly (moquery on the APIC CLI).</p>
+</div>
+<h3 id="q23-2-what-is-the-rest-api-in-cisco-aci">Q23-2: What is the REST
+API in Cisco ACI?</h3>
+<p>Cisco ACI provides a robust RESTful API that allows external tools
+and applications to interact directly with the APIC controller.
+Administrators can automate almost every operation, from configuration
+to monitoring and troubleshooting. By integrating the REST API with
+automation platforms, enterprises can implement network-as-code
+solutions and ensure faster, error-free deployments.</p>
+<h3 id="q24-2-how-does-cisco-aci-support-automation">Q24-2: How does
+Cisco ACI support automation?</h3>
+<p>Cisco ACI supports multiple automation options, including its REST
+API, Python SDKs, and third-party tools like Ansible and Terraform. This
+automation framework enables complete provisioning of tenants, EPGs, and
+policies without manual intervention. As a result, organizations can
+achieve operational agility, faster deployments, and consistent network
+configurations across hybrid or multi-cloud infrastructures.</p>
+<h3 id="q25-2-what-is-the-difference-between-aci-and-sdn">Q25-2: What is
+the difference between ACI and SDN?</h3>
+<p>The difference between ACI and SDN includes the following points:</p>
+<ul>
+<li><strong>Architecture:</strong> SDN separates the control and data
+planes, while ACI uses an application-centric, policy-driven model.</li>
+<li><strong>Focus:</strong> SDN is primarily network-centric, whereas
+ACI aligns network behavior directly with application requirements.</li>
+<li><strong>Policy Enforcement:</strong> SDN centralizes control, but
+ACI embeds policies into the fabric to ensure consistent enforcement
+across all endpoints.</li>
+<li><strong>Integration:</strong> ACI tightly integrates hardware and
+software, while SDN solutions are often more software-only.</li>
+<li><strong>Outcome:</strong> ACI provides optimized performance,
+automation, and scalability, whereas SDN mainly improves flexibility and
+centralized management.</li>
+</ul>
+<h3
+id="q26-2-what-tools-can-be-used-with-aci-for-automation-and-orchestration">Q26-2:
+What tools can be used with ACI for automation and orchestration?</h3>
+<p>Cisco ACI integrates with automation and orchestration tools such as
+Ansible, Terraform, Python SDKs, and REST APIs. These platforms enable
+automated policy creation, configuration management, and fabric
+monitoring, significantly reducing manual effort. By connecting ACI with
+orchestration frameworks, organizations can build self-service,
+automated network environments that dynamically adjust to application
+and workload requirements.</p>
+<h3 id="q27-2-how-does-cisco-aci-integrate-with-kubernetes">Q27-2: How
+does Cisco ACI integrate with Kubernetes?</h3>
+<p>Cisco ACI integrates with Kubernetes through the ACI CNI (Container
+Network Interface) plugin, which extends policy-based networking to
+containerized workloads. This integration ensures that the same security
+and connectivity policies applied to physical and virtual machines also
+govern containers. It enhances visibility and ensures consistent
+communication across all parts of a hybrid or cloud-native
+application.</p>
+<h3 id="q28-2-what-is-the-function-of-the-apic-rest-api-browser">Q28-2:
+What is the function of the APIC REST API Browser?</h3>
+<p>The function of the APIC REST API Browser is a built-in feature that
+allows administrators to explore and test REST API endpoints directly
+within the APIC interface. It provides real-time access to available API
+calls, making it easier to understand data models and test scripts
+before implementation. This tool is especially valuable for engineers
+learning ACI automation or debugging integrations.</p>
+<h3 id="q29-2-what-is-acis-role-in-devops-environments">Q29-2: What is
+ACI’s role in DevOps environments?</h3>
+<p>The ACI’s role in modern DevOps environments, Cisco ACI provides a
+programmable network fabric that integrates directly into continuous
+integration and deployment pipelines. It allows network resources to be
+provisioned automatically based on application requirements. This tight
+alignment with DevOps tools helps teams achieve faster releases, better
+scalability, and more reliable deployments without manual
+reconfiguration.</p>
+<h3 id="q30-2-what-are-the-advantages-of-acis-programmability">Q30-2:
+What are the advantages of ACI’s programmability?</h3>
+<p>The programmability of Cisco ACI enables complete automation of
+configuration, monitoring, and policy management. By using APIs, SDKs,
+and automation frameworks, engineers can easily scale networks and
+maintain consistency across multiple data centers. This reduces errors,
+speeds up deployments, and transforms the data center into a responsive,
+self-optimizing infrastructure.</p>
+<h3 id="q31-2-what-is-aci-multi-pod-architecture">Q31-2: What is ACI
+Multi-Pod architecture?</h3>
+<p>Cisco ACI Multi-Pod architecture allows multiple ACI fabrics (pods)
+to connect through an IP network while maintaining a single management
+domain. Each pod has its own spine-leaf topology, but all pods share the
+same APIC cluster. This design improves scalability and fault isolation,
+ensuring business continuity across geographically distributed data
+centers.</p>
+<div class="accuracy">
+<p>"Fault isolation" is partial. Each pod runs its own IS-IS and COOP
+instances, so a control-plane issue does not spread, but the APIC
+cluster is one management domain: a bad configuration is applied to
+every pod. The IPN needs OSPF, PIM-bidir (BUM traffic), DHCP relay, a
+jumbo MTU (at least 50 bytes above the largest data frame) and RTT up to
+50 ms.</p>
+</div>
+<figure>
+<img src="../assets/img/aci-fig9.webp"
+alt="Figure 9: Multi-Pod versus Multi-Site: where the APIC clusters sit and what the inter-pod / inter-site network must provide." />
+<figcaption aria-hidden="true">Figure 9: Multi-Pod versus Multi-Site:
+where the APIC clusters sit and what the inter-pod / inter-site network
+must provide.</figcaption>
+</figure>
+<h3 id="q32-2-what-is-cisco-aci-multi-site">Q32-2: What is Cisco ACI
+Multi-Site?</h3>
+<p>Cisco ACI Multi-Site extends the Multi-Pod concept by allowing
+entirely independent ACI fabrics to operate under one Multi-Site
+Orchestrator (MSO). Unlike Multi-Pod, each site maintains its own APIC
+cluster. This architecture enables centralized policy management,
+disaster recovery, and global service chaining between different
+locations while maintaining data-plane independence.</p>
+<div class="update">
+<p>Multi-Site Orchestrator (MSO) was renamed <strong>Nexus Dashboard
+Orchestrator (NDO)</strong> and runs as a service on Cisco Nexus
+Dashboard; recent Nexus Dashboard releases integrate it as the
+orchestration function of the platform. Policy is built in
+schemas/templates, with objects either site-local or stretched.
+Inter-site control plane is MP-BGP EVPN between spines, and BUM traffic
+is replicated head-end over the ISN, so the ISN needs no multicast.</p>
+</div>
+<h3 id="q33-2-what-is-the-aci-service-graph">Q33-2: What is the ACI
+Service Graph?</h3>
+<p>An ACI Service Graph defines how traffic flows through Layer 4–Layer
+7 devices like firewalls, load balancers, or IPS systems. It visualizes
+traffic paths between EPGs and allows administrators to insert network
+services dynamically. This capability enables flexible service chaining
+without reconfiguring underlying hardware.</p>
+<h3 id="q34-2-how-does-aci-handle-layer-4layer-7-integration">Q34-2: How
+does ACI handle Layer 4–Layer 7 integration?</h3>
+<p>ACI handles Layer 4–Layer 7 integration with service devices such as
+firewalls or load balancers using device packages uploaded to the APIC.
+These packages provide templates for automation and policy enforcement.
+The result is a consistent, automated service deployment that aligns
+with application requirements with minimal manual effort.</p>
+<h3 id="q35-2-what-is-the-role-of-aci-anywhere">Q35-2: What is the role
+of ACI Anywhere?</h3>
+<p>The role of ACI Anywhere extends Cisco ACI to cloud environments such
+as AWS, Azure, and Google Cloud. It enables unified policy and security
+enforcement across on-premises and cloud infrastructures. This approach
+provides consistent operations, simplified hybrid-cloud management, and
+faster application delivery.</p>
+<div class="update">
+<p>Cloud APIC was renamed <strong>Cisco Cloud Network
+Controller</strong> (AWS and Azure), orchestrated with NDO for
+hybrid-cloud policy. "ACI Anywhere" is a marketing term for this
+extended-fabric vision.</p>
+</div>
+<h3 id="q36-2-how-does-cisco-aci-provide-high-availability">Q36-2: How
+does Cisco ACI provide high availability?</h3>
+<p>Cisco ACI ensures high availability through redundant APIC
+controllers, dual-spine architectures, and multipath forwarding. Control
+and data planes are designed with failover capabilities so that any
+single component failure does not disrupt traffic. This reliability is
+critical for enterprise networks running mission-critical workloads.</p>
+<h3
+id="q37-2-what-monitoring-and-troubleshooting-tools-are-available-in-aci">Q37-2:
+What monitoring and troubleshooting tools are available in ACI?</h3>
+<p>Cisco ACI offers several monitoring and troubleshooting tools,
+including Health Scores, Faults, and Event Recorders. Administrators can
+use these to identify network issues proactively. Integration with Cisco
+Network Insights and third-party analytics tools offers deep visibility
+into traffic behavior, performance, and policy compliance.</p>
+<h3 id="q38-2-what-is-the-aci-fabric-discovery-process">Q38-2: What is
+the ACI fabric discovery process?</h3>
+<p>The ACI fabric discovery process begins when new switches connect to
+the fabric and use LLDP (Link Layer Discovery Protocol) to identify
+neighboring devices. The APIC automatically detects these switches and
+assigns roles (spine or leaf) based on configuration. This plug-and-play
+discovery simplifies installation and shortens deployment time.</p>
+<div class="accuracy">
+<p>Switch roles are not assigned automatically by APIC from LLDP. The
+admin <strong>registers</strong> the switch (serial number, node ID,
+name, role) in Fabric Membership; the switch gets its TEP address by
+DHCP on the infra VLAN from the APIC, then downloads firmware and
+bootstrap configuration. An unregistered switch is visible but stays out
+of the fabric.</p>
+</div>
+<figure>
+<img src="../assets/img/aci-fig10.webp"
+alt="Figure 10: Discovery and registration of a new switch." />
+<figcaption aria-hidden="true">Figure 10: Discovery and registration of
+a new switch.</figcaption>
+</figure>
+<h3 id="q39-2-what-are-faults-and-events-in-aci">Q39-2: What are Faults
+and Events in ACI?</h3>
+<p>In Cisco ACI, Faults represent issues that require attention, while
+events record specific changes or operations in the fabric. Both are
+logged by APIC and categorized by severity, type, and timestamp. This
+structure ensures rapid troubleshooting, proactive alerting, and
+continuous monitoring of network health.</p>
+<h3 id="q40-2-what-trends-will-shape-cisco-aci-in-2026">Q40-2: What
+trends will shape Cisco ACI in 2026?</h3>
+<p>In 2026, Cisco ACI will be shaped by advancements such as enhanced
+AI-driven automation, tighter multi-cloud integrations, and more
+granular security analytics. The shift toward intent-based networking
+will allow ACI to predict, prevent, and remediate issues with minimal
+manual intervention. As these capabilities mature, ACI will continue to
+serve as a foundational technology for self-healing, and highly adaptive
+data center environments.</p>
+<h3
+id="n1-how-does-aci-learn-endpoints-and-what-exactly-is-stored-on-the-leaf-versus-the-spine-coop">N1:
+How does ACI learn endpoints, and what exactly is stored on the leaf
+versus the spine (COOP)?</h3>
+<p>Learning is <strong>data-plane driven on the leaf, then synchronised
+to the spines by COOP</strong>.</p>
+<ul>
+<li><strong>Local learning:</strong> the leaf learns the MAC from the
+source MAC of frames and the IP from ARP/GARP or from routed packets
+(when the BD has unicast routing). The entry is stored in the local
+station table with its EPG (sclass), VRF/BD VNID and port or vPC.</li>
+<li><strong>COOP:</strong> the leaf reports each local endpoint (MAC and
+IP, with the leaf TEP) to the spines over ZMQ. Every spine holds the
+full <strong>COOP oracle database</strong>; it is the source of truth
+for the spine proxy.</li>
+<li><strong>Remote learning:</strong> a leaf learns a remote endpoint
+only from traffic it receives from the fabric (source TEP and sclass in
+the iVXLAN header) and caches it; remote entries are not pushed to
+leaves in advance.</li>
+<li><strong>Unknown destination:</strong> with the BD in hardware-proxy
+mode, the packet is sent to the spine proxy TEP (separate anycast TEPs
+for IPv4, IPv6 and MAC); the spine looks the destination up in COOP and
+forwards it, or drops it (or triggers ARP glean for an unknown IP).</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Default timer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Local endpoint retention</td>
+<td>900 s</td>
+</tr>
+<tr class="even">
+<td>Remote endpoint retention</td>
+<td>300 s</td>
+</tr>
+<tr class="odd">
+<td>Bounce entry (after a move)</td>
+<td>630 s</td>
+</tr>
+</tbody>
+</table>
+<pre><code>leaf101# show endpoint ip 10.1.1.10
+leaf101# show system internal epm endpoint ip 10.1.1.10
+spine201# show coop internal info repo ep key 2850817 00:50:56:aa:bb:cc
+apic1# moquery -c fvCEp -f &#39;fv.CEp.ip==&quot;10.1.1.10&quot;&#39;</code></pre>
+<p>The first command shows where the endpoint is and in which EPG; the
+spine command proves the COOP database knows it. If leaf and COOP
+disagree, suspect stale or duplicate endpoints.</p>
+<h3
+id="n2-how-does-aci-deal-with-endpoint-moves-duplicate-ips-and-flapping-endpoints-rogue-endpoint-control-garp-based-detection">N2:
+How does ACI deal with endpoint moves, duplicate IPs and flapping
+endpoints (Rogue Endpoint Control, GARP-based detection)?</h3>
+<p><strong>Moves.</strong> When an endpoint appears on a new leaf, that
+leaf updates COOP with a higher sequence number; the old leaf installs a
+<strong>bounce entry</strong> that redirects stragglers to the new
+location, then ages it out. Hosts that move without sending GARP are the
+classic cause of "stale" traffic.</p>
+<p><strong>GARP-based move detection</strong> is a BD setting. It is
+required when ARP flooding is disabled and endpoints (clusters,
+VRRP/HSRP, load balancers) move an IP between MACs, because ACI would
+otherwise keep the old mapping until the timer expires.</p>
+<p><strong>Rogue Endpoint Control</strong> is a fabric-wide feature (off
+by default). It detects an endpoint that moves too often between ports
+(default detection around 60 s with a multiplication factor, tune to
+your environment); the endpoint is then <strong>frozen</strong> on one
+port for a hold interval and a fault is raised, which protects the leaf
+CPU and COOP from loops and misbehaving clusters.</p>
+<p><strong>Duplicate IP</strong> (same IP, two MACs) shows up as IP
+flapping between MACs. Check:</p>
+<pre><code>apic1# moquery -c fvCEp -f &#39;fv.CEp.ip==&quot;10.1.1.10&quot;&#39;
+leaf101# show system internal epm endpoint ip 10.1.1.10</code></pre>
+<p>Use the Endpoint Tracker app or Nexus Dashboard Insights endpoint
+analytics to see the move history. Mitigations: fix the source (cluster
+or NIC teaming), enable rogue endpoint control, use IP aging, and use
+"limit IP learning to subnet" on the BD.</p>
+<h3
+id="n3-what-are-the-inter-pod-network-ipn-requirements-and-the-control-plane-design-of-a-multi-pod-fabric">N3:
+What are the Inter-Pod Network (IPN) requirements and the control-plane
+design of a Multi-Pod fabric?</h3>
+<p>Multi-Pod spines connect to the IPN, which is just an IP network but
+must provide:</p>
+<ul>
+<li><strong>OSPF</strong> (spine sub-interfaces, VLAN 4) for TEP
+reachability between pods; each pod has its own TEP pool.</li>
+<li><strong>PIM Bidir</strong> for BUM traffic: each BD gets a multicast
+group (GIPo) from a bidir range (default 225.0.0.0/15) so the IPN must
+support bidir RP and phantom RP design.</li>
+<li><strong>DHCP relay</strong> toward the APICs so a new pod's switches
+can be discovered over the IPN.</li>
+<li><strong>MTU</strong> at least 50 bytes above the largest endpoint
+frame (VXLAN overhead); QoS that protects the control-plane traffic;
+<strong>RTT</strong> up to 50 ms between pods.</li>
+</ul>
+<p>Control plane: each pod keeps its own IS-IS and COOP, the spines of
+different pods exchange endpoint information and external routes through
+<strong>MP-BGP EVPN</strong>, and a route reflector design (spines in
+pod 1 and 2) avoids a full mesh. Data plane: leaf to remote-pod leaf
+VXLAN, via the local spine and the IPN.</p>
+<p>APIC placement: spread the cluster (for example 2+1 for three nodes).
+If the pod holding the minority is cut off, that pod's APIC is read-only
+but its fabric keeps forwarding.</p>
+<pre><code>spine201# show ip ospf neighbors vrf overlay-1
+spine201# show bgp l2vpn evpn summary vrf overlay-1</code></pre>
+<h3
+id="n4-compare-multi-pod-and-multi-site-in-detail-failure-domains-policy-scope-isnipn-requirements-and-when-to-choose-each.">N4:
+Compare Multi-Pod and Multi-Site in detail: failure domains, policy
+scope, ISN/IPN requirements and when to choose each.</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>Multi-Pod</th>
+<th>Multi-Site</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>APIC cluster</td>
+<td>One, stretched across pods</td>
+<td>One per site</td>
+</tr>
+<tr class="even">
+<td>Management domain</td>
+<td>Single</td>
+<td>Per site, tied together by NDO</td>
+</tr>
+<tr class="odd">
+<td>Control plane</td>
+<td>Separate IS-IS/COOP per pod, EVPN between spines</td>
+<td>Fully separate fabrics, EVPN between site spines</td>
+</tr>
+<tr class="even">
+<td>Network between</td>
+<td>IPN: OSPF, PIM-bidir, DHCP relay, 50 ms RTT</td>
+<td>ISN: IP routed, jumbo MTU, no multicast, higher latency
+tolerated</td>
+</tr>
+<tr class="odd">
+<td>BUM across</td>
+<td>Multicast (bidir)</td>
+<td>Head-end (ingress) replication, optional per BD</td>
+</tr>
+<tr class="even">
+<td>Failure domain</td>
+<td>Config error hits all pods</td>
+<td>Config error stays in the site</td>
+</tr>
+<tr class="odd">
+<td>Typical use</td>
+<td>Metro DR, one big logical DC</td>
+<td>Different regions, DR, scale, ACI + cloud</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Multi-Site mechanics.</strong> Policy is defined in an NDO
+<strong>schema/template</strong> and pushed to the sites. Objects are
+<strong>stretched</strong> (same VRF, BD, EPG on several sites) or
+<strong>site-local</strong>. Identifiers (VNID, sclass) are site-local,
+so the spines translate them at the site boundary. Inter-site contracts
+need the EPGs imported on each site; endpoints are advertised between
+sites over EVPN.</p>
+<p>Choose Multi-Pod when you want one operational fabric within roughly
+metro distance; choose Multi-Site for separate failure domains,
+geographic scale or hybrid cloud. They combine: each site of a
+Multi-Site can itself be Multi-Pod.</p>
+<h3
+id="n5-what-is-nexus-dashboard-and-how-does-nexus-dashboard-orchestrator-manage-aci-sites">N5:
+What is Nexus Dashboard and how does Nexus Dashboard Orchestrator manage
+ACI sites?</h3>
+<p><strong>Nexus Dashboard (ND)</strong> is a Kubernetes-based platform
+(physical cluster, or virtual) that hosts Cisco data-center management
+services: <strong>Orchestrator (NDO)</strong>, <strong>Insights
+(NDI)</strong> and, for NX-OS fabrics, <strong>Fabric</strong>
+<strong>Controller (NDFC)</strong>. NDO is what used to be MSO.</p>
+<p>NDO operation:</p>
+<ul>
+<li>Each ACI site (and Cloud Network Controller site) is
+<strong>onboarded</strong> with APIC credentials; NDO talks to each APIC
+through its REST API.</li>
+<li>Intent is modeled in <strong>templates</strong> grouped in schemas
+and associated with sites; NDO pushes the objects and also configures
+the inter-site underlay (ISN peering on spines, EVPN) through its infra
+configuration.</li>
+<li><strong>Site-local</strong> configuration can still be done on the
+APIC, but changes made directly to NDO-managed objects cause
+<strong>drift</strong>; use NDO's drift detection and reconcile views
+and keep a single source of truth.</li>
+<li>Plan the ND cluster size and its reachability (data and management
+networks) to every APIC.</li>
+</ul>
+<p>Interview point: NDO is only the policy and orchestration layer. It
+is not in the data path; if ND is down, sites keep forwarding and APICs
+keep working independently, you just cannot push cross-site changes.</p>
+<h3
+id="n6-what-is-an-aci-remote-leaf-and-how-does-it-differ-from-multi-pod">N6:
+What is an ACI Remote Leaf and how does it differ from Multi-Pod?</h3>
+<p>A <strong>Remote Leaf (RL)</strong> is a leaf switch at a remote
+location (small DC, colo, edge) that has <strong>no spine</strong> next
+to it. It connects over a routed WAN/IP network to the spines of a main
+pod and is fully managed by the APIC cluster there, as if it were a
+normal leaf of that pod.</p>
+<ul>
+<li>It uses VXLAN tunnels to the main pod's spines; RL needs its own TEP
+pool and DHCP relay in the remote IP network.</li>
+<li>Policy, endpoint learning (through COOP) and the object model are
+the same, but management traffic and unknown-destination (proxy) lookups
+cross the WAN.</li>
+<li>Newer releases allow <strong>direct traffic forwarding</strong>
+between remote leaves and between an RL and other pods, so traffic does
+not hairpin via the main DC.</li>
+<li>RL pairs can use vPC and local <strong>L3Outs</strong>.</li>
+</ul>
+<p>Compared with Multi-Pod, an RL gives you a policy-consistent edge for
+a few racks without deploying spines and APICs, but a WAN failure to the
+main pod removes the RL's ability to learn new things and receive policy
+changes, so it is not a replacement for a full pod when you need
+survivability.</p>
+<h3
+id="n7-which-bridge-domain-settings-matter-when-extending-a-vlan-into-aci-migration-and-what-are-the-pitfalls">N7:
+Which bridge domain settings matter when extending a VLAN into ACI
+(migration), and what are the pitfalls?</h3>
+<p>A "network-centric" migration usually maps <strong>one VLAN to one BD
+to one EPG</strong>. Typical L2 BD settings (gateway still on the old
+router):</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Typical value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unicast routing</td>
+<td>Off</td>
+<td>The gateway is outside the fabric</td>
+</tr>
+<tr class="even">
+<td>L2 unknown unicast</td>
+<td>Flood</td>
+<td>Silent hosts and non-ACI devices must be reachable</td>
+</tr>
+<tr class="odd">
+<td>ARP flooding</td>
+<td>On</td>
+<td>No gateway in ACI to answer or glean</td>
+</tr>
+<tr class="even">
+<td>L3 unknown multicast</td>
+<td>Flood</td>
+<td>Avoid breaking multicast during the move</td>
+</tr>
+<tr class="odd">
+<td>Multi-destination flooding</td>
+<td>Flood in BD (or in encapsulation for STP-aware designs)</td>
+<td>BPDU handling</td>
+</tr>
+<tr class="even">
+<td>Endpoint learning</td>
+<td>Default, GARP-based detection when needed</td>
+<td>Clusters and moves</td>
+</tr>
+</tbody>
+</table>
+<p>When the gateway moves into the fabric: enable unicast routing, add
+the subnet (<strong>anycast gateway</strong>), return L2 unknown unicast
+to <strong>hardware proxy</strong>, turn ARP flooding off and make sure
+the old gateway is shut down. Pitfalls: leaving flood on forever (BUM
+and scale), two gateways with the same IP, forgetting that BD subnet
+must have <strong>Advertised Externally</strong> to leave through an
+L3Out, and mapping the same VLAN on the same leaf without VLAN scope =
+port local.</p>
+<h3
+id="n8-how-does-aci-prevent-layer-2-loops-mcp-bpdu-handling-flood-in-encapsulation">N8:
+How does ACI prevent Layer 2 loops (MCP, BPDU handling, flood in
+encapsulation)?</h3>
+<p>ACI does <strong>not run spanning tree</strong> inside the fabric.
+External STP BPDUs are <strong>flooded within the EPG</strong> (VLAN) so
+that loops through external switches are seen by those switches.
+Protection mechanisms:</p>
+<ul>
+<li><strong>MCP (Mis-Cabling Protocol):</strong> the leaf sends MCP
+frames on all VLANs of a port; if it receives its own frame back, a loop
+exists and the port is <strong>err-disabled</strong> (loop protect
+action). MCP must be enabled globally in the MCP instance policy (it is
+off by default) and is on in the default interface MCP policy.</li>
+<li><strong>BPDU guard / BPDU filter</strong> on interface policies for
+ports that must never connect to a switch.</li>
+<li><strong>Flood in encapsulation</strong> (BD multi-destination
+flooding): BUM and BPDUs are flooded only in the same VLAN encapsulation
+instead of the whole BD, which isolates VLANs mapped into one BD.</li>
+<li><strong>Rogue Endpoint Control</strong> and COPP policies protect
+against the effects of loops.</li>
+<li>Use <strong>vPC or port channels</strong> towards legacy switches,
+and avoid dual-homing with two separate uplinks to the same legacy
+VLAN.</li>
+</ul>
+<pre><code>leaf101# show mcp internal info interface all</code></pre>
+<h3
+id="n9-walk-through-the-contract-object-model-and-how-a-contract-becomes-zoning-rules-and-policy-tcam-entries-on-a-leaf.">N9:
+Walk through the contract object model and how a contract becomes zoning
+rules and policy TCAM entries on a leaf.</h3>
+<p><strong>Model (vz* classes):</strong> <code>vzBrCP</code> (contract)
+contains <code>vzSubj</code> (subject); a subject references one or more
+<code>vzFilter</code> objects, each with <code>vzEntry</code> lines
+(EtherType, protocol, L4 ports). EPGs relate to the contract as
+<strong>provider</strong> or <strong>consumer</strong>
+(<code>fvRsProv</code>, <code>fvRsCons</code>); a taboo contract
+(<code>vzTaboo</code>) denies; <code>vzAny</code> is the per-VRF EPG
+collection.</p>
+<p><strong>Subject options:</strong> apply both directions (default),
+reverse filter ports, permit or deny, QoS class, service graph (PBR),
+priority.</p>
+<p><strong>Contract scope:</strong> VRF (default), application profile,
+tenant, or global. Between VRFs use tenant or global scope and mark
+subnets <strong>Shared Between VRFs</strong> (shared services), with
+non-overlapping addresses.</p>
+<p><strong>Rendering:</strong> the APIC computes for every
+consumer-provider pair a set of <strong>zoning rules</strong> programmed
+in the policy CAM of leaves that host those EPGs. A rule matches the
+source sclass, destination sclass, VRF scope (VNID) and filter, with an
+action (permit, deny, redirect, log) and a priority. Defaults: implicit
+deny at the bottom, plus permit rules for infra and control traffic.</p>
+<pre><code>leaf101# show zoning-rule scope 2850817
+leaf101# show zoning-filter
+leaf101# show system internal policy-mgr stats</code></pre>
+<p>Counters in <code>stats</code> show which rule is hit, which is the
+quickest way to prove a contract drop. Rule count grows with EPG pairs
+times filter entries (times two directions), which is the origin of
+policy-CAM scale problems.</p>
+<h3
+id="n10-when-do-you-use-vzany-preferred-groups-intra-epg-isolation-or-an-unenforced-vrf-and-what-does-each-do-to-security-and-tcam">N10:
+When do you use vzAny, preferred groups, intra-EPG isolation or an
+unenforced VRF, and what does each do to security and TCAM?</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Behaviour</th>
+<th>Use</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>vzAny</td>
+<td>A contract attached to all EPGs of a VRF (as consumer and/or
+provider)</td>
+<td>Common services (DNS, NTP, monitoring), "any EPG may reach shared
+provider EPG", flat permit to outside</td>
+<td>One rule set instead of one per EPG pair</td>
+</tr>
+<tr class="even">
+<td>Preferred group</td>
+<td>EPGs that are members talk to each other without contracts;
+non-members still need contracts</td>
+<td>Migration of a flat network into EPGs</td>
+<td>Weak segmentation inside the group</td>
+</tr>
+<tr class="odd">
+<td>Intra-EPG isolation</td>
+<td>Endpoints in one EPG cannot talk to each other (like private VLAN);
+an intra-EPG contract can re-open specific flows</td>
+<td>VDI, hosting, DMZ servers</td>
+<td>Needs enforcement on the EPG</td>
+</tr>
+<tr class="even">
+<td>Unenforc ed VRF</td>
+<td>All EPGs in the VRF can talk; contracts ignored</td>
+<td>Day-one migration, lab</td>
+<td>No security, avoid in production</td>
+</tr>
+</tbody>
+</table>
+<p>Design rules: start with vzAny for shared services, keep explicit
+contracts for application tiers, use preferred groups only temporarily,
+and use <strong>policy compression</strong> on the contract subject
+(supported on newer leaf hardware) to reduce entries when filters
+contain many ports.</p>
+<p>An EPG in a preferred group that also has explicit contracts still
+obeys those contracts for traffic with non-members; check
+<code>show zoning-rule</code> after changing the group.</p>
+<h3
+id="n11-what-are-endpoint-security-groups-esg-how-do-they-differ-from-epgs-and-when-would-you-migrate-to-them">N11:
+What are Endpoint Security Groups (ESG), how do they differ from EPGs
+and when would you migrate to them?</h3>
+<p>EPGs combine two jobs: they map endpoints to a <strong>bridge
+domain</strong> (Layer 2, VLAN/VXLAN encapsulation) and they carry the
+<strong>security policy</strong>. <strong>ESGs (introduced in APIC
+5.0)</strong> separate these jobs: the EPG (or a network-centric EPG per
+VLAN) keeps doing connectivity, and the ESG, which is tied to a
+<strong>VRF</strong> and not to a BD, carries the policy.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th>EPG</th>
+<th>ESG</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Belongs to</td>
+<td>One BD</td>
+<td>One VRF (can span many BDs)</td>
+</tr>
+<tr class="even">
+<td>Classification</td>
+<td>Port, VLAN, VMM, uSeg attribute</td>
+<td>Selectors: tag, IP subnet, EPG selector, service EPG</td>
+</tr>
+<tr class="odd">
+<td>Contracts</td>
+<td>Between EPGs</td>
+<td>Between ESGs (VRF scope)</td>
+</tr>
+<tr class="even">
+<td>Main use</td>
+<td>Connectivity, legacy segmentation</td>
+<td>Simple, VRF-wide segmentation independent from subnets and
+VLANs</td>
+</tr>
+</tbody>
+</table>
+<p>Selectors are evaluated per endpoint. For example, a tag selector (IP
+or MAC tag, or VM tag from a VMM domain) puts any VM tagged "pci" into
+the PCI ESG regardless of its subnet; an EPG selector adopts an existing
+EPG's endpoints.</p>
+<p>Why migrate: no more one-EPG-per-subnet design, easier
+microsegmentation, and replacement of uSeg EPGs. Constraints: an
+endpoint belongs to one ESG, contracts on EPGs no longer apply to
+endpoints that are classified in an ESG, and the feature set (inter-VRF,
+Multi-Site support, service graph) depends on the release, so check the
+release notes.</p>
+<h3
+id="n12-explain-shared-services-inter-vrf-and-route-leaking-in-aci.">N12:
+Explain shared services (inter-VRF) and route leaking in ACI.</h3>
+<p>To let EPGs in different VRFs (same or different tenants)
+communicate:</p>
+<ol type="1">
+<li>Create a <strong>contract with scope tenant or global</strong>
+(global if tenants differ; put it in tenant <code>common</code> or
+the</li>
+</ol>
+<p>provider tenant) and attach it to the provider EPG and the consumer
+EPG.</p>
+<ol start="2" type="1">
+<li>Mark the BD or EPG <strong>subnets</strong> on both sides as
+<strong>Shared Between VRFs</strong> (and optionally Advertised</li>
+</ol>
+<p>Externally). The subnets must not overlap.</p>
+<ol start="3" type="1">
+<li>The APIC leaks the routes between VRFs in the leaf routing tables
+and programs the cross-VRF zoning</li>
+</ol>
+<p>rules. The leaked prefix is only present where the contract is
+deployed.</p>
+<p>Typical use: shared services (DNS, AD, backup) in one VRF consumed by
+many tenant VRFs, or a shared L3Out. Pitfalls: overlapping IPs,
+forgetting the subnet flag on one side, and trying to leak a default
+route (use a shared L3Out with the external EPG subnet marked
+shared).</p>
+<h3
+id="n13-describe-the-l3out-object-model-and-the-subnet-scopes-of-an-external-epg.-how-do-routes-get-in-and-out">N13:
+Describe the L3Out object model and the subnet scopes of an external
+EPG. How do routes get in and out?</h3>
+<p><strong>Objects:</strong> <code>l3extOut</code> (the L3Out, tied to
+one VRF and an L3 domain) &gt; node profile (<code>l3extLNodeP</code>:
+border leaves, router ID, static routes) &gt; interface profile
+(<code>l3extLIfP</code>: routed interface, sub-interface, SVI, or
+floating SVI; protocol policies) &gt; <strong>external EPG</strong>
+<code>l3extInstP</code> (the classification and policy object).</p>
+<p><strong>Importing (into the fabric).</strong> Routes learned from
+OSPF, EIGRP, BGP or static routes are installed in the border leaf VRF
+and redistributed into <strong>MP-BGP</strong> (the spines are route
+reflectors) so all leaves in the VRF learn them. By default everything
+is imported; Route Control Enforcement: Import enables filtering.</p>
+<p><strong>Exporting (to the outside).</strong> BD subnets are
+advertised only if the subnet scope is <strong>Advertised</strong>
+<strong>Externally</strong> and the BD is associated to the L3Out. For
+transit routing, learned prefixes are advertised out only if listed in
+the external EPG with <strong>Export Route Control Subnet</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>External EPG subnet scope</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>External Subnets for the External EPG</td>
+<td>Classification of traffic to this ext. EPG (longest prefix match),
+used for contracts</td>
+</tr>
+<tr class="even">
+<td>Export Route Control Subnet</td>
+<td>Allow this transit prefix to be advertised out</td>
+</tr>
+<tr class="odd">
+<td>Import Route Control Subnet</td>
+<td>Allow this prefix to be imported (needs import enforcement)</td>
+</tr>
+<tr class="even">
+<td>Shared Route Control / Shared Security Import</td>
+<td>Leak routes / classification to other VRFs</td>
+</tr>
+</tbody>
+</table>
+<p>Remember: traffic is <strong>classified by prefix</strong> (for
+example 0.0.0.0/0 matches everything) and needs a contract between the
+internal EPG and the external EPG.</p>
+<pre><code>leaf103# show ip route vrf Prod:Prod-VRF
+leaf103# show ip ospf neighbors vrf Prod:Prod-VRF
+leaf103# show bgp ipv4 unicast summary vrf Prod:Prod-VRF</code></pre>
+<h3
+id="n14-what-is-sr-mpls-handoff-on-aci-and-why-is-it-replacing-golf">N14:
+What is SR-MPLS handoff on ACI and why is it replacing GOLF?</h3>
+<p><strong>GOLF</strong> used the spines with OpFlex and EVPN towards a
+DC gateway; it needed gateway routers that support the ACI-specific
+OpFlex and had limited scale and feature support. <strong>SR-MPLS
+handoff</strong> (introduced around ACI 5.0) hands off the VRFs on the
+<strong>border leaf</strong> to an MPLS or segment-routing WAN:</p>
+<ul>
+<li>A single <strong>infra L3Out</strong> with an SR-MPLS underlay:
+<strong>BGP labeled unicast (BGP-LU)</strong> to the provider-edge
+(DC-PE) router carries loopback reachability and labels.</li>
+<li>An <strong>EVPN</strong> session (multi-hop, between the border leaf
+and the DC-PE loopbacks) carries the VRF routes; per-VRF <strong>SR-MPLS
+L3Out</strong> objects choose what to import and export, and give a
+policy classification for incoming traffic.</li>
+<li>Data plane: MPLS labels towards the WAN, VXLAN inside the
+fabric.</li>
+</ul>
+<p>Benefits: one handoff for many VRFs, no per-VRF VLAN sub-interfaces
+and routing sessions, consistent with SP/WAN designs, and supports
+Multi-Site (through an SR-MPLS infra L3Out per site). Check the hardware
+requirements (cloud-scale border leaf models) and release before
+designing.</p>
+<h3
+id="n15-describe-pbr-in-detail-one-arm-versus-two-arm-l3-versus-l1l2-service-nodes-health-tracking-and-symmetric-hashing.">N15:
+Describe PBR in detail: one-arm versus two-arm, L3 versus L1/L2 service
+nodes, health tracking and symmetric hashing.</h3>
+<p><strong>How it works:</strong> a contract subject with a
+<strong>service graph</strong> and a PBR policy makes the leaf
+<strong>redirect</strong> matching traffic to the service node (instead
+of using the route or bridge lookup) and receive it back after
+inspection. No need to make the firewall the gateway or to build VRF
+sandwiches.</p>
+<ul>
+<li><strong>L3 PBR:</strong> redirect to the node's IP and MAC (one-arm
+or two-arm; the node in its own <strong>service BD</strong> with
+data-plane learning of the node IP off).</li>
+<li><strong>L1/L2 PBR:</strong> redirect to a virtual wire or bridged
+firewall (L1/L2 devices, "bump in the wire").</li>
+<li><strong>Redirect policy:</strong> list of destination IP+MAC
+(several nodes for scale-out).</li>
+<li><strong>Symmetric PBR:</strong> the hash on source/destination IP
+makes both directions use the same node; needs suitable leaf
+generations.</li>
+<li><strong>Health groups:</strong> ICMP/TCP probes remove a dead node
+from the hash; <strong>threshold</strong> settings decide fail-open
+(bypass) or fail-closed (deny).</li>
+<li><strong>Resilient hashing</strong> keeps existing flows on their
+node when a node is added or removed.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>One-arm</th>
+<th>Two-arm</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Interfaces</td>
+<td>One</td>
+<td>Inside and outside</td>
+</tr>
+<tr class="even">
+<td>Routing</td>
+<td>Policy redirect only</td>
+<td>Policy redirect</td>
+</tr>
+<tr class="odd">
+<td>Typical use</td>
+<td>Load balancer, simple firewall</td>
+<td>Firewall pair, IPS</td>
+</tr>
+</tbody>
+</table>
+<p>Verification:</p>
+<pre><code>leaf101# show service redir info
+leaf101# show zoning-rule scope 2850817 | include redir</code></pre>
+<p>Unmanaged mode: configure the firewall yourself; ACI configures only
+the redirect.</p>
+<h3
+id="n16-how-do-you-manage-policy-cam-and-other-leaf-scale-limits-in-aci">N16:
+How do you manage policy-CAM and other leaf scale limits in ACI?</h3>
+<p>Each leaf has finite hardware tables: <strong>policy CAM</strong>
+(zoning rules), endpoint tables, LPM/host routes, multicast, VLAN/BD,
+and a <strong>TCAM carving profile</strong> chosen in the forwarding
+scale profile policy (dual-stack, IPv4-scale, high LPM and similar).
+Symptoms of exhaustion are faults on the leaf about TCAM or CAM usage
+and rules that do not get programmed.</p>
+<p>Tools: the <strong>Capacity Dashboard</strong> in the APIC (per-leaf
+usage against the verified scale), the Verified Scalability Guide for
+your release, and <code>show system internal policy-mgr stats</code> on
+the leaf.</p>
+<p>How to reduce usage:</p>
+<ul>
+<li>vzAny for shared services instead of many one-to-one contracts;
+fewer, broader filters.</li>
+<li>Policy <strong>compression</strong> on contract subjects where the
+leaf supports it.</li>
+<li>Use ESGs and VRF-wide policy instead of one EPG pair per
+application.</li>
+<li>Place EPGs only on the leaves that need them (rules are installed
+only where the EPG is deployed; use immediacy <strong>on-demand</strong>
+for VMM resolution so rules do not install everywhere).</li>
+<li>Remove unused contracts and stale EPGs.</li>
+</ul>
+<h3
+id="n17-how-is-the-aci-object-model-exposed-through-the-rest-api-and-how-do-you-query-it-dn-class-moquery-filters-subscriptions">N17:
+How is the ACI object model exposed through the REST API, and how do you
+query it (DN, class, moquery, filters, subscriptions)?</h3>
+<p>Everything is a <strong>managed object (MO)</strong> in a tree (the
+MIT). An MO has a <strong>class</strong> (for example
+<code>fvTenant</code>), a <strong>relative name</strong>
+(<code>tn-Prod</code>) and a <strong>distinguished name (DN)</strong>
+built from the path: <code>uni/tn-Prod/ap-Shop/epg-Web</code>.</p>
+<pre><code># login, token returned as the APIC-cookie
+POST https://apic/api/aaaLogin.json
+{&quot;aaaUser&quot;:{&quot;attributes&quot;:{&quot;name&quot;:&quot;admin&quot;,&quot;pwd&quot;:&quot;&lt;password&gt;&quot;}}}
+# create or update a tenant (idempotent)
+POST https://apic/api/mo/uni/tn-Prod.json
+{&quot;fvTenant&quot;:{&quot;attributes&quot;:{&quot;name&quot;:&quot;Prod&quot;}}}
+# query by DN, by class, by class with a filter, a subtree
+GET /api/mo/uni/tn-Prod/ap-Shop/epg-Web.json
+GET /api/class/fvCEp.json?query-target-filter=eq(fvCEp.ip,&quot;10.1.1.10&quot;)
+GET /api/mo/uni/tn-Prod.json?query-target=subtree&amp;target-subtree-class=fvAEPg
+# the same query on the APIC CLI
+apic1# moquery -c fvCEp -f &#39;fv.CEp.ip==&quot;10.1.1.10&quot;&#39;
+apic1# moquery -d uni/tn-Prod</code></pre>
+<p>Useful facts: a POST creates or modifies (children under the DN are
+merged), <code>status="deleted"</code> removes an object,
+<strong>subscriptions</strong> (<code>?subscription=yes</code>) push
+changes over a websocket, and the APIC GUI "Save as" and the API
+Inspector show the exact payload behind a GUI action.
+<strong>Visore</strong> (<code>/visore.html</code>) lets you browse the
+MIT. Use <code>icurl</code> on the leaf or APIC to test locally.</p>
+<h3
+id="n18-how-do-you-automate-aci-with-ansible-cisco.aci-collection-show-a-playbook.">N18:
+How do you automate ACI with Ansible (cisco.aci collection)? Show a
+playbook.</h3>
+<p>The <strong>cisco.aci</strong> collection has idempotent modules
+(<code>aci_tenant</code>, <code>aci_vrf</code>, <code>aci_bd</code>,
+<code>aci_bd_subnet</code>, <code>aci_ap</code>, <code>aci_epg</code>,
+<code>aci_epg_to_domain</code>, <code>aci_contract</code>,
+<code>aci_contract_subject</code>, <code>aci_filter</code> and many
+more) and <code>aci_rest</code> for anything not yet covered. Connection
+plugin: <strong>httpapi</strong> (preferred) or module-level
+<code>host/username/password</code>.</p>
+<pre><code># inventory vars
+ansible_connection: ansible.netcommon.httpapi
+ansible_network_os: cisco.aci.aci
+ansible_httpapi_validate_certs: true
+ansible_user: admin
+ansible_password: &quot;{{ vault_apic_password }}&quot;
+- hosts: apic
+  gather_facts: false
+  tasks:
+    - cisco.aci.aci_tenant:
+        tenant: Prod
+        state: present
+    - cisco.aci.aci_vrf:
+        tenant: Prod
+        vrf: Prod-VRF
+        state: present
+    - cisco.aci.aci_bd:
+        tenant: Prod
+        bd: BD-Web
+        vrf: Prod-VRF
+        state: present
+    - cisco.aci.aci_bd_subnet:
+        tenant: Prod
+        bd: BD-Web
+        gateway: 10.1.1.1
+        mask: 24
+        scope: public
+        state: present</code></pre>
+<p>Best practices: store secrets with <strong>ansible-vault</strong>,
+drive tenants from YAML variables and loops, run with
+<code>--check</code> for a dry run, use <code>aci_rest</code> with a
+JSON payload exported from the GUI for unsupported objects, and keep the
+playbooks in Git.</p>
+<h3
+id="n19-how-do-you-manage-aci-with-terraform-and-how-do-you-handle-state-and-drift">N19:
+How do you manage ACI with Terraform, and how do you handle state and
+drift?</h3>
+<p>The provider <strong>CiscoDevNet/aci</strong> exposes MOs as
+resources (<code>aci_tenant</code>, <code>aci_vrf</code>,
+<code>aci_bridge_domain</code>, <code>aci_application_profile</code>,
+<code>aci_application_epg</code>, <code>aci_contract</code>,
+<code>aci_filter</code> and others), plus <code>aci_rest_managed</code>
+for any class not yet modelled. The separate
+<strong>CiscoDevNet/mso</strong> provider drives NDO. Attribute names
+differ between provider major versions, so pin the version.</p>
+<pre><code>terraform {
+  required_providers {
+    aci = { source = &quot;CiscoDevNet/aci&quot; }
+  }
+}
+provider &quot;aci&quot; {
+  url      = &quot;https://apic.example.net&quot;
+  username = var.apic_user
+  password = var.apic_password
+}
+resource &quot;aci_tenant&quot; &quot;prod&quot; { name = &quot;Prod&quot; }
+resource &quot;aci_vrf&quot; &quot;prod&quot; {
+  tenant_dn = aci_tenant.prod.id
+  name      = &quot;Prod-VRF&quot;
+}
+resource &quot;aci_bridge_domain&quot; &quot;web&quot; {
+  tenant_dn          = aci_tenant.prod.id
+  name               = &quot;BD-Web&quot;
+  relation_fv_rs_ctx = aci_vrf.prod.id
+}</code></pre>
+<ul>
+<li><strong>State:</strong> keep it in a remote backend with locking.
+<code>terraform plan</code> shows what differs from the APIC (drift),
+including manual GUI edits.</li>
+<li><strong>Terraform vs Ansible:</strong> Terraform gives a declared
+end state with dependency graph and destroy; Ansible is better for
+procedural and mixed tasks. Many teams use Terraform for tenant policy
+and</li>
+</ul>
+<p>Ansible for operations.</p>
+<ul>
+<li><strong>Network as Code</strong> (YAML data model with a ready
+Terraform module) is Cisco's higher-level approach for ACI, with the
+data separated from the code.</li>
+<li>Do not mix GUI and Terraform ownership of the same object.</li>
+</ul>
+<h3
+id="n20-how-would-you-build-a-safe-cicd-and-change-control-workflow-for-an-aci-fabric">N20:
+How would you build a safe CI/CD and change-control workflow for an ACI
+fabric?</h3>
+<ol type="1">
+<li><strong>Source of truth in Git:</strong> YAML or Terraform for
+tenants, EPGs, contracts; changes through pull</li>
+</ol>
+<p>requests.</p>
+<ol start="2" type="1">
+<li><strong>Validation in the pipeline:</strong> lint and schema checks,
+<code>terraform plan</code> or <code>ansible --check</code>, policy
+checks</li>
+</ol>
+<p>(naming, no unenforced VRFs, no <code>permit any</code>), and a test
+or staging APIC (a lab fabric, or a simulator) before production.</p>
+<ol start="3" type="1">
+<li><strong>Before applying:</strong> take a <strong>configuration
+snapshot</strong> (Admin &gt; Config Rollback, or a one-time export</li>
+</ol>
+<p>policy) and check fabric health and active faults; for software
+upgrades run Cisco's pre-upgrade validation script.</p>
+<ol start="4" type="1">
+<li><strong>Apply</strong> in small batches, tenant by tenant. A bad
+access-policy change can disconnect many leaves, so</li>
+</ol>
+<p>treat fabric access policies and infra as higher risk.</p>
+<ol start="5" type="1">
+<li><strong>Post-checks:</strong> faults, health score, endpoint counts,
+contract hit counters, and application synthetic</li>
+</ol>
+<p>tests.</p>
+<ol start="6" type="1">
+<li><p><strong>Roll back</strong> by snapshot (config rollback) or by
+reverting the commit and re-applying.</p></li>
+<li><p><strong>Role-based access:</strong> pipeline user has a
+tenant-scoped RBAC role, not admin; use API tokens or</p></li>
+</ol>
+<p>certificates stored in a secret manager.</p>
+<p>For upgrades: APIC cluster first, then switch groups (never both vPC
+peers, nor all spines, at once), each with maintenance windows and
+pre/post validation.</p>
+<h3
+id="n21-give-a-systematic-troubleshooting-method-for-endpoint-a-cannot-reach-endpoint-b-in-aci.">N21:
+Give a systematic troubleshooting method for "endpoint A cannot reach
+endpoint B" in ACI.</h3>
+<p>Work from policy to hardware, one layer at a time:</p>
+<ol type="1">
+<li><strong>Faults and health:</strong> check the tenant, EPG and the
+leaf for faults (missing domain, VLAN not in pool,</li>
+</ol>
+<p>invalid path). Most "port up, no traffic" cases are access-policy
+faults.</p>
+<ol start="2" type="1">
+<li><strong>Endpoints:</strong> are both endpoints learned, in the right
+EPG and BD? <code>show endpoint ip &lt;ip&gt;</code> on the leaf,
+or</li>
+</ol>
+<p>the Endpoint Tracker. No endpoint means no traffic arrives
+(VLAN/encap, port, STP, host problem).</p>
+<ol start="3" type="1">
+<li><strong>Forwarding path:</strong> gateway in the BD correct, is
+routing enabled, is the destination reachable, and is</li>
+</ol>
+<p>the L3Out/route present? Use <code>iping</code> from the leaf in the
+right VRF.</p>
+<ol start="4" type="1">
+<li><strong>Policy:</strong> is there a contract (and which scope, which
+filter), is the VRF enforced? Look at the zoning rules</li>
+</ol>
+<p>and hit counters, and the contract drop logs in the leaf security
+log.</p>
+<ol start="5" type="1">
+<li><strong>Underlay and hardware:</strong> ELAM Assistant to see
+exactly what the ASIC does with a packet, SPAN or</li>
+</ol>
+<p>ERSPAN, atomic counters between leaves, and Nexus Dashboard Insights
+flow telemetry.</p>
+<pre><code>leaf101# show endpoint ip 10.1.1.10
+leaf101# iping -V Prod:Prod-VRF 10.1.2.10
+leaf101# show zoning-rule scope 2850817
+leaf101# show system internal policy-mgr stats
+apic1# fabric 101 show ip route vrf Prod:Prod-VRF
+apic1# acidiag avread</code></pre>
+<p><code>fabric &lt;node&gt; &lt;cmd&gt;</code> runs a command on a
+switch from the APIC CLI; <code>acidiag avread</code> shows cluster
+health. Document the source and destination EPG, VRF VNID and sclass so
+that you can follow the packet end to end.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

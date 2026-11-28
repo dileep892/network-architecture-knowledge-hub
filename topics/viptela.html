@@ -1,0 +1,934 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Cisco Catalyst SD-WAN (Viptela) Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="vManage/vSmart/vBond/WAN Edge, OMP, templates, AAR and data plane security."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/viptela.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/viptela">Open the interactive version</a> · <a href="../">Home</a></p><h1>Cisco Catalyst SD-WAN (Viptela)</h1><p>vManage/vSmart/vBond/WAN Edge, OMP, templates, AAR and data plane security.</p>
+<h3
+id="q1-what-is-cisco-sd-wan-viptela-and-what-problems-does-it-solve">Q1:
+What is Cisco SD-WAN (Viptela) and what problems does it solve?</h3>
+<p>Cisco SD-WAN (originally Viptela, now <strong>Cisco Catalyst
+SD-WAN</strong>) is an overlay WAN that separates the <strong>control,
+management and data planes</strong>. A central control plane distributes
+routes, policy and encryption keys to WAN edge routers, which build
+IPsec tunnels over any transport (MPLS, broadband, LTE/5G).</p>
+<p>Problems it solves: expensive and slow MPLS provisioning, no
+application awareness in traditional routing, complex per-box
+configuration, weak security on direct internet access and poor cloud
+connectivity. Benefits: transport independence, application-aware path
+selection, zero-touch provisioning, segmentation, centralized policy and
+visibility.</p>
+<h3
+id="q2-describe-the-sd-wan-architecture-and-the-role-of-each-component.">Q2:
+Describe the SD-WAN architecture and the role of each component.</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Component (new name)</th>
+<th>Old name</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>SD-WAN Manager</td>
+<td>vManage</td>
+<td>Management plane: GUI/API, templates, policy, software upgrades,
+monitoring. Uses NETCONF to devices.</td>
+</tr>
+<tr class="even">
+<td>SD-WAN Controller</td>
+<td>vSmart</td>
+<td>Control plane: runs OMP, distributes routes, TLOCs, keys and
+centralized policy.</td>
+</tr>
+<tr class="odd">
+<td>SD-WAN Validator</td>
+<td>vBond</td>
+<td>Orchestration: first contact point, authenticates devices, tells
+them where Controllers and Managers are, NAT discovery.</td>
+</tr>
+<tr class="even">
+<td>WAN Edge</td>
+<td>vEdge / cEdge</td>
+<td>Data plane: forwards traffic, IPsec tunnels, BFD, local policy,
+security.</td>
+</tr>
+</tbody>
+</table>
+<p>The Validator must have a reachable public IP; Controllers and
+Managers can sit behind NAT with static mapping. All components
+authenticate with certificates.</p>
+<figure>
+<img src="../assets/img/viptela-fig1.webp"
+alt="Figure 1: Four planes and the component that serves each." />
+<figcaption aria-hidden="true">Figure 1: Four planes and the component
+that serves each.</figcaption>
+</figure>
+<h3 id="q3-what-is-the-difference-between-vedge-and-cedge">Q3: What is
+the difference between vEdge and cEdge?</h3>
+<p><strong>vEdge</strong> runs Viptela OS (a purpose-built OS) on vEdge
+hardware and VMs (vEdge Cloud); it is end-of-sale and moving out of
+support. <strong>cEdge</strong> is a Cisco IOS XE router (ISR1000/4000,
+ASR1000, Catalyst 8000 family, C8000V) running <strong>IOS XE
+SD-WAN</strong> in controller mode.</p>
+<p>Practical differences: cEdge has the full IOS XE feature set (UTD
+security container, NBAR2, Flexible NetFlow, more routing features) and
+a different CLI (<code>show sdwan ...</code>); vEdge has Viptela CLI
+(<code>show omp</code> <code>routes</code>). Both interoperate in one
+fabric and are configured by Manager templates. New designs should use
+Catalyst 8000 platforms.</p>
+<h3 id="q4-what-are-the-sd-wan-planes">Q4: What are the SD-WAN
+planes?</h3>
+<ul>
+<li><strong>Orchestration plane:</strong> Validator.</li>
+<li><strong>Management plane:</strong> Manager.</li>
+<li><strong>Control plane:</strong> Controller and OMP.</li>
+<li><strong>Data plane:</strong> WAN edges forwarding encrypted traffic
+over IPsec tunnels with BFD.</li>
+</ul>
+<p>Control-plane traffic does not carry user data, so losing a
+Controller does not stop forwarding immediately: edges keep the last
+known state (graceful restart, default 12 hours) and tunnels stay
+up.</p>
+<h3 id="q5-what-is-a-tloc">Q5: What is a TLOC?</h3>
+<p>A <strong>Transport Locator</strong> identifies one WAN attachment of
+an edge: <strong>system-IP + colour + encapsulation</strong> (ipsec or
+gre). An edge with MPLS and internet has two TLOCs. TLOC routes
+advertised through OMP carry the public/private IP and port, preference,
+weight, tags and the encryption key, and the data plane builds tunnels
+between TLOC pairs.</p>
+<figure>
+<img src="../assets/img/viptela-fig2.webp"
+alt="Figure 2: Edge bring-up: Validator, then Controller and Manager." />
+<figcaption aria-hidden="true">Figure 2: Edge bring-up: Validator, then
+Controller and Manager.</figcaption>
+</figure>
+<h3 id="q6-what-are-colours-in-sd-wan-and-what-does-restrict-do">Q6:
+What are colours in SD-WAN and what does 'restrict' do?</h3>
+<p>A colour is a label for a transport type. <strong>Public
+colours</strong> (3g, biz-internet, public-internet, lte, gold, silver,
+bronze, red, blue, green, custom1-3) assume NAT/internet and use the
+translated public address. <strong>Private</strong>
+<strong>colours</strong> (mpls, metro-ethernet, private1-6) assume a
+private network with direct reachability and use the private IP.</p>
+<p>The <strong>restrict</strong> option on a tunnel interface limits
+tunnels to the same colour: an <code>mpls</code> TLOC then only builds
+tunnels to other <code>mpls</code> TLOCs. Without it, tunnels form
+between any colours that can reach each other, which can cause unwanted
+internet-to-MPLS tunnels. Use restrict plus a hub-reachable colour
+design for predictable results.</p>
+<figure>
+<img src="../assets/img/viptela-fig3.webp"
+alt="Figure 3: Colours and restrict determine which tunnels form." />
+<figcaption aria-hidden="true">Figure 3: Colours and restrict determine
+which tunnels form.</figcaption>
+</figure>
+<h3
+id="q7-what-are-system-ip-site-id-organization-name-and-vpn-0512">Q7:
+What are system-IP, site-ID, organization name and VPN 0/512?</h3>
+<ul>
+<li><strong>System-IP:</strong> 32-bit device identity (looks like an IP
+but need not be routable); unique per device.</li>
+<li><strong>Site-ID:</strong> identifies the location; all edges at one
+site share it. Must be unique per site; Controllers use it for
+policy.</li>
+<li><strong>Organization name:</strong> must match across all
+components, part of the certificate trust.</li>
+<li><strong>VPN 0:</strong> transport/WAN VPN with tunnel interfaces;
+<strong>VPN 512:</strong> out-of-band management; <strong>VPN
+1-511</strong> <strong>(except 512):</strong> service VPNs for LAN
+segments.</li>
+</ul>
+<figure>
+<img src="../assets/img/viptela-fig4.webp"
+alt="Figure 4: VPN 0, VPN 512 and service VPNs." />
+<figcaption aria-hidden="true">Figure 4: VPN 0, VPN 512 and service
+VPNs.</figcaption>
+</figure>
+<h3 id="q8-how-does-sd-wan-differ-from-traditional-wan-routing">Q8: How
+does SD-WAN differ from traditional WAN routing?</h3>
+<p>Traditional WAN uses distributed routing protocols with per-box
+configuration and path selection by metric. SD-WAN uses a centralized
+controller that advertises overlay routes and policy, with
+<strong>per-application path</strong> <strong>selection based on
+measured path quality (BFD)</strong>, transport-independent IPsec
+tunnels, template-driven configuration, built-in segmentation and
+encryption by default.</p>
+<h3
+id="q9-what-are-the-cisco-sd-wan-deployment-models-for-controllers">Q9:
+What are the Cisco SD-WAN deployment models for controllers?</h3>
+<ul>
+<li><strong>Cloud-hosted (Cisco-managed):</strong> Cisco runs Manager,
+Controller and Validator in the cloud (most common).</li>
+<li><strong>Customer-hosted on-prem or in own cloud:</strong> you deploy
+VMs (ESXi/KVM) or cloud instances.</li>
+<li><strong>MSP-hosted</strong> multitenant.</li>
+</ul>
+<p>Scale and resilience: at least two Controllers and two Validators in
+different locations; a Manager cluster for large networks. Controllers
+need reachable control-plane addresses and the Validator needs a public
+address.</p>
+<h3
+id="q10-what-are-the-minimum-transport-requirements-for-an-edge-to-join-the-fabric">Q10:
+What are the minimum transport requirements for an edge to join the
+fabric?</h3>
+<p>An IP address on a VPN 0 interface (static, DHCP or PPPoE/LTE), a
+default route, DNS (to resolve the Validator FQDN, or a static Validator
+IP), time synchronization (NTP), reachability to the Validator on UDP
+12346, valid certificate and a matching organization name, correct
+system-IP and site-ID, and a tunnel interface with required
+<code>allow-service</code> entries (dhcp, dns, icmp, sshd, netconf, ntp,
+stun).</p>
+<h3
+id="q11-why-does-sd-wan-use-ipsec-and-what-are-the-alternatives-for-the-encapsulation">Q11:
+Why does SD-WAN use IPsec and what are the alternatives for the
+encapsulation?</h3>
+<p>IPsec ESP provides authenticated encryption and works across any
+underlay. SD-WAN edges can also use <strong>GRE</strong> (no encryption)
+for specific cases such as interop or private lines where encryption is
+not needed; each TLOC picks encapsulation. Default is IPsec with
+AES-256-GCM in current software; keys are distributed through OMP rather
+than negotiated by IKE per tunnel, which is why tunnels form without IKE
+overhead.</p>
+<h3
+id="q12-what-is-the-difference-between-overlay-and-underlay-in-sd-wan">Q12:
+What is the difference between overlay and underlay in SD-WAN?</h3>
+<p>The <strong>underlay</strong> is the physical transport (ISP, MPLS)
+with its own routing; the <strong>overlay</strong> is the IPsec tunnels
+and OMP routing built on top. Overlay routing is independent of the
+underlay design, so you can swap carriers without changing site routing.
+Underlay problems (loss, latency) are what BFD and app-aware routing
+measure.</p>
+<h3 id="q13-what-is-the-role-of-bfd-in-sd-wan">Q13: What is the role of
+BFD in SD-WAN?</h3>
+<p>BFD runs inside every IPsec tunnel as a liveness and quality probe.
+Default hello is 1 second and multiplier 7 (tunnel declared down after
+about 7 seconds of silence). BFD also measures <strong>loss, latency and
+jitter</strong>, which feed application-aware routing. Unlike BFD for
+routing protocols, it cannot be switched off for tunnels, though
+intervals can be tuned per colour (for example slower on metered
+LTE).</p>
+<h3 id="q14-what-is-a-service-side-vs-transport-side-interface">Q14:
+What is a service-side vs transport-side interface?</h3>
+<p>Transport-side interfaces are in VPN 0 and face the WAN (tunnel
+interfaces carry the TLOC). Service-side interfaces are in service VPNs
+and face the LAN, where you run OSPF, BGP, EIGRP or static routes and
+connect hosts. OMP carries service-side prefixes across the overlay.</p>
+<h3 id="q15-what-is-omp-and-how-does-it-work">Q15: What is OMP and how
+does it work?</h3>
+<p>The <strong>Overlay Management Protocol</strong> is a TCP-based
+protocol (running inside DTLS/TLS) between each WAN edge and the
+Controllers. It advertises <strong>OMP routes</strong> (prefixes),
+<strong>TLOC routes</strong> and <strong>service routes</strong>, and
+distributes encryption keys and policy. Edges send routes to the
+Controller, which applies policy and reflects them to other edges. It
+resembles BGP in being route-reflector-based, but there is no full mesh
+of edges.</p>
+<p>Controllers perform best-path selection per VPN by OMP attributes and
+can advertise up to a configured number of paths
+(<code>send-path-limit</code>, default 4); edges install up to the ECMP
+limit (default 4).</p>
+<figure>
+<img src="../assets/img/viptela-fig5.webp"
+alt="Figure 5: OMP route types and recursive resolution." />
+<figcaption aria-hidden="true">Figure 5: OMP route types and recursive
+resolution.</figcaption>
+</figure>
+<h3
+id="q16-what-attributes-does-an-omp-route-carry-and-how-is-best-path-selected">Q16:
+What attributes does an OMP route carry and how is best path
+selected?</h3>
+<p>Attributes include: VPN, prefix, originator, TLOC
+(system-IP/colour/encap), site-ID, origin protocol and metric, tag,
+path-ID, preference, status and label. Selection order (simplified):
+valid route; local-originated; lowest administrative distance of origin
+protocol; highest OMP preference; lowest origin metric; tie-breaks by
+router-ID. Equal paths are installed as ECMP up to the limit.</p>
+<h3 id="q17-how-do-omp-bgp-and-ospf-interact-at-a-site">Q17: How do OMP,
+BGP and OSPF interact at a site?</h3>
+<p>Run OSPF/BGP/EIGRP on the service side to learn LAN prefixes and use
+<code>advertise</code> under OMP to redistribute them into the overlay.
+In the reverse direction, redistribute OMP into the local protocol with
+route policy. Avoid loops at sites with multiple edges by using tags,
+AS-path or OSPF route filtering, and by setting preference. When using
+BGP across several sites, remember BGP AS-path loop prevention treats a
+repeated AS as a loop.</p>
+<h3 id="q18-what-is-a-validator-and-why-is-it-needed">Q18: What is a
+Validator and why is it needed?</h3>
+<p>The Validator is the <strong>first contact</strong> for every edge
+and controller. It authenticates them (certificate and
+serial/allow-list), gives them the addresses of Controllers and
+Managers, and acts as the NAT discovery server (STUN-like) so each
+device learns its public IP and port. It provides orchestration and is
+not in the data path. Run at least two and publish them under a DNS name
+with multiple records for resilience.</p>
+<h3 id="q19-explain-the-certificate-and-authentication-model.">Q19:
+Explain the certificate and authentication model.</h3>
+<p>Every device has a unique <strong>device certificate</strong> and a
+trusted <strong>root CA</strong> chain. Control connections use mutual
+DTLS/TLS: each side checks the peer's certificate chain and the peer's
+presence in the <strong>valid device</strong> <strong>list</strong>
+(serial numbers uploaded from the PnP/Smart Account for edges, and
+controller certificates installed from Cisco or an enterprise CA).
+Organization name in the certificate must match. For edges, the Manager
+distributes the whitelist/valid serial list to Controllers and
+Validators.</p>
+<h3
+id="q20-what-are-the-common-certificate-options-for-controllers-and-edges">Q20:
+What are the common certificate options for controllers and edges?</h3>
+<ul>
+<li><strong>Cisco PKI</strong> (automated signing for Cisco-hosted
+deployments).</li>
+<li><strong>Enterprise CA</strong> (own PKI) for controllers and
+optionally edges.</li>
+<li><strong>Edge devices</strong> use the manufacturer/hardware
+certificate (SUDI-style on IOS XE) or enterprise-issued
+certificates.</li>
+</ul>
+<p>Check expiry dates: expired controller or root certificates cause
+control connections to drop (<code>CRTVERFL</code>), so monitor and
+renew early.</p>
+<h3 id="q21-what-are-common-control-connection-failure-reasons">Q21:
+What are common control-connection failure reasons?</h3>
+<p>Look at <code>show sdwan control connections-history</code> for the
+error code:</p>
+<ul>
+<li><strong>CRTREJSER:</strong> certificate rejected by the server,
+often the device serial is not in the valid list.</li>
+<li><strong>CRTVERFL:</strong> certificate verification failed (wrong
+root, expired certificate, time out of sync).</li>
+<li><strong>DISCVBD:</strong> cannot reach or discover the Validator
+(DNS, firewall, VPN 0 route).</li>
+<li><strong>DCONFAIL:</strong> DTLS connection failed (UDP blocked, NAT
+problem).</li>
+<li><strong>SERNTPRES:</strong> serial number not present in the valid
+list.</li>
+</ul>
+<p>Other common causes: wrong org-name, duplicate system-IP, mismatched
+time, missing <code>allow-service</code> or blocked UDP 12346 and nearby
+ports.</p>
+<h3 id="q22-which-ports-and-protocols-does-sd-wan-use">Q22: Which ports
+and protocols does SD-WAN use?</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Purpose</th>
+<th>Port</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Control connections (DTLS)</td>
+<td>UDP 12346 base, hops offset by +20 up to 12446</td>
+</tr>
+<tr class="even">
+<td>Control connections (TLS)</td>
+<td>TCP 23456 base</td>
+</tr>
+<tr class="odd">
+<td>IPsec data plane</td>
+<td>UDP 12346 (base), 4500 NAT-T/500 per design</td>
+</tr>
+<tr class="even">
+<td>NETCONF (Manager to device)</td>
+<td>TCP 830</td>
+</tr>
+<tr class="odd">
+<td>HTTPS GUI/API</td>
+<td>TCP 443</td>
+</tr>
+<tr class="even">
+<td>BFD</td>
+<td>inside IPsec tunnels</td>
+</tr>
+</tbody>
+</table>
+<p>Exact ranges depend on version and <code>port-hop</code> settings;
+verify against the current Cisco port reference.</p>
+<h3 id="q23-what-is-port-hopping">Q23: What is port hopping?</h3>
+<p>If a device cannot establish a control connection on UDP 12346, port
+hopping lets it try the next base port in increments (12346, 12366,
+12386...) to get through NAT/firewall. It is enabled by default on
+edges. In locked-down environments, disable it and open the exact port
+or specify a fixed <code>port-offset</code>.</p>
+<h3 id="q24-how-are-omp-keys-distributed-for-data-plane-encryption">Q24:
+How are OMP keys distributed for data-plane encryption?</h3>
+<p>Each edge generates an <strong>AES-256 key per TLOC
+(transport)</strong> and advertises it, encrypted over the control
+connection, in its TLOC route. Remote edges use that key to encrypt
+traffic towards it. Keys rekey every 24 hours by default (graceful, with
+a handoff overlap). Newer releases support <strong>pairwise
+keys</strong>: a distinct key per tunnel pair, reducing exposure and
+removing the shared key per TLOC, at the cost of some control-plane
+scale.</p>
+<h3 id="q25-what-happens-if-the-controllers-go-down">Q25: What happens
+if the Controllers go down?</h3>
+<p>The data plane keeps running: edges retain routes, TLOCs and keys
+under <strong>OMP graceful restart</strong> (default 43200 s). New sites
+and policy changes will not apply, new tunnels cannot form after keys
+expire, so restore the Controllers within the timer. With two or more
+Controllers, edges are connected to all and fail over automatically (a
+<code>max-controllers</code> setting limits connections per edge).</p>
+<h3 id="q26-what-is-a-controller-affinity-or-controller-group">Q26: What
+is a Controller affinity or controller group?</h3>
+<p>A <strong>controller group-id</strong> (affinity) lets you partition
+edges across Controllers: an edge connects first to Controllers in its
+preferred group list, supporting regional distribution and scaling. It
+also prevents every edge from connecting to every Controller in very
+large networks. Multi-region fabric also uses regions and border routers
+for scale.</p>
+<h3 id="q27-what-is-the-manager-cluster-and-why-use-it">Q27: What is the
+Manager cluster and why use it?</h3>
+<p>A Manager cluster (typically 3 nodes, or 6 in larger designs)
+distributes services (application server, statistics, configuration
+database, messaging) for scale and resilience. Large deployments need
+the cluster to handle thousands of devices and statistics; backups and
+the <code>request nms configuration-db backup</code> command protect
+against failures. Cisco-hosted deployments usually manage this for
+you.</p>
+<h3
+id="q28-how-is-the-sd-wan-data-plane-established-between-two-edges">Q28:
+How is the SD-WAN data plane established between two edges?</h3>
+<ol type="1">
+<li><p>Each edge advertises its TLOCs (with IP, port, keys) to the
+Controller through OMP.</p></li>
+<li><p>The Controller reflects TLOCs to other edges according to
+policy.</p></li>
+<li><p>Each edge opens IPsec tunnels to the remote TLOCs (UDP to the
+advertised address/port).</p></li>
+<li><p>BFD starts inside each tunnel; when BFD is up the tunnel is
+usable.</p></li>
+<li><p>OMP routes are resolved to a remote TLOC, and traffic is
+encrypted with that TLOC's key.</p></li>
+</ol>
+<p>Tunnels are built only for TLOC pairs that policy permits and colours
+that can reach each other.</p>
+<h3 id="q29-how-does-sd-wan-handle-nat-between-sites">Q29: How does
+SD-WAN handle NAT between sites?</h3>
+<p>The Validator and the Controller see the edge's translated source
+address and tell it (NAT discovery). The edge advertises both
+<strong>private</strong> and <strong>public</strong> TLOC addresses;
+remote edges use the public address for public colours. Direct tunnels
+work through full-cone, restricted-cone and port-restricted NAT. If
+<strong>both</strong> sides are behind symmetric NAT, direct tunnels
+cannot form; use a hub, a public IP or TLOC extension on one side.</p>
+<figure>
+<img src="../assets/img/viptela-fig6.webp"
+alt="Figure 6: NAT discovery and tunnel formation." />
+<figcaption aria-hidden="true">Figure 6: NAT discovery and tunnel
+formation.</figcaption>
+</figure>
+<h3 id="q30-what-is-tloc-extension-and-when-is-it-used">Q30: What is
+TLOC extension and when is it used?</h3>
+<p>TLOC extension lets a router use another router's WAN link in the
+same site: for example router A has MPLS and router B has internet;
+router A can reach the internet through router B over a LAN link. It
+avoids buying every circuit for every router in a dual-router site. Two
+flavours: L2 (shared interface/subnet) and L3 (routed link).</p>
+<h3
+id="q31-what-are-the-sd-wan-encryption-algorithms-and-the-anti-replay-mechanism">Q31:
+What are the SD-WAN encryption algorithms and the anti-replay
+mechanism?</h3>
+<p>Data plane uses ESP with <strong>AES-256-GCM</strong> (or AES-256-CBC
+with HMAC-SHA depending on configuration). An <strong>anti-replay
+window</strong> (configurable, default 512 packets) drops duplicates.
+Rekey every 24 hours by default; control plane uses DTLS or TLS with
+strong ciphers. Choose GCM unless you need to interop with older
+code.</p>
+<h3 id="q32-what-security-features-can-run-on-a-cedge">Q32: What
+security features can run on a cEdge?</h3>
+<ul>
+<li><strong>Enterprise (Zone-Based) Firewall</strong> with application
+awareness.</li>
+<li><strong>IPS/IDS (Snort)</strong> using the <strong>UTD</strong>
+container (Unified Threat Defense).</li>
+<li><strong>URL filtering</strong>, <strong>Advanced Malware Protection
+(AMP)</strong> and <strong>DNS/web-layer security</strong> (Umbrella
+DNS).</li>
+<li><strong>Secure Internet Gateway (SIG) tunnels</strong> to Cisco
+Umbrella, Zscaler, Palo Alto and others from the edge.</li>
+<li>Segmentation, ACLs and control-plane protection.</li>
+</ul>
+<p>Hardware and memory limit what you can run, so size platforms before
+enabling UTD.</p>
+<figure>
+<img src="../assets/img/viptela-fig7.webp"
+alt="Figure 7: Security layers from identity to inline inspection." />
+<figcaption aria-hidden="true">Figure 7: Security layers from identity
+to inline inspection.</figcaption>
+</figure>
+<h3
+id="q33-how-do-you-integrate-sd-wan-with-a-cloud-security-service-such-as-zscaler-or-umbrella">Q33:
+How do you integrate SD-WAN with a cloud security service such as
+Zscaler or Umbrella?</h3>
+<p>Create <strong>SIG tunnels</strong> (IPsec/GRE) from the edge to the
+security cloud, either manually with templates or with the
+<strong>automated SIG templates</strong>, with primary and secondary
+tunnels and health checks. Then steer internet-bound traffic with a
+<strong>data policy</strong> (or the default route in a service VPN) to
+the SIG, keep SaaS traffic on DIA or Cloud OnRamp, and keep private
+traffic on the overlay. Remember MTU/MSS adjustments for the tunnel
+overhead.</p>
+<h3
+id="q34-what-is-direct-internet-access-dia-and-how-is-it-configured">Q34:
+What is Direct Internet Access (DIA) and how is it configured?</h3>
+<p>DIA breaks out internet traffic locally at the branch instead of
+backhauling it to a data centre. Configure a NAT on the VPN 0 interface
+and either a <strong>default route in the service VPN pointing to VPN
+0</strong> (static route with <code>vpn 0</code>), or a
+<strong>centralized data policy</strong> with an action that sends
+specific traffic via local NAT (<code>nat</code> <code>use-vpn 0</code>
+/ <code>local</code>). Pair with security (firewall, UTD, SIG) so local
+breakout does not create an unprotected path.</p>
+<h3 id="q35-what-is-data-policy-driven-fec-and-packet-duplication">Q35:
+What is data-policy-driven FEC and packet duplication?</h3>
+<p>They are <strong>loss-correction</strong> features in app-route
+policy for lossy transports. <strong>Forward Error Correction</strong>
+adds parity packets so receivers recover lost packets; <strong>packet
+duplication</strong> sends copies over two tunnels. They protect
+real-time traffic (voice, video) at the cost of extra bandwidth;
+adaptive modes enable them only when loss crosses a threshold.</p>
+<h3 id="q36-what-is-tcp-optimization-and-where-does-it-run">Q36: What is
+TCP optimization and where does it run?</h3>
+<p>SD-WAN TCP optimization (SD-WAN TCP-OPT, using the UTD/optimization
+service container) terminates and re-originates TCP flows to improve
+throughput over high-latency or lossy WAN links by using larger windows
+and better retransmission. It is applied by a <strong>data
+policy</strong> action to selected traffic. Not all platforms support
+it.</p>
+<h3 id="q37-how-does-sd-wan-support-multicast">Q37: How does SD-WAN
+support multicast?</h3>
+<p>Edges run <strong>PIM</strong> on the service side and replicate
+multicast across the overlay. Multicast is configured in the service VPN
+(PIM with an RP or BSR) and OMP advertises the multicast routes and
+receivers. Replicators (hub edges) can reduce the replication load on
+branch routers. Verify scale limits per platform before large multicast
+designs.</p>
+<h3
+id="q38-what-is-the-sd-wan-application-quality-of-experience-appqoe-and-what-does-it-include">Q38:
+What is the SD-WAN Application Quality of Experience (AppQoE) and what
+does it include?</h3>
+<p>AppQoE bundles <strong>TCP optimization, Data Redundancy Elimination
+(DRE)</strong> and <strong>SSL proxy</strong> on the cEdge using a
+service container, for faster application delivery over WAN. It needs
+sufficient platform resources and is activated through templates and
+data policy.</p>
+<h3 id="q39-what-is-multi-region-fabric-mrf">Q39: What is Multi-Region
+Fabric (MRF)?</h3>
+<p>MRF splits the overlay into <strong>regions</strong>, with
+<strong>border routers</strong> connecting each region to a <strong>core
+region</strong>. Edges only form tunnels inside their region;
+inter-region traffic goes through borders, reducing tunnel scale and
+control-plane load and letting you choose different transports per
+region. Policies can steer inter-region paths (for example prefer a
+private core).</p>
+<h3 id="q40-what-are-feature-templates-and-device-templates">Q40: What
+are feature templates and device templates?</h3>
+<p>A <strong>feature template</strong> configures one function (system,
+VPN, VPN interface, AAA, BFD, OMP, security, banner, logging, NTP). A
+<strong>device template</strong> combines feature templates for a
+specific device model and is attached to devices. Variable fields (for
+example system-IP, hostname, interface address) are filled per device
+using a CSV or the GUI. <strong>CLI templates</strong> let you paste CLI
+for features without a template. Templates are pushed via NETCONF; the
+device remains unchanged until you attach and commit.</p>
+<figure>
+<img src="../assets/img/viptela-fig8.webp"
+alt="Figure 8: Device templates versus configuration groups." />
+<figcaption aria-hidden="true">Figure 8: Device templates versus
+configuration groups.</figcaption>
+</figure>
+<h3
+id="q41-what-are-configuration-groups-and-why-were-they-introduced">Q41:
+What are Configuration Groups and why were they introduced?</h3>
+<p><strong>Configuration groups</strong> (SD-WAN Manager 20.x) are a
+profile-based, workflow-driven alternative to device templates, with
+feature profiles (System, Transport, Service, CLI, Other), reusable
+parcels and guided workflows (quick connect, site creation). They
+simplify large deployments and policy groups bring a similar model to
+policy. Device templates remain supported but Cisco's direction is
+configuration groups, so check your Manager version.</p>
+<h3 id="q42-what-are-the-types-of-sd-wan-policies">Q42: What are the
+types of SD-WAN policies?</h3>
+<p><strong>Centralized policy</strong> (applied on Controllers): control
+policy, data policy, app-route policy, VPN membership policy.
+<strong>Localized policy</strong> (applied through device templates):
+ACL, QoS, route policy, mirror/rewrite. Centralized control and
+VPN-membership policy act on the Controller; data and app-route policy
+are pushed to edges and enforced there.</p>
+<figure>
+<img src="../assets/img/viptela-fig9.webp"
+alt="Figure 9: Centralized and localized policy types." />
+<figcaption aria-hidden="true">Figure 9: Centralized and localized
+policy types.</figcaption>
+</figure>
+<h3
+id="q43-what-is-the-difference-between-control-policy-and-data-policy">Q43:
+What is the difference between control policy and data policy?</h3>
+<p><strong>Control policy</strong> manipulates routing information (OMP
+routes, TLOCs, services) before it reaches edges: used for topology
+(hub-and-spoke), service chaining, path preference and route filtering.
+<strong>Data policy</strong> matches user traffic on the edge (L3/L4,
+application, DSCP) and changes forwarding: set next-hop TLOC, VPN,
+DIA/NAT, loss correction, drop, count, log. Control policy is evaluated
+on the Controller; data policy on the edge, in the direction from the
+service side, tunnel side or all.</p>
+<h3
+id="q44-how-do-you-build-hub-and-spoke-topology-with-centralized-control-policy">Q44:
+How do you build hub-and-spoke topology with centralized control
+policy?</h3>
+<p>By default every edge builds tunnels to every other edge. Create a
+<strong>topology control policy</strong> with:</p>
+<ol type="1">
+<li><p>Site lists for hubs and spokes and a TLOC list for hub
+TLOCs.</p></li>
+<li><p>A sequence that <strong>rejects</strong> spoke-to-spoke TLOC
+routes, or sets the hub TLOC as the next hop for spoke</p></li>
+</ol>
+<p>routes (set TLOC action).</p>
+<ol start="3" type="1">
+<li>Apply the policy to the Controller with
+<code>apply-policy site-list ... control-policy ... out</code> for
+spokes.</li>
+</ol>
+<p>The hub then forwards between spokes (with ECMP across hubs if
+multiple). Use partial mesh by exempting specific site pairs, and add
+<strong>dynamic on-demand tunnels</strong> if you want spoke-to-spoke on
+demand.</p>
+<figure>
+<img src="../assets/img/viptela-fig10.webp"
+alt="Figure 10: Full mesh by default; control policy creates hub-and-spoke." />
+<figcaption aria-hidden="true">Figure 10: Full mesh by default; control
+policy creates hub-and-spoke.</figcaption>
+</figure>
+<h3 id="q45-what-are-dynamic-on-demand-tunnels">Q45: What are dynamic
+on-demand tunnels?</h3>
+<p>On-demand tunnels let spokes keep only the hub tunnels at rest and
+build <strong>direct spoke-to-spoke</strong> <strong>tunnels when
+traffic appears</strong>, tearing them down after an inactivity timer.
+It reduces tunnel count and resource use at large sites while keeping
+direct paths for heavy flows. Needs a recent software version, a
+topology policy that permits it and sufficient platform support.</p>
+<h3 id="q46-how-does-application-aware-routing-aar-work">Q46: How does
+application-aware routing (AAR) work?</h3>
+<ol type="1">
+<li>BFD probes measure <strong>loss, latency and jitter</strong> on each
+tunnel (app-route poll interval defaults to 600 s</li>
+</ol>
+<p>with a multiplier of 6; both are tunable).</p>
+<ol start="2" type="1">
+<li>An <strong>app-route policy</strong> defines SLA classes (for
+example voice: loss 1%, latency 150 ms, jitter 30 ms)</li>
+</ol>
+<p>and matches traffic to applications.</p>
+<ol start="3" type="1">
+<li>The edge picks tunnels that meet the SLA; if several meet it, it
+load-balances; if none, it uses the best</li>
+</ol>
+<p>available or a configured fallback.</p>
+<ol start="4" type="1">
+<li>Optional <strong>preferred colour</strong> and <strong>backup
+preferred colour</strong> influence which transports are used.</li>
+</ol>
+<p>Tuning poll interval and multiplier balances fast reaction against
+flapping.</p>
+<figure>
+<img src="../assets/img/viptela-fig11.webp"
+alt="Figure 11: BFD measurements drive SLA-based path selection." />
+<figcaption aria-hidden="true">Figure 11: BFD measurements drive
+SLA-based path selection.</figcaption>
+</figure>
+<h3
+id="q47-what-are-sla-classes-and-how-do-you-set-preferred-paths">Q47:
+What are SLA classes and how do you set preferred paths?</h3>
+<p>An SLA class sets thresholds for loss, latency and jitter. In an
+app-route policy you attach an SLA class to application lists and
+specify <strong>preferred colour(s)</strong>: traffic uses those colours
+while they meet the SLA, and switches to a backup colour or any tunnel
+that meets SLA otherwise. <code>strict</code> prevents fallback;
+<code>fallback-to-best-path</code> allows the best available path when
+none meets the SLA.</p>
+<h3 id="q48-how-do-you-make-sd-wan-recognize-applications">Q48: How do
+you make SD-WAN recognize applications?</h3>
+<p>cEdge uses <strong>NBAR2</strong> and vEdge uses <strong>Deep Packet
+Inspection</strong> to classify traffic into application names and
+families (protocol packs updated periodically). Policies match
+<strong>application lists</strong>. Make sure software and protocol
+packs are current, and understand that encrypted traffic is classified
+by SNI/domain, certificate and heuristics, which is less exact than
+clear-text DPI.</p>
+<h3 id="q49-how-does-qos-work-in-sd-wan">Q49: How does QoS work in
+SD-WAN?</h3>
+<p>QoS is a <strong>localized policy</strong>: classify traffic into up
+to eight queues (low-latency queue for voice), set bandwidth and
+priority, shape the WAN interface to the real circuit speed, and mark
+DSCP. Data policy can assign forwarding classes. Because overlay traffic
+is encapsulated, ensure DSCP is copied to the outer IPsec header and
+that the carrier honours it (MPLS) or shape in-house (internet).
+Adaptive QoS adjusts shaping rate based on measured loss.</p>
+<h3 id="q50-what-is-service-chaining-in-sd-wan">Q50: What is service
+chaining in SD-WAN?</h3>
+<p>Service chaining forces traffic through a service (firewall, IDS,
+load balancer) at a hub or site. The service-side device attaches to an
+edge that <strong>advertises a service route</strong> (FW, IDS, IDP,
+netsvc1-4). A <strong>control policy</strong> (or data policy) then sets
+the next hop for matching traffic to that service, so flows traverse the
+service before reaching the destination. Used commonly for third-party
+firewall insertion at hubs.</p>
+<h3 id="q51-what-is-vpn-membership-policy-and-when-do-you-need-it">Q51:
+What is VPN membership policy and when do you need it?</h3>
+<p>By default each edge receives routes only for VPNs it has configured.
+A <strong>VPN membership policy</strong> explicitly controls which sites
+can receive routes for which VPNs, which helps prevent sites from
+learning VPNs they should not and reduces route scale. It is an optional
+safeguard rather than a requirement for connectivity.</p>
+<h3 id="q52-how-do-you-perform-route-leaking-between-vpns">Q52: How do
+you perform route leaking between VPNs?</h3>
+<p>Route leaking is done with a <strong>centralized control
+policy</strong> that matches a prefix in one VPN and exports it to
+another (<code>export-to</code> action), or with local service-side VRF
+route leaking on cEdge. Use sparingly and with a firewall between
+segments, because it weakens the isolation that segmentation
+provides.</p>
+<h3
+id="q53-how-do-policy-changes-get-activated-and-what-can-go-wrong">Q53:
+How do policy changes get activated and what can go wrong?</h3>
+<p>Build the policy in the Manager, then <strong>activate</strong> it;
+the Manager pushes it to the Controllers via NETCONF and the Controllers
+distribute data policy to edges. Risks: a bad control policy can drop
+routes network-wide. Mitigate with: staged site lists, preview/audit,
+backups, change windows and rollback by deactivating policy. Always test
+in a lab or pilot site list first.</p>
+<h3
+id="q54-what-is-cloud-onramp-for-saas-and-how-does-it-choose-a-path">Q54:
+What is Cloud OnRamp for SaaS and how does it choose a path?</h3>
+<p>Cloud OnRamp for SaaS measures the quality of the path to a SaaS
+application (Microsoft 365, Salesforce, Webex and others) and steers
+traffic over the best one. Edges send HTTP probes over each exit (local
+DIA, or via a gateway site that has better internet) and compute a
+<strong>quality score</strong> from loss and latency. The Manager
+applies the best path automatically, and re-evaluates continuously, with
+fall back if quality degrades. It works for sites with DIA and for sites
+reaching SaaS through a regional gateway.</p>
+<figure>
+<img src="../assets/img/viptela-fig12.webp"
+alt="Figure 12: SaaS path selection and IaaS gateways." />
+<figcaption aria-hidden="true">Figure 12: SaaS path selection and IaaS
+gateways.</figcaption>
+</figure>
+<h3 id="q55-what-is-cloud-onramp-for-iaas-multicloud">Q55: What is Cloud
+OnRamp for IaaS / Multicloud?</h3>
+<p>It automates connecting the SD-WAN fabric to public cloud (AWS,
+Azure, GCP). The Manager integrates with cloud accounts, deploys
+<strong>cloud gateways</strong> (Catalyst 8000V) into transit VPCs/VNets
+or Cloud WAN / Azure vWAN, and configures the mapping between cloud
+networks and SD-WAN VPNs. Branches then reach cloud workloads over the
+overlay with the same policy and security. <strong>Interconnect
+Gateway</strong> designs use colocation partners (Equinix, Megaport) as
+a high-quality middle mile between sites and clouds.</p>
+<h3 id="q56-how-does-zero-touch-provisioning-ztp-pnp-work">Q56: How does
+zero-touch provisioning (ZTP / PnP) work?</h3>
+<p>A new edge boots, gets an IP via DHCP on a WAN port, and contacts
+Cisco's <strong>Plug and Play (PnP) Connect</strong> service (or the ZTP
+service for vEdge). The cloud service redirects it to the customer's
+Validator based on the serial number in the Smart Account. The edge
+authenticates, brings up control connections and the Manager pushes the
+device template or configuration group. Prerequisite: the serial/chassis
+number must be present in the PnP/Smart Account profile and synced to
+the Manager. Alternatives: bootstrap config via USB, or manual
+activation using a one-time password and
+<code>request vedge-cloud activate</code>.</p>
+<figure>
+<img src="../assets/img/viptela-fig13.webp"
+alt="Figure 13: ZTP / PnP sequence." />
+<figcaption aria-hidden="true">Figure 13: ZTP / PnP
+sequence.</figcaption>
+</figure>
+<h3 id="q57-what-is-the-correct-software-upgrade-order">Q57: What is the
+correct software upgrade order?</h3>
+<p>Upgrade in the order <strong>Manager first, then Validators, then
+Controllers, then WAN edges</strong>, because controller versions must
+not be older than edges and the Manager must be the highest version.
+Check release notes and compatibility matrices, back up the Manager
+configuration database, upgrade in waves, and use the Manager's software
+repository and staged <code>Activate</code>/<code>Set default</code>
+with a rollback timer. For edges, stage the image first and activate
+during a window.</p>
+<h3 id="q58-list-the-key-cli-commands-for-verifying-a-cedge.">Q58: List
+the key CLI commands for verifying a cEdge.</h3>
+<pre><code>show sdwan control connections
+show sdwan control local-properties
+show sdwan omp peers
+show sdwan omp routes
+show sdwan omp tlocs
+show sdwan bfd sessions
+show sdwan ipsec outbound-connections
+show sdwan app-route stats
+show sdwan policy from-vsmart
+show sdwan running-config
+show ip route vrf 1
+show sdwan certificate installed</code></pre>
+<p>On vEdge the commands omit <code>sdwan</code> (for example
+<code>show control connections</code>, <code>show omp routes</code>,
+<code>show bfd</code> <code>sessions</code>).</p>
+<h3
+id="q59-how-do-you-troubleshoot-when-an-edge-is-not-forming-control-connections">Q59:
+How do you troubleshoot when an edge is not forming control
+connections?</h3>
+<ol type="1">
+<li><p><strong>Underlay:</strong> interface up, IP, default route in VPN
+0, DNS resolves the Validator, ping works.</p></li>
+<li><p><strong>Services and firewall:</strong> UDP 12346 outbound (and
+port hop range), <code>allow-service</code> set on tunnel</p></li>
+</ol>
+<p>interface.</p>
+<ol start="3" type="1">
+<li><strong>Identity:</strong> correct org-name, system-IP, site-ID,
+valid serial on the whitelist, valid certificate and root</li>
+</ol>
+<p>chain, correct time.</p>
+<ol start="4" type="1">
+<li><strong>Read the history:</strong>
+<code>show sdwan control connection-history</code> for the error code
+(see Control Plane</li>
+</ol>
+<p>section).</p>
+<ol start="5" type="1">
+<li><strong>Controller side:</strong> check the edge is in the valid
+device list and the Validator has the right root</li>
+</ol>
+<p>certificate.</p>
+<ol start="6" type="1">
+<li><strong>Packet capture</strong> on VPN 0 to see DTLS hello
+traffic.</li>
+</ol>
+<figure>
+<img src="../assets/img/viptela-fig14.webp"
+alt="Figure 14: Layered troubleshooting order with commands." />
+<figcaption aria-hidden="true">Figure 14: Layered troubleshooting order
+with commands.</figcaption>
+</figure>
+<h3 id="q60-how-do-you-troubleshoot-bfd-sessions-that-are-down">Q60: How
+do you troubleshoot BFD sessions that are down?</h3>
+<p>Confirm the control connection and OMP TLOCs for the remote are
+present; check the colour pairing and <code>restrict</code>; verify the
+firewall allows UDP 12346/4500 and ESP; look at NAT type (symmetric NAT
+on both ends); check MTU and fragmentation; compare
+<code>show sdwan bfd history</code> and <code>show sdwan ipsec</code>
+<code>outbound-connections</code>; check for clock or key issues after
+rekey; and confirm that a policy is not rejecting the remote TLOC.</p>
+<h3
+id="q61-how-do-you-troubleshoot-users-who-cannot-reach-a-remote-prefix">Q61:
+How do you troubleshoot users who cannot reach a remote prefix?</h3>
+<p>Work the path: LAN route in the service VPN
+(<code>show ip route vrf N</code>) &gt; OMP route received for that VPN
+and prefix (<code>show sdwan omp routes</code>) &gt; TLOC reachable and
+BFD up &gt; any data policy or ACL altering the path
+(<code>show sdwan policy from-vsmart</code>) &gt; remote edge has a
+route back &gt; security policy (ZBFW) allowing it &gt; MTU. Test with
+<code>ping vrf N</code> and <code>traceroute vrf N</code> from the
+edge.</p>
+<h3
+id="q62-what-causes-mtu-problems-in-sd-wan-and-how-do-you-fix-them">Q62:
+What causes MTU problems in SD-WAN and how do you fix them?</h3>
+<p>IPsec overhead (about 50-60 bytes depending on mode) reduces the
+effective MTU; the usual tunnel MTU is 1500 minus overhead (around
+1442-1462, depending on version). Symptoms: some sites open but large
+transfers hang. Fixes: set <code>tcp-mss-adjust</code> (1350-1400
+depending on design) on the tunnel interface, allow path MTU discovery,
+set a consistent MTU across the transport, and enable fragmentation only
+as a last resort.</p>
+<h3 id="q63-how-do-you-monitor-sd-wan-health">Q63: How do you monitor
+SD-WAN health?</h3>
+<p>Use the Manager dashboards (overview, tunnel health, application
+health, WAN edge health) with alarms and notifications (email, webhook,
+syslog, ServiceNow integration), per-application and per-tunnel
+statistics, <strong>Network Wide Path Insight</strong> for flow tracing,
+<strong>ThousandEyes</strong> agents on cEdge for visibility into
+underlay and cloud paths, SD-WAN Analytics for long-term trends, and
+export Flexible NetFlow / syslog / SNMP to external tools. Define SLAs
+and baselines for loss, latency, jitter and control status.</p>
+<h3 id="q64-how-can-sd-wan-be-automated">Q64: How can SD-WAN be
+automated?</h3>
+<p>Manager exposes a <strong>REST API</strong> (session token with CSRF
+protection) for devices, templates, policies, monitoring and software.
+Automate with Python (<code>catalystwan</code>/<code>vManage</code>
+SDKs), Ansible, Terraform and CI/CD pipelines; store templates and
+policies as code; use <strong>sdwan-devnet</strong> samples; and apply
+config groups and policy groups for bulk changes. Add change approvals
+and test sites to reduce risk.</p>
+<h3
+id="q65-what-are-the-sd-wan-design-best-practices-for-a-large-enterprise">Q65:
+What are the SD-WAN design best practices for a large enterprise?</h3>
+<ul>
+<li>Redundant Validators, Controllers in separate sites/regions; Manager
+cluster and tested backups.</li>
+<li>Hub sites in pairs with multiple transports; data centres use cEdge
+platforms sized for tunnel and throughput scale.</li>
+<li>Consistent colour and TLOC design; limit tunnels using hub-and-spoke
+or on-demand tunnels, or MRF.</li>
+<li>Segment by business function (VPNs) and enforce inter-segment policy
+with firewalls.</li>
+<li>Standard site templates and naming; site-ID and system-IP numbering
+plan.</li>
+<li>Local breakout with security (SIG or UTD), and Cloud OnRamp for
+SaaS/IaaS.</li>
+<li>Capacity planning for control connections, BFD sessions and IPsec
+scale per platform.</li>
+</ul>
+<h3 id="q66-how-do-you-migrate-from-a-traditional-wan-to-sd-wan">Q66:
+How do you migrate from a traditional WAN to SD-WAN?</h3>
+<p>Plan in phases: design overlay (colours, hubs, VPNs, IP plan) and
+policies; build controllers and a pilot hub and branch; keep the legacy
+WAN as an underlay or parallel path; migrate sites in waves using
+<strong>BGP/OSPF</strong> between SD-WAN edges and legacy routers, then
+adjust metrics to move traffic with a rollback path; validate
+application behaviour, QoS and security; finally retire legacy circuits
+where possible. Common pitfalls: routing loops at dual-connected sites,
+asymmetric routing with firewalls, and MTU.</p>
+<h3
+id="q67-what-are-the-latest-cisco-catalyst-sd-wan-capabilities-to-know">Q67:
+What are the latest Cisco Catalyst SD-WAN capabilities to know?</h3>
+<ul>
+<li><strong>Rebranding:</strong> Viptela became Cisco SD-WAN, then
+<strong>Cisco Catalyst SD-WAN</strong> (vManage/vSmart/vBond renamed
+Manager/Controller/Validator).</li>
+<li><strong>Configuration groups and policy groups</strong> replacing
+templates over time, with guided workflows.</li>
+<li><strong>Multi-Region Fabric, on-demand tunnels</strong> and
+<strong>SASE integration</strong> (Umbrella, Zscaler, others).</li>
+<li><strong>Cloud OnRamp</strong> multicloud and interconnect,
+<strong>AppQoE</strong>, loss correction.</li>
+<li><strong>5G/LTE pluggables</strong> and cellular gateways for
+resilient backup or primary links.</li>
+<li><strong>ThousandEyes</strong> integration and AIOps-style
+analytics/predictive path recommendations.</li>
+<li><strong>Post-quantum and stronger crypto</strong> options and
+pairwise keys in recent releases.</li>
+</ul>
+<p>Always check the release notes of your running version, as features
+vary by release and platform.</p>
+<h3
+id="q68-compare-cisco-sd-wan-viptela-with-meraki-sd-wan-and-fortinet-secure-sd-wan-conceptually.">Q68:
+Compare Cisco SD-WAN (Viptela) with Meraki SD-WAN and Fortinet Secure
+SD-WAN conceptually.</h3>
+<p><strong>Cisco Catalyst SD-WAN (Viptela):</strong> most granular
+control (centralized control/data policy, OMP, segmentation), strong for
+large and complex enterprise networks, more operational complexity.
+<strong>Meraki</strong> <strong>SD-WAN:</strong> simple, cloud-managed,
+auto-VPN with limited policy depth; good for many small/medium sites.
+<strong>Fortinet Secure SD-WAN:</strong> SD-WAN built into FortiGate
+with integrated NGFW, ADVPN for dynamic spokes, strong value for
+security-led designs. Choose by scale, policy depth, security
+integration, operational skills and existing ecosystem.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

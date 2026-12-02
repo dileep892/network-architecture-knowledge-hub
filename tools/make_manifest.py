@@ -12,6 +12,7 @@ CATS = [
 ]
 TOPICS = [
  ("rs", "Routing & Switching", "routing", "R&S", "Layer 2/3 switching, STP, FHRP, IGP/EGP, multicast, EVPN-VXLAN, QoS and troubleshooting.", "#38bdf8"),
+ ("dns", "DNS Deep Dive", "routing", "DNS", "Resolution, DNSSEC, security, enterprise and cloud DNS design, BIND/Unbound, Kubernetes and troubleshooting.", "#818cf8"),
  ("ospf", "OSPF", "routing", "OSPF", "LSAs, areas, network types, DR/BDR, stub areas, OSPFv3, convergence and design.", "#22d3ee"),
  ("bgp", "BGP", "routing", "BGP", "Path selection, attributes, route reflectors, communities, RPKI and large-scale operations.", "#60a5fa"),
  ("paloalto", "Palo Alto Networks", "security", "PAN", "PAN-OS architecture, App-ID, NAT, HA, GlobalProtect, decryption and Panorama.", "#f97316"),
@@ -22,6 +23,7 @@ TOPICS = [
  ("sdwan", "SD-WAN", "wan", "SDW", "SD-WAN concepts, architectures, policy, security and migration.", "#2dd4bf"),
  ("viptela", "Cisco Catalyst SD-WAN (Viptela)", "wan", "VIP", "vManage/vSmart/vBond/WAN Edge, OMP, templates, AAR and data plane security.", "#34d399"),
  ("wireless", "Wireless & Multicast", "wan", "WLAN", "Wi-Fi/RF fundamentals, WLAN architecture, security, IGMP, PIM and RPs.", "#f472b6"),
+ ("gcp", "GCP Networking & Security", "cloud", "GCP", "VPC, firewall policies, Cloud Router, HA VPN, Interconnect, load balancing, PSC, VPC-SC, GKE and landing zones.", "#4ade80"),
  ("aws", "AWS Networking", "cloud", "AWS", "VPC, Transit Gateway, Direct Connect, VPN, endpoints, DNS and governance.", "#fb923c"),
  ("netlead", "Network Lead Concepts", "packs", "LEAD", "Concept questions across R&S, Palo Alto, FortiGate, ACI and F5 for lead roles.", "#c084fc"),
  ("esko", "Cloud Network & Security Engineer", "packs", "JD", "Role-targeted prep: AWS networking, Fortinet, hybrid cloud, IR and IaC.", "#94a3b8"),

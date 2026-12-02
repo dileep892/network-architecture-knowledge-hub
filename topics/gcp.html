@@ -1,0 +1,2878 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>GCP Networking &amp; Security Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="VPC, firewall policies, Cloud Router, HA VPN, Interconnect, load balancing, PSC, VPC-SC, GKE and landing zones."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/gcp.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/gcp">Open the interactive version</a> · <a href="../">Home</a></p><h1>GCP Networking &amp; Security</h1><p>VPC, firewall policies, Cloud Router, HA VPN, Interconnect, load balancing, PSC, VPC-SC, GKE and landing zones.</p>
+<h3
+id="g1-how-is-a-google-cloud-vpc-different-from-an-aws-vpc-and-why-does-it-matter-for-design">G1:
+How is a Google Cloud VPC different from an AWS VPC, and why does it
+matter for design?</h3>
+<p><strong>Answer:</strong> A Google Cloud <strong>VPC network is a
+global resource</strong>, while its <strong>subnets are
+regional</strong> and span every zone in the region. An AWS VPC is
+regional and its subnets are tied to one Availability Zone. A GCP VPC is
+also a pure software-defined construct with no CIDR of its own: only
+subnets (primary plus optional secondary ranges) carry IP ranges.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Google Cloud</th>
+<th>AWS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPC scope</td>
+<td>Global</td>
+<td>Regional</td>
+</tr>
+<tr class="even">
+<td>Subnet scope</td>
+<td>Regional (all zones in the region)</td>
+<td>Single AZ</td>
+</tr>
+<tr class="odd">
+<td>VPC CIDR</td>
+<td>None; ranges live on subnets</td>
+<td>Required primary CIDR (plus secondaries)</td>
+</tr>
+<tr class="even">
+<td>Cross-region private traffic</td>
+<td>Works inside one VPC with no extra construct</td>
+<td>Needs peering or Transit Gateway</td>
+</tr>
+<tr class="odd">
+<td>Default internal routing</td>
+<td>Implicit subnet routes to every subnet in the VPC</td>
+<td>Local route in each VPC route table</td>
+</tr>
+<tr class="even">
+<td>Firewall model</td>
+<td>Distributed, VPC-level rules and policies targeting tags, service
+accounts or secure tags</td>
+<td>Security groups on ENIs plus stateless NACLs on subnets</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> One global VPC can span
+regions, so a single network can hold a multi-region application with
+private connectivity and no peering. Isolation is normally built with
+<strong>projects, Shared VPC and firewall policy</strong>, not with many
+small VPCs.</p>
+<p><strong>Design considerations:</strong> - Plan IP space as if the VPC
+were one flat routing domain, because subnet routes are created
+automatically for every subnet in every region. - Subnets cannot overlap
+inside a VPC and cannot overlap with peered VPCs. - A VM can have
+multiple NICs, each attached to a different VPC network in the same
+project.</p>
+<p><strong>Common mistakes:</strong> Treating subnets as AZ-scoped, and
+creating a VPC per application when Shared VPC plus policy would do.</p>
+<p><strong>Follow-up questions:</strong> How does global dynamic routing
+change what a Cloud Router learns and advertises? How would you segment
+prod and non-prod in one organisation?</p>
+<h3
+id="g2-explain-auto-mode-versus-custom-mode-vpc-networks-and-how-subnet-primary-and-secondary-ranges-reserved-addresses-and-expansion-work.">G2:
+Explain auto mode versus custom mode VPC networks, and how subnet
+primary and secondary ranges, reserved addresses and expansion
+work.</h3>
+<p><strong>Auto mode</strong> networks automatically create one subnet
+per region from the <strong>10.128.0.0/9</strong> block, and new regions
+get subnets automatically. <strong>Custom mode</strong> networks start
+with no subnets; you create exactly what you need. Production designs
+use custom mode because auto mode ranges overlap with on-premises and
+other VPCs, and the ranges cannot be changed. An auto mode network can
+be converted to custom mode, but not back.</p>
+<p><strong>Subnet ranges:</strong> - Each subnet has a <strong>primary
+IPv4 range</strong> (VM NICs and internal load balancer IPs). - It can
+have <strong>secondary ranges</strong> used for <strong>alias
+IPs</strong>, which GKE uses for Pod and Service CIDRs. - In every
+primary IPv4 range, Google reserves the <strong>first two and last two
+addresses</strong> (network, default gateway, second-to-last reserved,
+broadcast), so a /29 has only 4 usable addresses. - You can
+<strong>expand</strong> a subnet primary range (change the prefix to a
+shorter length) without downtime, but you can never shrink it.</p>
+<pre><code>gcloud compute networks create prod-vpc --subnet-mode=custom
+
+gcloud compute networks subnets create app-eu \
+  --network=prod-vpc --region=europe-west1 --range=10.10.0.0/20 \
+  --secondary-range=pods=10.64.0.0/14,services=10.68.0.0/20 \
+  --enable-private-ip-google-access
+
+gcloud compute networks subnets expand-ip-range app-eu \
+  --region=europe-west1 --prefix-length=19</code></pre>
+<p><strong>Common mistakes:</strong> Leaving the <strong>default
+network</strong> (auto mode with permissive default rules) in new
+projects; enforce
+<code>constraints/compute.skipDefaultNetworkCreation</code>. Also
+forgetting that secondary range sizing for GKE is hard to fix later.</p>
+<p><strong>Best practices:</strong> Allocate non-overlapping RFC 1918
+space per environment and region, document it in IPAM, and consider
+using non-RFC 1918 or Class E ranges only after confirming on-premises
+and partner compatibility.</p>
+<p><strong>Follow-up questions:</strong> Can two subnets in different
+regions use the same range? (No, subnets in one VPC cannot overlap.) Can
+you extend a secondary range? (Yes, you can add secondary ranges;
+extending existing ones depends on use, verify against current Google
+Cloud docs.)</p>
+<h3
+id="g3-why-cant-you-run-vrrp-keepalived-or-garp-based-failover-in-google-cloud-and-how-does-the-andromeda-network-work">G3:
+Why can't you run VRRP, keepalived or GARP-based failover in Google
+Cloud, and how does the Andromeda network work?</h3>
+<p><strong>Andromeda</strong> is Google's software-defined network
+virtualization stack. The VPC is not a Layer 2 broadcast domain. Packets
+are encapsulated and forwarded by host-level virtual switching and a
+distributed control plane, so there is no real switch, VLAN or broadcast
+segment between VMs.</p>
+<p><strong>Consequences for design:</strong> - The VPC network answers
+ARP/NDP itself. VMs cannot learn or spoof a neighbor's MAC, so
+<strong>gratuitous ARP does not move an IP</strong> between VMs. -
+<strong>Broadcast and multicast are not supported</strong> in the VPC
+data plane, so VRRP, HSRP, keepalived (VRRP mode), and Layer 2
+clustering protocols do not work as on-premises. - Anti-spoofing is on
+by default: a VM can only send traffic with its own IPs unless
+<strong>IP forwarding</strong> (<code>canIpForward</code>) is
+enabled.</p>
+<p><strong>How highly available VIPs are done instead:</strong> -
+<strong>Internal passthrough Network Load Balancer</strong> (frontend
+VIP, health-checked backends). - <strong>Alias IP ranges</strong> that
+you move between VMs through the API (slow, scripted failover). - A
+<strong>custom static route</strong> whose next hop is a VM or an
+internal passthrough load balancer. - <strong>BGP via Cloud
+Router</strong> to a router appliance (Network Connectivity Center).</p>
+<p><strong>Scenario:</strong> A lift-and-shift active/passive firewall
+pair that uses VRRP must be redesigned. Typical outcome: active/active
+or active/passive NVAs behind an internal load balancer used as a
+<strong>next hop</strong> (see the NVA question), with health checks
+deciding the active unit.</p>
+<div class="accuracy">
+<p>Do not describe Google VPC as "Layer 2". Two VMs in the same subnet
+still send traffic through the virtual network; they are not on a shared
+Ethernet segment, and the default gateway is a virtual address, not a
+device you can log into.</p>
+</div>
+<p><strong>Follow-up questions:</strong> How does an NVA see client
+source IPs behind an internal passthrough load balancer? (Passthrough
+preserves source IP.) How would you do HA for a license server that
+needs one fixed IP?</p>
+<h3
+id="g4-what-are-the-mtu-options-in-google-cloud-and-where-do-mtu-mismatches-show-up">G4:
+What are the MTU options in Google Cloud and where do MTU mismatches
+show up?</h3>
+<p>A VPC network has a configurable <strong>MTU</strong>, with a default
+of <strong>1460</strong> bytes, and supported alternatives of
+<strong>1500</strong> and <strong>8896</strong> (jumbo). The MTU is set
+on the network and applies to all VM interfaces in it; set it when
+creating the network or later (VMs pick it up after a restart or DHCP
+renewal, verify behavior for your images).</p>
+<pre><code>gcloud compute networks create prod-vpc --subnet-mode=custom --mtu=1500
+gcloud compute networks update prod-vpc --mtu=8896</code></pre>
+<p><strong>Where mismatches hurt:</strong> - <strong>Cloud VPN (HA
+VPN):</strong> IPsec overhead reduces the usable payload. The documented
+gateway MTU is <strong>1460</strong>, and the effective inner MTU is
+lower; clamp TCP <strong>MSS</strong> and avoid fragmentation. Verify
+the current numbers for your gateway type. - <strong>Cloud Interconnect
+VLAN attachments:</strong> support MTU <strong>1440</strong> (default),
+<strong>1460</strong>, <strong>1500</strong> and <strong>8896</strong>.
+All devices on the path must agree, including the on-premises router
+interface and any firewall. - <strong>VPC Peering and Shared
+VPC:</strong> peered networks should use a consistent MTU, otherwise the
+lower value applies for packets crossing between them. Larger packets
+are dropped or fragmented if DF is set. - <strong>Third-party NVAs and
+tunnels (GRE, VXLAN):</strong> encapsulation adds overhead; configure
+the NVA interface MTU and clamp MSS.</p>
+<p><strong>Troubleshooting:</strong> Symptoms are "small requests work,
+large ones hang", TLS handshakes stalling after ClientHello, or SMB/NFS
+stalls. Test with <code>ping -M do -s &lt;size&gt;</code> (Linux) from
+both ends, check ICMP "fragmentation needed" is not blocked by a
+firewall, and compare the MTU on both interfaces.</p>
+<p><strong>Follow-up questions:</strong> Does jumbo frame traffic work
+across the Internet? (No, path MTU to the Internet is typically 1500 or
+less.) Do you get jumbo frames between VMs in different regions? (Within
+one VPC set to 8896, yes, subject to current documented limits.)</p>
+<h3
+id="g5-how-do-vpc-firewall-rules-work-implied-rules-priority-statefulness-and-tags-versus-service-accounts">G5:
+How do VPC firewall rules work: implied rules, priority, statefulness,
+and tags versus service accounts?</h3>
+<p><strong>Answer:</strong> GCP VPC firewall rules are
+<strong>distributed and stateful</strong>, enforced at each VM NIC (not
+on a central appliance). Rules are <strong>allow or deny, ingress or
+egress</strong>, with a <strong>priority from 0 to 65535 (lower number
+wins)</strong>. Each rule applies to a <strong>target</strong> and
+matches a source/destination.</p>
+<p><strong>Implied rules (cannot be deleted):</strong> - <strong>Allow
+all egress</strong>, priority 65535. - <strong>Deny all
+ingress</strong>, priority 65535. - Some traffic is always blocked
+regardless of rules (for example, egress to external IPs on <strong>TCP
+25</strong>, and certain protocols to the metadata server are always
+allowed).</p>
+<p><strong>Targets:</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Target type</th>
+<th>Characteristics</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>All instances in the network</td>
+<td>Broad, rarely a good idea</td>
+</tr>
+<tr class="even">
+<td><strong>Network tags</strong></td>
+<td>Free-form labels set by anyone who can edit the VM; weak security
+boundary</td>
+</tr>
+<tr class="odd">
+<td><strong>Service accounts</strong></td>
+<td>Identity-based; only IAM principals who can attach the service
+account change the target; stronger</td>
+</tr>
+<tr class="even">
+<td><strong>Secure tags</strong> (network firewall policies)</td>
+<td>IAM-governed key/value tags; see the firewall policy question</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Configuration:</strong></p>
+<pre><code>gcloud compute firewall-rules create allow-ssh-from-iap \
+  --network=prod-vpc --direction=INGRESS --action=ALLOW \
+  --rules=tcp:22 --source-ranges=35.235.240.0/20 \
+  --target-service-accounts=web-sa@PROJECT.iam.gserviceaccount.com \
+  --priority=1000 --enable-logging</code></pre>
+<p><strong>Best practices:</strong> Prefer service-account or secure-tag
+targets over network tags; add an explicit <strong>deny-all at priority
+65534 with logging</strong> so denied connections are visible (implied
+rules cannot be logged); keep rules narrow and use firewall policy for
+guardrails.</p>
+<p><strong>Common mistakes:</strong> Assuming rules are per subnet;
+forgetting that <strong>egress</strong> to a destination needs allow on
+the source side and <strong>ingress</strong> allow on the destination
+side; expecting rules to apply across projects in a peered VPC (they do
+not).</p>
+<p><strong>Follow-up questions:</strong> Why are rules stateful? (Return
+traffic for established flows is allowed automatically.) How are
+connection tracking limits relevant? (Tracking table limits exist per
+VM; verify current values.)</p>
+<h3
+id="g6-explain-hierarchical-firewall-policies-globalregional-network-firewall-policies-secure-tags-and-the-rule-evaluation-order.">G6:
+Explain hierarchical firewall policies, global/regional network firewall
+policies, secure tags and the rule evaluation order.</h3>
+<p><strong>Answer:</strong> Firewall policies are reusable rule
+collections that can be attached at the <strong>organization, folder, or
+VPC network</strong> level, in addition to classic VPC firewall
+rules.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Policy type</th>
+<th>Attached to</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Hierarchical firewall policy</td>
+<td>Organization or folder</td>
+<td>Inherited by all projects below; ideal for guardrails</td>
+</tr>
+<tr class="even">
+<td>Global network firewall policy</td>
+<td>VPC network</td>
+<td>Replaces classic rules; supports secure tags, FQDN, geo, address
+groups</td>
+</tr>
+<tr class="odd">
+<td>Regional network firewall policy</td>
+<td>VPC network, one region</td>
+<td>Rules apply to that region</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Evaluation order (high level):</strong> 1. Organization
+policy, then folder policies (hierarchical). 2. <strong>VPC firewall
+rules and global network firewall policy</strong>. The default order is
+VPC rules first, then policy; it is configurable per network with the
+network firewall policy enforcement order setting. 3. Regional network
+firewall policy. 4. Implied rules.</p>
+<p>Within a policy, rules are evaluated by priority. An action of
+<strong>goto_next</strong> passes the decision to the next level;
+<strong>allow</strong> and <strong>deny</strong> are terminal;
+<strong>apply_security_profile_group</strong> sends traffic to Cloud
+NGFW Enterprise for L7 inspection.</p>
+<p><strong>Secure tags:</strong> key/value tags managed by Resource
+Manager with <strong>IAM-controlled</strong> binding. They can be used
+as source and target in network firewall policies, so only authorised
+admins can change a workload's security posture. Network tags can be
+edited by anyone who can edit the instance, so secure tags are the
+enterprise answer to tag-based segmentation.</p>
+<p><strong>Architecture perspective:</strong> Use hierarchical policy
+for non-negotiable rules (block known bad ranges, allow IAP and
+health-check ranges, deny RDP/SSH from the Internet), and delegate
+application rules to project teams through network firewall policy with
+secure tags.</p>
+<p><strong>Common mistakes:</strong> Using <code>allow</code> in a
+hierarchical policy when <code>goto_next</code> was intended, which
+silently bypasses lower-level deny rules.</p>
+<p><strong>Follow-up questions:</strong> How would you audit shadowed
+rules? (Firewall Insights.) How do secure tags differ from labels?
+(Labels are metadata for billing and filtering, not firewall
+targets.)</p>
+<h3
+id="g7-what-are-the-cloud-ngfw-tiers-and-what-does-the-enterprise-tier-add">G7:
+What are the Cloud NGFW tiers, and what does the Enterprise tier
+add?</h3>
+<p><strong>Cloud Next Generation Firewall (Cloud NGFW)</strong> is
+Google's distributed, fully managed firewall service. It is delivered in
+tiers; confirm the current names and feature split in the
+documentation.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tier</th>
+<th>Typical capabilities</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Essentials</strong></td>
+<td>Stateful L3/L4 policy with network firewall policies</td>
+</tr>
+<tr class="even">
+<td><strong>Standard</strong></td>
+<td>Adds FQDN objects, geolocation, Google Threat Intelligence IP lists,
+address groups</td>
+</tr>
+<tr class="odd">
+<td><strong>Enterprise</strong></td>
+<td>Adds <strong>intrusion prevention (IPS)</strong> with Palo Alto
+Networks threat signatures and <strong>TLS inspection</strong>,
+delivered through <strong>firewall endpoints</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>How Enterprise works:</strong> 1. Create a <strong>firewall
+endpoint</strong> (zonal, organisation-scoped resource) and
+<strong>associate</strong> it with the VPC. 2. Create a <strong>security
+profile</strong> (threat prevention severity/action overrides) and a
+<strong>security profile group</strong>. 3. Create a <strong>TLS
+inspection policy</strong> using a CA from <strong>Certificate Authority
+Service</strong>, and distribute the CA to clients. 4. In a network
+firewall policy rule, use <code>apply_security_profile_group</code> for
+matching traffic.</p>
+<p>Traffic matching the rule is redirected transparently to the endpoint
+for inspection, so no appliance routing or NVA load balancer is
+needed.</p>
+<p><strong>Design considerations:</strong> Endpoints are zonal; plan for
+at least one per zone where inspected workloads run; TLS inspection
+needs client trust of the CA, exceptions for pinned or privacy-sensitive
+categories, and capacity planning. Latency and cost apply per inspected
+GB.</p>
+<div class="update">
+<p>Cloud NGFW Enterprise replaced much of the earlier pattern of
+building Palo Alto VM-Series pairs behind internal load balancers for
+east-west inspection, although third-party NVAs remain valid where
+specific vendor features are required.</p>
+</div>
+<p><strong>Follow-up questions:</strong> What can Enterprise not do that
+an NVA can? (Vendor-specific features such as full App-ID/User-ID
+policy, SD-WAN termination or proprietary VPN.) How do you inspect
+traffic for a workload without TLS inspection? (Rely on SNI/FQDN and IP
+controls only.)</p>
+<h3
+id="g8-how-do-packet-mirroring-and-cloud-ids-work-and-when-would-you-use-them">G8:
+How do Packet Mirroring and Cloud IDS work, and when would you use
+them?</h3>
+<p><strong>Packet Mirroring</strong> clones traffic from selected VMs
+(by subnet, network tag or instance) to a <strong>collector</strong>: an
+<strong>internal passthrough Network Load Balancer</strong> whose
+forwarding rule is flagged as a <strong>mirroring collector</strong>.
+Mirrored packets are full copies of ingress and egress, with optional
+filters on CIDR, protocol and direction, so a third-party IDS, NDR or
+forensic tool can analyse them.</p>
+<pre><code>gcloud compute packet-mirrorings create mirror-prod \
+  --region=us-central1 --network=prod-vpc \
+  --collector-ilb=ids-collector-fr \
+  --mirrored-subnets=app-us \
+  --filter-cidr-ranges=0.0.0.0/0 --filter-protocols=tcp,udp</code></pre>
+<p><strong>Cloud IDS</strong> is a managed detection service. You create
+an <strong>IDS endpoint</strong> in a zone, attach packet mirroring
+policies to it, and Google-managed detection (powered by Palo Alto
+Networks threat research) generates <strong>threat alerts</strong> in
+Cloud Logging and the console. It is <strong>detection only</strong>; it
+does not block.</p>
+<p><strong>When to use:</strong> - Compliance requires IDS and the team
+does not want to run sensors. - Forensic capture for a limited window of
+high-risk workloads. - Feeding a third-party NDR/SIEM.</p>
+<p><strong>Design considerations:</strong> Mirrored traffic adds load
+and cost (it counts as egress from the mirrored VM's NIC bandwidth
+budget); size collectors for peak, keep the collector in the same region
+as the mirrored VMs, and limit mirroring scope with filters. Encrypted
+traffic is only visible as metadata unless decrypted before the
+sensor.</p>
+<p><strong>Follow-up questions:</strong> How does this differ from Cloud
+NGFW Enterprise IPS? (IDS detects out-of-band; NGFW Enterprise is
+in-line and can drop.) Can you mirror GKE Pod traffic? (Yes, via node or
+subnet scope, but Dataplane V2 and encryption affect visibility;
+verify.)</p>
+<h3
+id="g9-describe-the-google-cloud-route-types-and-how-a-route-is-selected-for-a-packet.">G9:
+Describe the Google Cloud route types and how a route is selected for a
+packet.</h3>
+<p><strong>Route types:</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Created by</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>System-generated</strong></td>
+<td>Google</td>
+<td>Subnet routes for each subnet range; default route
+<code>0.0.0.0/0</code> to the default internet gateway</td>
+</tr>
+<tr class="even">
+<td><strong>Custom static</strong></td>
+<td>You</td>
+<td>Next hop: instance, internal passthrough load balancer, VPN tunnel,
+default internet gateway, etc.</td>
+</tr>
+<tr class="odd">
+<td><strong>Custom dynamic</strong></td>
+<td>Cloud Router (BGP)</td>
+<td>Routes learned from on-premises or other clouds</td>
+</tr>
+<tr class="even">
+<td><strong>Peering</strong></td>
+<td>VPC Peering</td>
+<td>Peer subnet routes (and custom routes if exchanged)</td>
+</tr>
+<tr class="odd">
+<td><strong>Policy-based</strong></td>
+<td>You</td>
+<td>Match on source, destination and protocol, evaluated before other
+routes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Selection logic (simplified):</strong> 1.
+<strong>Policy-based routes</strong> are considered first, if any match.
+2. Among normal routes, the <strong>most specific destination (longest
+prefix match)</strong> wins. 3. For the same destination, subnet and
+peering subnet routes win over custom routes; custom routes compare
+<strong>priority</strong> (lower number wins, default static priority is
+1000; dynamic route priority comes from the BGP <strong>MED</strong>
+plus Cloud Router base priority and any inter-region cost). 4.
+Equal-priority routes lead to <strong>ECMP</strong>.</p>
+<p>Routes can be scoped with <strong>network tags</strong> (static
+routes only), so you can send only tagged VMs through an NVA.</p>
+<p><strong>Troubleshooting:</strong> Use the <strong>effective
+routes</strong> view for a VM NIC in the console,
+<code>gcloud compute routes list --filter="network:prod-vpc"</code>, and
+<strong>Connectivity Tests</strong> to see which route a probe uses.</p>
+<div class="accuracy">
+<p>The exact tie-break between static and dynamic routes with the same
+destination and priority is nuanced. Verify against the current "Routes
+overview" documentation before quoting it in an interview.</p>
+</div>
+<p><strong>Common mistakes:</strong> Deleting the default route and
+forgetting that Private Google Access also relies on a route to the
+default internet gateway for the Google API VIPs.</p>
+<p><strong>Follow-up questions:</strong> How do you force all egress
+through an NVA while still reaching Google APIs privately? How do
+peering custom route imports change selection?</p>
+<h3
+id="g10-explain-cloud-router-regional-versus-global-dynamic-routing-med-custom-advertisement-and-bfd.">G10:
+Explain Cloud Router, regional versus global dynamic routing, MED,
+custom advertisement and BFD.</h3>
+<p><strong>Cloud Router</strong> is a managed control-plane BGP speaker.
+It is not in the data path. It exchanges routes with HA VPN, Cloud
+Interconnect VLAN attachments and router appliances, and programs the
+VPC.</p>
+<p><strong>Dynamic routing mode (per VPC):</strong> -
+<strong>Regional</strong> (default): a Cloud Router only programs
+learned routes into subnets of <strong>its own region</strong>, and
+advertises only that region's subnets. - <strong>Global:</strong>
+learned routes are programmed in <strong>all regions</strong>, and the
+Cloud Router advertises subnets from all regions. Routes learned from a
+Cloud Router in a different region receive an <strong>inter-region
+cost</strong> added to the MED.</p>
+<p><strong>Advertisement modes:</strong> - <strong>Default:</strong>
+advertise subnet ranges according to the dynamic routing mode. -
+<strong>Custom:</strong> choose <code>ALL_SUBNETS</code> groups plus
+custom prefixes, for example the Google API VIPs
+<code>199.36.153.4/30</code> or <code>199.36.153.8/30</code>.</p>
+<p><strong>MED and priority:</strong> the <strong>base priority</strong>
+(default 100) on a BGP peer becomes the MED advertised to the peer. With
+global routing, MED = base priority + inter-region cost for routes from
+other regions. On-premises should prefer the lowest MED when selecting
+an exit.</p>
+<p><strong>BFD:</strong> Cloud Router supports <strong>Bidirectional
+Forwarding Detection</strong> for faster failover on Interconnect and HA
+VPN (verify supported attachment types in current docs).
+<strong>Graceful restart</strong> is on by default.</p>
+<pre><code>gcloud compute routers create r1 --network=prod-vpc --region=us-central1 --asn=64514 \
+  --advertisement-mode=custom --set-advertisement-groups=all_subnets \
+  --set-advertisement-ranges=199.36.153.4/30
+gcloud compute routers update-bgp-peer r1 --peer-name=bgp-tun0 --region=us-central1 \
+  --advertised-route-priority=200
+gcloud compute networks update prod-vpc --bgp-routing-mode=global</code></pre>
+<p><strong>Design considerations:</strong> Use two Cloud Routers per
+region for redundancy, set consistent ASNs on-premises, and watch
+learned-route quotas. For Partner Interconnect (Layer 2) the Google side
+uses <strong>ASN 16550</strong> on its BGP session to your router.</p>
+<p><strong>Follow-up questions:</strong> What happens to a learned route
+in a different region with regional routing mode? (It is not installed
+there.) How do you make inbound traffic prefer one VLAN attachment? (Set
+lower MED on that attachment and/or AS-path prepend from the on-premises
+side.)</p>
+<h3
+id="g11-what-are-policy-based-routes-in-google-cloud-and-when-are-they-used">G11:
+What are policy-based routes in Google Cloud and when are they
+used?</h3>
+<p><strong>Policy-based routes (PBR)</strong> let you steer traffic by
+<strong>source, destination and protocol</strong> instead of destination
+alone, and are evaluated <strong>before</strong> the normal routing
+table. The next hop is typically an <strong>internal passthrough Network
+Load Balancer</strong> fronting NVAs.</p>
+<pre><code>gcloud network-connectivity policy-based-routes create pbr-to-nva \
+  --network=projects/PROJECT/global/networks/prod-vpc \
+  --source-range=10.10.0.0/16 --destination-range=0.0.0.0/0 \
+  --ip-protocol=ALL --priority=1000 \
+  --next-hop-ilb-ip=10.0.0.10 --description=&quot;Send tenant egress via inspection&quot;</code></pre>
+<p><strong>Use cases:</strong> - Send only a subset of sources (a
+tenant, a Pod range, a tagged VM set) through an inspection appliance
+while others take the default path. - Steer traffic to Google APIs or a
+particular destination through a proxy while leaving other flows
+untouched. - Service insertion without overriding the default route.</p>
+<p><strong>Design considerations:</strong> Match fields and the
+<code>skip</code> action let you exempt traffic (health checks or the
+NVA itself) to avoid loops. PBR applies to VM-originated traffic and
+certain forwarded traffic; confirm behavior for traffic from VPN,
+Interconnect or peering in current docs.</p>
+<p><strong>Common mistakes:</strong> Forgetting to exempt the ILB's
+health check and NVA sources, creating routing loops; using PBR where a
+tag-scoped static route would suffice.</p>
+<p><strong>Follow-up questions:</strong> How do PBR and static routes
+with tags differ? (PBR can match on source and protocol, runs earlier,
+and is not limited to network tags.)</p>
+<h3
+id="g12-explain-shared-vpc-host-and-service-projects-iam-and-when-to-choose-it-over-vpc-peering.">G12:
+Explain Shared VPC: host and service projects, IAM, and when to choose
+it over VPC Peering.</h3>
+<p><strong>Answer:</strong> <strong>Shared VPC</strong> lets an
+organisation connect resources from multiple <strong>service
+projects</strong> to one VPC network that lives in a <strong>host
+project</strong>, using internal IPs from the shared subnets. Networking
+is centralised (host project, network team); workloads are decentralised
+(service projects, app teams, separate IAM and billing).</p>
+<p><strong>Mechanics:</strong> - A <strong>Shared VPC Admin</strong>
+(<code>roles/compute.xpnAdmin</code>, granted at organisation or folder)
+enables the host project and attaches service projects. - Service
+project users get
+<strong><code>roles/compute.networkUser</code></strong>, ideally on
+<strong>specific subnets</strong> rather than the whole host project, to
+control who can create VMs, GKE nodes or load balancers in which subnet.
+- A project can be a host or a service project, not both; a service
+project attaches to one host. - Firewall rules, routes, Cloud Router,
+Interconnect, Cloud NAT and DNS private zones are managed centrally in
+the host project.</p>
+<pre><code>gcloud compute shared-vpc enable HOST_PROJECT
+gcloud compute shared-vpc associated-projects add SERVICE_PROJECT --host-project=HOST_PROJECT
+gcloud projects add-iam-policy-binding HOST_PROJECT \
+  --member=&quot;group:team-a@example.com&quot; --role=&quot;roles/compute.networkUser&quot;</code></pre>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Need</th>
+<th>Prefer</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Central network and security control, one IP plan, many app
+teams</td>
+<td><strong>Shared VPC</strong></td>
+</tr>
+<tr class="even">
+<td>Two separately administered networks, different orgs, mostly
+point-to-point</td>
+<td><strong>VPC Peering</strong></td>
+</tr>
+<tr class="odd">
+<td>Many VPCs needing transitivity or central policy</td>
+<td><strong>Network Connectivity Center</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Best practices:</strong> One Shared VPC host per environment
+(prod, non-prod) is common; use org policy
+<code>constraints/compute.restrictSharedVpcSubnetworks</code> and
+<code>restrictSharedVpcHostProjects</code> to limit blast radius; GKE
+needs additional host-project roles (for example
+<code>roles/container.hostServiceAgentUser</code>).</p>
+<p><strong>Common mistakes:</strong> Granting <code>networkUser</code>
+at the host project level, letting any service project use any subnet;
+ignoring per-network quotas that are shared across all service
+projects.</p>
+<p><strong>Follow-up questions:</strong> How does Shared VPC interact
+with VPC-SC perimeters? How would you charge back network costs? (Labels
+and Billing export; Flow Logs/NAT data per project.)</p>
+<h3
+id="g13-what-are-the-limits-and-behaviors-of-vpc-network-peering-and-why-is-it-non-transitive">G13:
+What are the limits and behaviors of VPC Network Peering, and why is it
+non-transitive?</h3>
+<p><strong>VPC Network Peering</strong> connects two VPC networks (same
+or different projects/organisations) over Google's internal network with
+private IPs, no gateway, and no extra bandwidth cost beyond normal
+egress rules.</p>
+<p><strong>Key properties:</strong> - Both sides must create their half
+of the peering; it is active only when both exist. - <strong>Subnet
+ranges must not overlap</strong>, including ranges created later.
+Overlapping subnets block the peering or later subnet creation. - By
+default only <strong>subnet routes</strong> are exchanged. You can opt
+in to exchange <strong>custom static and dynamic routes</strong>
+(<code>--import-custom-routes</code>,
+<code>--export-custom-routes</code>) and subnet routes with public IPs.
+- <strong>Non-transitive:</strong> if A peers with B and B peers with C,
+A cannot reach C. Routes learned from a peer are not re-exported to
+other peers. This is also true for hybrid: on-premises reaching a spoke
+through a hub requires explicit custom route export from the hub (hub
+exports its dynamic routes to the spoke), and the reverse needs
+advertisement from the hub Cloud Router. - <strong>Firewalls, IAM and
+DNS are not shared.</strong> Each VPC enforces its own firewall rules;
+cross-VPC name resolution requires DNS peering zones. - Quotas: a
+maximum number of peerings per network (default is in the tens; verify)
+and a <strong>shared limit group</strong> for VM instances and internal
+forwarding rules across peered networks.</p>
+<pre><code>gcloud compute networks peerings create hub-to-spoke1 \
+  --network=hub-vpc --peer-network=spoke1-vpc \
+  --export-custom-routes --import-custom-routes</code></pre>
+<p><strong>Design considerations:</strong> Peering hub-and-spoke to
+share on-premises connectivity works for a modest number of spokes, but
+you cannot transit between spokes without an NVA or <strong>Network
+Connectivity Center</strong>. Peering also cannot be used for transit
+through another VPC's VPN.</p>
+<p><strong>Common mistakes:</strong> Assuming spokes can reach each
+other through the hub; forgetting that on-premises can only reach a
+peered VPC if the hub Cloud Router advertises the spoke range via custom
+advertisement.</p>
+<p><strong>Follow-up questions:</strong> When would you replace peering
+with NCC VPC spokes? What happens if a peered VPC adds an overlapping
+subnet? (The subnet creation fails or the peering is affected.)</p>
+<h3
+id="g14-what-is-network-connectivity-center-and-how-do-vpc-hybrid-and-router-appliance-spokes-work">G14:
+What is Network Connectivity Center, and how do VPC, hybrid and router
+appliance spokes work?</h3>
+<p><strong>Network Connectivity Center (NCC)</strong> is Google's
+hub-and-spoke connectivity service. A <strong>hub</strong> is a global
+control-plane resource; <strong>spokes</strong> attach network resources
+to it.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Spoke type</th>
+<th>Attaches</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>VPC spoke</strong></td>
+<td>A VPC network</td>
+<td>Full-mesh style VPC to VPC connectivity without peering limits;
+supports centrally managed topology</td>
+</tr>
+<tr class="even">
+<td><strong>Hybrid spoke</strong></td>
+<td>HA VPN tunnels or VLAN attachments</td>
+<td>Connect on-premises sites and use Google's backbone for
+<strong>site-to-site data transfer</strong> between locations</td>
+</tr>
+<tr class="odd">
+<td><strong>Router appliance spoke</strong></td>
+<td>VMs running BGP (SD-WAN or firewall NVAs)</td>
+<td>Dynamic routing between NVAs and the VPC through Cloud Router</td>
+</tr>
+<tr class="even">
+<td><strong>Producer VPC spoke</strong></td>
+<td>Service producer networks (private services access)</td>
+<td>Reach managed services across spokes</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How it differs from peering:</strong> NCC provides
+<strong>transitive connectivity between spokes</strong> through the
+hub's route exchange (mesh or star topology using groups, verify current
+topology options), automatic route propagation, and overlap checks.</p>
+<pre><code>gcloud network-connectivity hubs create core-hub --description=&quot;Global hub&quot;
+gcloud network-connectivity spokes linked-vpc-network create spoke-prod \
+  --hub=core-hub --vpc-network=projects/PROJECT/global/networks/prod-vpc \
+  --global</code></pre>
+<p><strong>Architecture perspective:</strong> Use NCC where you have
+many VPCs (per business unit) that need controlled any-to-any or
+hub-to-spoke reachability, or where you want branch offices to use
+Google's network as transit. For an SD-WAN vendor's virtual appliances
+in GCP, register them as <strong>router appliance spokes</strong> and
+peer them with Cloud Router.</p>
+<p><strong>Design considerations:</strong> Spoke-to-spoke traffic
+follows imported routes and your firewall policy still decides what is
+allowed; data transfer charges apply, particularly for site-to-site
+transfer between hybrid spokes. Verify the current limits for spokes per
+hub and route counts.</p>
+<p><strong>Follow-up questions:</strong> How does NCC compare to AWS
+Transit Gateway? (Similar goal, but NCC leverages the global VPC and
+does not provide per-attachment route tables in the same way; policy is
+by groups and firewall.) Can NCC replace an NVA for inspection? (No, it
+routes; it does not inspect.)</p>
+<h3
+id="g15-what-is-private-google-access-and-how-do-restricted.googleapis.com-and-private.googleapis.com-work-including-for-on-premises-hosts">G15:
+What is Private Google Access and how do restricted.googleapis.com and
+private.googleapis.com work, including for on-premises hosts?</h3>
+<p><strong>Private Google Access (PGA)</strong> is a
+<strong>per-subnet</strong> setting that lets VMs <strong>without
+external IPs</strong> reach Google APIs and services over Google's
+network. Traffic leaves the VM on the default route towards the default
+internet gateway but stays inside Google.</p>
+<p><strong>API VIPs:</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Domain</th>
+<th>VIP range</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>private.googleapis.com</code></td>
+<td><strong>199.36.153.8/30</strong></td>
+<td>Reach most Google APIs and services privately</td>
+</tr>
+<tr class="even">
+<td><code>restricted.googleapis.com</code></td>
+<td><strong>199.36.153.4/30</strong></td>
+<td>Reach only APIs supported by <strong>VPC Service Controls</strong>;
+blocks access to APIs outside the perimeter model</td>
+</tr>
+<tr class="odd">
+<td>Default <code>*.googleapis.com</code></td>
+<td>Public IPs</td>
+<td>Works with PGA when the subnet has PGA enabled</td>
+</tr>
+</tbody>
+</table>
+<p><strong>For VMs:</strong> enable PGA on the subnet, keep a route to
+the VIP (the default route works) and, to use the private VIPs, create a
+<strong>Cloud DNS private zone</strong> for <code>googleapis.com</code>
+with <code>CNAME *.googleapis.com. -&gt; private.googleapis.com.</code>
+(or <code>restricted.</code>) and A records for the VIP.</p>
+<p><strong>For on-premises hosts (PGA for on-premises):</strong> 1.
+Advertise the chosen VIP range from Cloud Router with <strong>custom
+route advertisement</strong> over VPN or Interconnect. 2. Resolve
+<code>*.googleapis.com</code> to that VIP on your on-premises DNS (CNAME
+to <code>restricted.googleapis.com</code> or
+<code>private.googleapis.com</code>). 3. Allow HTTPS egress to the VIP
+from the on-premises firewall.</p>
+<p><strong>Related options:</strong> <strong>Private Service Connect for
+Google APIs</strong> offers a consumer-specific internal IP endpoint
+that can be reached across VPC peering and hybrid links, and supports
+bundles aligned with VPC-SC; consider it when you need endpoint-level
+control or overlapping ranges.</p>
+<p><strong>Common mistakes:</strong> Enabling PGA but not creating the
+DNS override (traffic still resolves to public IPs); using
+<code>private.googleapis.com</code> when VPC-SC enforcement is required
+(it allows reaching APIs that bypass the perimeter model); forgetting
+<code>*.gcr.io</code>, <code>*.pkg.dev</code> and <code>*.run.app</code>
+need DNS entries too.</p>
+<p><strong>Follow-up questions:</strong> Does PGA allow reaching the
+Internet? (No.) Does Cloud NAT replace PGA for Google APIs? (No; PGA is
+cheaper and keeps traffic private.)</p>
+<h3
+id="g16-compare-private-service-connect-with-private-services-access-vpc-peering-to-producer-networks.-when-do-you-use-each">G16:
+Compare Private Service Connect with private services access (VPC
+peering to producer networks). When do you use each?</h3>
+<p><strong>Private Service Connect (PSC)</strong> exposes a
+<strong>service through an internal IP in the consumer VPC</strong>.
+<strong>Private services access (PSA)</strong> connects your VPC to a
+Google-managed or third-party <strong>producer VPC</strong> over
+<strong>VPC Peering</strong> using an allocated IP range (used by Cloud
+SQL private IP, Memorystore, Filestore, AlloyDB and similar).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>PSC</th>
+<th>PSA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mechanism</td>
+<td>Forwarding rule (endpoint) or NEG-backed load balancer, service
+attachment on the producer</td>
+<td>VPC Peering via <strong>Service Networking</strong> and an allocated
+range (for example /16 recommended for some services)</td>
+</tr>
+<tr class="even">
+<td>Directionality</td>
+<td>Consumer to producer; producer cannot reach back unless PSC
+interface is used</td>
+<td>Peered, subnet routes exchanged</td>
+</tr>
+<tr class="odd">
+<td>IP overlap</td>
+<td><strong>Handled</strong>: consumer chooses the endpoint IP; no range
+negotiation</td>
+<td>Requires a non-overlapping allocated range</td>
+</tr>
+<tr class="even">
+<td>Transitivity</td>
+<td>Reachable from peered/hybrid networks (endpoint IP is routable)</td>
+<td>Not transitive; on-premises needs custom route export and
+advertisement</td>
+</tr>
+<tr class="odd">
+<td>Scale</td>
+<td>Many producers per consumer, no peering limits</td>
+<td>Peering limits apply</td>
+</tr>
+<tr class="even">
+<td>Targets</td>
+<td>Google APIs, published services, SaaS, your own services</td>
+<td>Specific managed Google services</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Publishing your own service with PSC:</strong> producer
+creates a <strong>service attachment</strong> fronted by an internal
+load balancer and a <strong>PSC NAT subnet</strong> (purpose
+<code>PRIVATE_SERVICE_CONNECT</code>), choosing
+<strong>automatic</strong> or <strong>explicit (accept list by
+project)</strong> connection approval. Consumers create an endpoint
+pointing to the attachment URI.</p>
+<pre><code>gcloud compute forwarding-rules create psc-endpoint \
+  --region=us-central1 --network=prod-vpc --subnet=app-us \
+  --address=psc-ip --target-service-attachment=projects/PRODUCER/regions/us-central1/serviceAttachments/svc-attach</code></pre>
+<p><strong>Architecture perspective:</strong> Prefer PSC for new service
+exposure and SaaS integrations because of overlap tolerance and security
+(unidirectional, no network-wide reachability). PSA remains the way many
+Google managed databases get private IPs, though PSC support is
+expanding (verify per service).</p>
+<p><strong>Common mistakes:</strong> Allocating too small a PSA range,
+and forgetting to enable <code>--export-custom-routes</code> on the
+Service Networking peering so on-premises can reach managed
+services.</p>
+<p><strong>Follow-up questions:</strong> How does PSC handle source NAT?
+(Producer sees addresses from the NAT subnet; use PROXY protocol or PSC
+interface features if client identity is needed.) How do you let a
+producer initiate to consumers? (PSC interfaces.)</p>
+<h3
+id="g17-what-is-vpc-service-controls-and-how-do-perimeters-access-levels-and-ingressegress-rules-work">G17:
+What is VPC Service Controls and how do perimeters, access levels and
+ingress/egress rules work?</h3>
+<p><strong>VPC Service Controls (VPC-SC)</strong> adds a <strong>service
+perimeter</strong> around Google-managed services (Cloud Storage,
+BigQuery, Pub/Sub, and many more) to reduce <strong>data
+exfiltration</strong> through stolen credentials or misconfigured IAM.
+IAM answers "who may do it"; VPC-SC answers "from where, and to which
+resource boundary".</p>
+<p><strong>Concepts:</strong> - <strong>Perimeter:</strong> a set of
+projects (or VPC networks) and a list of <strong>restricted
+services</strong>. API calls that cross the perimeter boundary (inside
+to outside, outside to inside) are blocked unless allowed. -
+<strong>Access levels</strong> (Access Context Manager): conditions such
+as source IP ranges, device policy, or identity, used to allow requests
+from outside. - <strong>Ingress and egress rules:</strong> fine-grained
+allowances for specific identities, sources, services and methods,
+replacing legacy bridge perimeters in most designs. - <strong>Dry-run
+mode:</strong> logs what would be blocked without enforcing, essential
+during rollout. - <strong>VPC accessible services:</strong> limits which
+services a VM inside a perimeter can reach through the VPC network.</p>
+<p><strong>Network integration:</strong> VMs inside the perimeter should
+use <strong><code>restricted.googleapis.com</code>
+(199.36.153.4/30)</strong> so that only VPC-SC-supported APIs are
+reachable. Use <strong>private.googleapis.com (199.36.153.8/30)</strong>
+only where unrestricted access is intended.</p>
+<p><strong>Troubleshooting:</strong> Blocked calls return errors like
+"Request is prohibited by organization's policy" with a
+<code>vpcServiceControlsUniqueIdentifier</code>. Search <strong>Cloud
+Audit Logs</strong> (policy denied) for that identifier to see the
+violated rule, source, and service.</p>
+<p><strong>Design considerations:</strong> - Start with dry run for
+weeks, review denials, then enforce. - Cross-perimeter patterns (shared
+data lake, CI/CD, SaaS) need explicit ingress/egress rules. - Projects,
+not individual resources, are the boundary, so data layout decisions
+(project per sensitivity level) matter.</p>
+<p><strong>Common mistakes:</strong> Enforcing without allowing
+Google-managed service accounts (for example for logging sinks or Cloud
+Build), breaking pipelines; assuming VPC-SC replaces IAM.</p>
+<p><strong>Follow-up questions:</strong> How does VPC-SC relate to VPC
+firewall rules? (Independent layers: one at the API level, one at the
+packet level.) How do you let an on-premises job read a protected
+bucket? (Access level by IP or identity plus PGA for on-premises with
+the restricted VIP.)</p>
+<h3
+id="g18-walk-through-configuring-ha-vpn-to-an-on-premises-device-and-explain-the-99.99-sla-requirements.">G18:
+Walk through configuring HA VPN to an on-premises device, and explain
+the 99.99% SLA requirements.</h3>
+<p><strong>Answer:</strong> <strong>HA VPN</strong> is Google's IPsec
+VPN with two interfaces, each with its own regional external IP. It
+always uses <strong>dynamic BGP routing</strong> through Cloud Router
+and supports <strong>IKEv2</strong> only. For the <strong>99.99%
+availability SLA</strong>, you must build the documented redundant
+topology: two HA VPN interfaces connected to <strong>two interfaces on
+the peer</strong> (or to two peer devices), with tunnels on both
+interfaces and BGP sessions on each, and a peer configuration that meets
+the doc requirements. Single peer interface layouts get a lower SLA, so
+verify the supported topologies in current documentation.</p>
+<p><strong>Configuration (two peer interfaces):</strong></p>
+<pre><code>gcloud compute vpn-gateways create ha-gw --network=prod-vpc --region=us-central1
+
+gcloud compute external-vpn-gateways create peer-gw \
+  --interfaces 0=203.0.113.1,1=203.0.113.2
+
+gcloud compute routers create r1 --network=prod-vpc --region=us-central1 --asn=64514
+
+gcloud compute vpn-tunnels create tun0 --region=us-central1 --ike-version=2 \
+  --shared-secret=SECRET0 --router=r1 --vpn-gateway=ha-gw --interface=0 \
+  --peer-external-gateway=peer-gw --peer-external-gateway-interface=0
+gcloud compute vpn-tunnels create tun1 --region=us-central1 --ike-version=2 \
+  --shared-secret=SECRET1 --router=r1 --vpn-gateway=ha-gw --interface=1 \
+  --peer-external-gateway=peer-gw --peer-external-gateway-interface=1
+
+gcloud compute routers add-interface r1 --interface-name=if-tun0 \
+  --ip-address=169.254.0.1 --mask-length=30 --vpn-tunnel=tun0 --region=us-central1
+gcloud compute routers add-bgp-peer r1 --peer-name=bgp-tun0 --interface=if-tun0 \
+  --peer-ip-address=169.254.0.2 --peer-asn=65002 --region=us-central1
+# repeat add-interface/add-bgp-peer for tun1 with 169.254.1.1/30 and peer 169.254.1.2</code></pre>
+<p><strong>On-premises:</strong> match IKE/IPsec proposals (AES-GCM or
+AES-CBC with SHA2, DH group, PFS), use route-based tunnel interfaces
+with the link-local /30 addresses, run eBGP to the Cloud Router, and
+clamp TCP MSS.</p>
+<p><strong>Design considerations:</strong> Per-tunnel throughput is
+limited (documented at roughly <strong>3 Gbps per tunnel</strong>;
+verify current quota), so scale with <strong>more tunnels and
+ECMP</strong>. Use <strong>BGP active/active</strong> with equal MED, or
+active/passive by setting different advertised priorities. Classic VPN
+is being phased out for dynamic routing and is not recommended for new
+designs.</p>
+<p><strong>Common mistakes:</strong> Mismatched IKE lifetimes;
+asymmetric routing because on-premises prefers one tunnel while GCP uses
+ECMP; forgetting firewall rules for expected traffic (VPN does not
+bypass VPC firewall).</p>
+<p><strong>Follow-up questions:</strong> How do you encrypt Interconnect
+traffic with IPsec? (HA VPN over Cloud Interconnect.) What if the peer
+has only one public IP? (Lower SLA configurations apply.)</p>
+<h3
+id="g19-compare-cloud-interconnect-options-dedicated-partner-cross-cloud-and-the-99.9-and-99.99-topologies.">G19:
+Compare Cloud Interconnect options (Dedicated, Partner, Cross-Cloud) and
+the 99.9% and 99.99% topologies.</h3>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Capacity</th>
+<th>Who provides the circuit</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Dedicated Interconnect</strong></td>
+<td>10 Gbps or 100 Gbps circuits, bundled in LAGs</td>
+<td>You co-locate at a Google colocation facility</td>
+<td>Large, predictable bandwidth; you manage the physical
+cross-connect</td>
+</tr>
+<tr class="even">
+<td><strong>Partner Interconnect</strong></td>
+<td>VLAN attachments from <strong>50 Mbps up to 50 Gbps</strong></td>
+<td>Service provider</td>
+<td>No presence in a Google facility or smaller needs</td>
+</tr>
+<tr class="odd">
+<td><strong>Cross-Cloud Interconnect</strong></td>
+<td>10 or 100 Gbps</td>
+<td>Google-managed link to another cloud provider</td>
+<td>Private multi-cloud connectivity</td>
+</tr>
+</tbody>
+</table>
+<p><strong>VLAN attachments</strong> connect an Interconnect to a
+<strong>Cloud Router</strong> in a VPC and carry the <strong>BGP
+session</strong>. For Partner Interconnect, <strong>Layer 2</strong>
+partners let you run BGP directly to the Cloud Router (Google side ASN
+<strong>16550</strong>); with <strong>Layer 3</strong> partners the
+partner terminates BGP for you.</p>
+<p><strong>SLA topologies (always verify the current requirements in the
+docs):</strong> - <strong>99.9%:</strong> two Interconnect connections
+in the <strong>same metro</strong>, in different <strong>edge
+availability domains</strong>, with at least two VLAN attachments. -
+<strong>99.99%:</strong> <strong>four connections across two
+metros</strong> (two in each, in different edge availability domains),
+VLAN attachments to Cloud Routers in <strong>two regions</strong>, and
+<strong>global dynamic routing</strong> so traffic can shift between
+regions.</p>
+<p><strong>MTU:</strong> VLAN attachments support <strong>1440
+(default), 1460, 1500 and 8896</strong>; match on-premises
+interfaces.</p>
+<p><strong>Security:</strong> Traffic is not encrypted by default.
+Options: <strong>MACsec for Dedicated Interconnect</strong>, or
+<strong>HA VPN over Cloud Interconnect</strong> (IPsec within encrypted
+VLAN attachments) for compliance.</p>
+<p><strong>Design considerations:</strong> Place attachments to match
+where workloads live; use custom advertisement for Google API VIPs;
+capacity plan with ECMP across attachments (up to 8 attachments for ECMP
+per region/Cloud Router in practice; verify limit); plan LAG min-links
+to avoid partial capacity black-holing.</p>
+<p><strong>Common mistakes:</strong> Both circuits in the same edge
+availability domain (single maintenance domain), omitting global routing
+for the 99.99% design, and underestimating that Partner attachment
+bandwidth is a rate limit.</p>
+<p><strong>Follow-up questions:</strong> How does Cross-Cloud
+Interconnect differ from a colocation cross-connect to AWS? (Google
+provisions the link end to end.) What monitoring exists? (Interconnect
+metrics, light levels, BGP status in Cloud Monitoring.)</p>
+<h3
+id="g20-how-do-you-design-bgp-over-hybrid-links-for-failover-and-to-avoid-asymmetric-routing-with-stateful-firewalls">G20:
+How do you design BGP over hybrid links for failover and to avoid
+asymmetric routing with stateful firewalls?</h3>
+<p><strong>Answer:</strong> Control <strong>both directions</strong>
+deliberately. Traffic from GCP to on-premises is decided by the VPC's
+chosen dynamic route (lowest MED/priority after inter-region cost).
+Traffic from on-premises to GCP is decided by your routers using the
+MED, AS path and local preference of routes <strong>advertised by Cloud
+Router</strong>.</p>
+<p><strong>Steering GCP to on-premises:</strong> - Set on-premises
+<strong>MED</strong> on advertised prefixes; GCP selects the lowest.
+Cloud Router converts the learned MED into route priority. - Use
+different <strong>base priority</strong> values on Cloud Router BGP
+peers to prefer one attachment for outbound routes advertised
+<strong>to</strong> on-premises.</p>
+<p><strong>Steering on-premises to GCP:</strong> - Set
+<strong>advertised route priority</strong> (MED) lower on the preferred
+VLAN attachment or tunnel. - Add <strong>AS-path prepending</strong> at
+the on-premises side or custom advertisements as needed. Cloud Router
+supports MED but not arbitrary AS-path prepend on advertised routes
+(verify current features).</p>
+<p><strong>Active/active with stateful firewalls:</strong> Use ECMP only
+if both paths traverse the same stateful device or you can accept
+session sync; otherwise use <strong>active/standby</strong> by MED so a
+given flow is symmetric. Regional versus global dynamic routing changes
+which Cloud Router in which region wins, which can cause
+<strong>cross-region asymmetry</strong> if both regions advertise the
+same prefix with equal metrics.</p>
+<p><strong>Failover time:</strong> Rely on <strong>BFD</strong> and
+graceful-restart timers; tune hold timers. HA VPN and Interconnect
+failover are bounded by BGP convergence, typically seconds with BFD,
+tens of seconds without (verify settings).</p>
+<p><strong>Scenario:</strong> Two regions, two metros, global VPC.
+Prefix 10.20.0.0/16 lives in us-east. Advertise from the us-east Cloud
+Router with a better MED than the us-west Cloud Router, so on-premises
+prefers us-east for that prefix and uses us-west only as backup.</p>
+<p><strong>Common mistakes:</strong> Equal MED on both regions with a
+stateful on-premises firewall; advertising summary routes from a region
+that does not host the subnets.</p>
+<p><strong>Follow-up questions:</strong> How do you test failover
+safely? (Withdraw an attachment's BGP session, or use a maintenance
+window and compare Flow Logs.)</p>
+<h3
+id="g21-an-ha-vpn-tunnel-shows-established-but-the-bgp-session-is-down-or-no-routes-are-learned.-how-do-you-troubleshoot-it">G21:
+An HA VPN tunnel shows ESTABLISHED but the BGP session is down or no
+routes are learned. How do you troubleshoot it?</h3>
+<p><strong>Answer:</strong> IPsec being up only proves phase 1/2. BGP
+needs reachability between the <strong>link-local /30 addresses</strong>
+inside the tunnel and compatible BGP parameters.</p>
+<p><strong>Checklist:</strong> 1. <strong>Cloud Router status:</strong>
+<code>gcloud compute routers get-status r1 --region=us-central1</code>
+shows BGP session state, learned routes, and advertised routes. 2.
+<strong>Addresses and ASNs:</strong> the Cloud Router interface IP and
+the peer IP must be in the same /30 (169.254.x.x), peer ASN must match
+what the on-premises device uses, and the Cloud Router ASN must match
+what the on-premises side expects. 3. <strong>On-premises routing to the
+peer IP:</strong> the tunnel interface must carry the /30; a firewall or
+ACL may block <strong>TCP 179</strong> to or from the link-local
+address. 4. <strong>Authentication and timers:</strong> MD5 settings
+must match; check hold timer compatibility and BFD configuration on one
+side only. 5. <strong>Multihop:</strong> not required for link-local
+peers; do not enable ebgp-multihop unless the design demands it. 6.
+<strong>Policy:</strong> an on-premises route-map might filter all
+prefixes; Cloud Router custom advertisements might not include expected
+ranges. 7. <strong>Routes learned but traffic fails:</strong> check
+<strong>VPC firewall rules</strong>, the dynamic routing mode (regional
+vs global), route priority conflicts, MSS/MTU, and the on-premises
+return path.</p>
+<pre><code>gcloud compute vpn-tunnels describe tun0 --region=us-central1 --format=&quot;value(status,detailedStatus)&quot;
+gcloud compute routers get-status r1 --region=us-central1 --format=&quot;yaml(result.bgpPeerStatus)&quot;</code></pre>
+<p><strong>Logs:</strong> Cloud Logging for VPN gateway and Cloud Router
+events show IKE negotiation errors and BGP state changes. Compare IKE
+proposals if the tunnel flaps.</p>
+<div class="update">
+<p>Use <strong>Network Intelligence Center Connectivity Tests</strong>
+to validate VPC-side reachability once routes are learned, and Cloud
+Monitoring metrics (<code>vpn.googleapis.com</code> and
+<code>router.googleapis.com</code>) for session uptime and received
+routes.</p>
+</div>
+<p><strong>Follow-up questions:</strong> Why might routes be learned in
+one region but not another? (Regional dynamic routing mode.) How can
+both tunnels be up but only one carry traffic? (MED/priority differences
+or ECMP disabled by policy.)</p>
+<h3
+id="g22-give-a-taxonomy-of-google-cloud-load-balancers-and-explain-how-you-choose-between-them.">G22:
+Give a taxonomy of Google Cloud load balancers and explain how you
+choose between them.</h3>
+<p><strong>Answer:</strong> Google Cloud load balancers are classified
+on four axes: <strong>external or internal</strong>, <strong>Layer 7
+(Application) or Layer 4 (Network)</strong>, <strong>proxy or
+passthrough</strong>, and <strong>global or regional</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Load balancer</th>
+<th>Layer / mode</th>
+<th>Scope</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Global external Application LB</td>
+<td>L7 proxy (HTTP/S/2/3)</td>
+<td>Global, anycast IP (Premium Tier)</td>
+<td>Public web/API, multi-region, Cloud CDN, Cloud Armor</td>
+</tr>
+<tr class="even">
+<td>Regional external Application LB</td>
+<td>L7 proxy (Envoy)</td>
+<td>Regional</td>
+<td>Public web with regional data-residency needs, Standard Tier</td>
+</tr>
+<tr class="odd">
+<td>Classic Application LB</td>
+<td>L7 proxy (GFE)</td>
+<td>Global (Premium) or regional-like (Standard)</td>
+<td>Legacy; migrate to the global external Application LB</td>
+</tr>
+<tr class="even">
+<td>Cross-region internal Application LB</td>
+<td>L7 proxy (Envoy)</td>
+<td>Multi-region, internal</td>
+<td>Internal microservices with cross-region failover</td>
+</tr>
+<tr class="odd">
+<td>Regional internal Application LB</td>
+<td>L7 proxy (Envoy)</td>
+<td>Regional, internal</td>
+<td>Internal web/API behind RFC 1918 VIP</td>
+</tr>
+<tr class="even">
+<td>External proxy Network LB</td>
+<td>L4 TCP proxy (TLS optional)</td>
+<td>Global or regional</td>
+<td>Non-HTTP TCP such as SMTP, custom TLS, with global reach</td>
+</tr>
+<tr class="odd">
+<td>Internal proxy Network LB</td>
+<td>L4 TCP proxy</td>
+<td>Regional/cross-region, internal</td>
+<td>Internal TCP services needing proxy behavior</td>
+</tr>
+<tr class="even">
+<td>External passthrough Network LB</td>
+<td>L4 passthrough, preserves client IP</td>
+<td>Regional</td>
+<td>UDP/TCP/ESP/ICMP, gaming, VoIP, appliances</td>
+</tr>
+<tr class="odd">
+<td>Internal passthrough Network LB</td>
+<td>L4 passthrough</td>
+<td>Regional, internal</td>
+<td>NVA next hop, internal TCP/UDP, any-protocol VIP</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Selection logic:</strong> 1. Is the client on the internet or
+inside the VPC (or on-premises via hybrid)? 2. Do you need HTTP-aware
+features (URL maps, header routing, Cloud Armor, CDN, IAP)? Choose
+<strong>Application</strong>. 3. Do you need to preserve the
+<strong>client source IP</strong>, UDP, or non-TCP protocols? Choose
+<strong>passthrough</strong>. 4. Do you need a <strong>single anycast
+IP</strong> across regions? Choose <strong>global external</strong>. 5.
+Do you need a <strong>regional</strong> footprint for compliance or
+Standard Tier cost? Choose a <strong>regional</strong> variant.</p>
+<p><strong>Common mistakes:</strong> choosing a proxy LB for a workload
+that requires the original client IP at the backend; forgetting the
+<strong>proxy-only subnet</strong> for regional Envoy-based LBs; using a
+classic LB for new builds.</p>
+<p><strong>Follow-up questions:</strong> How do you migrate from a
+classic to the global external Application LB with no downtime? (Create
+the new LB in parallel, validate with a temporary IP and test hostnames,
+then shift DNS with a low TTL.)</p>
+<h3
+id="g23-walk-through-the-components-of-a-global-external-application-load-balancer-and-how-a-request-flows-through-them.">G23:
+Walk through the components of a global external Application Load
+Balancer and how a request flows through them.</h3>
+<p><strong>Answer:</strong> A global external Application LB is a set of
+linked objects, not a single appliance. The data path is: <strong>client
+→ forwarding rule (anycast VIP) → target HTTP(S) proxy → URL map →
+backend service (or backend bucket) → backend (instance group or NEG) →
+VM/container/serverless</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Object</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Forwarding rule</td>
+<td>Holds the VIP, protocol and port (80/443). Premium Tier gives one
+global anycast IP.</td>
+</tr>
+<tr class="even">
+<td>Target proxy</td>
+<td>Terminates the client connection; attaches <strong>SSL
+certificates</strong> and an <strong>SSL policy</strong> (minimum TLS
+version, cipher profile).</td>
+</tr>
+<tr class="odd">
+<td>URL map</td>
+<td>Host and path based routing, redirects, rewrites, header actions,
+weighted traffic splitting.</td>
+</tr>
+<tr class="even">
+<td>Backend service</td>
+<td>Protocol, health check, balancing mode, session affinity, timeouts,
+Cloud CDN, Cloud Armor, IAP.</td>
+</tr>
+<tr class="odd">
+<td>Backend</td>
+<td>Managed instance group, zonal/serverless/internet/hybrid NEG.</td>
+</tr>
+<tr class="even">
+<td>Health check</td>
+<td>Decides which backends receive traffic.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> TLS terminates at
+<strong>Google Front Ends</strong> at the edge nearest to the client,
+then traffic rides Google's backbone to the closest healthy backend with
+capacity. Because the VIP is anycast, there is no DNS-based regional
+steering, and failover between regions is automatic as health and
+capacity change.</p>
+<pre><code>gcloud compute backend-services create web-be --global --protocol=HTTP \
+  --health-checks=web-hc --load-balancing-scheme=EXTERNAL_MANAGED
+gcloud compute url-maps create web-map --default-service=web-be
+gcloud compute target-https-proxies create web-proxy \
+  --url-map=web-map --ssl-certificates=web-cert
+gcloud compute forwarding-rules create web-fr --global \
+  --load-balancing-scheme=EXTERNAL_MANAGED --target-https-proxy=web-proxy --ports=443</code></pre>
+<p><strong>Troubleshooting:</strong> 502 usually means no healthy
+backend or a backend closing connections early; 503 means no healthy
+backend or capacity exhausted; check <strong>backend service
+timeout</strong> (default 30 seconds) for long uploads and
+WebSockets.</p>
+<p><strong>Follow-up questions:</strong> Where is the client IP visible?
+(In the <code>X-Forwarded-For</code> header and the LB logs, not as the
+packet source.)</p>
+<h3
+id="g24-explain-premium-versus-standard-network-service-tiers-and-how-they-change-the-design.">G24:
+Explain Premium versus Standard Network Service Tiers and how they
+change the design.</h3>
+<p><strong>Answer:</strong> <strong>Premium Tier</strong> carries
+traffic on Google's global backbone for as much of the path as possible
+(entering and leaving Google's network at the edge point closest to the
+user). <strong>Standard Tier</strong> hands traffic to the public
+internet near the region of the resource, so it behaves like
+conventional regional egress and ingress.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Premium</th>
+<th>Standard</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Path</td>
+<td>Google backbone, nearest edge</td>
+<td>Public internet to the region</td>
+</tr>
+<tr class="even">
+<td>External IP scope</td>
+<td>Global or regional</td>
+<td>Regional only</td>
+</tr>
+<tr class="odd">
+<td>Global external Application LB</td>
+<td>Supported</td>
+<td>Not supported (the regional external LB is the Standard Tier
+option)</td>
+</tr>
+<tr class="even">
+<td>Cost</td>
+<td>Higher egress</td>
+<td>Lower egress</td>
+</tr>
+<tr class="odd">
+<td>Latency/consistency</td>
+<td>Better, more predictable</td>
+<td>Varies with ISP</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design considerations:</strong> - Choose the tier <strong>per
+resource</strong> (IP address, VM, LB). You can mix tiers in one
+project. - For latency-sensitive global users, use Premium with the
+global external Application LB. - For cost-sensitive regional workloads
+(batch egress, regional-only audience), Standard saves money, but lose
+anycast and cross-region failover at the VIP. - Set the project
+<strong>default tier</strong> and use an organization policy if you need
+to enforce it.</p>
+<div class="accuracy">
+<p>Tier feature availability varies by load balancer type. Verify the
+current matrix in Google Cloud documentation before committing to
+Standard Tier for a given LB.</p>
+</div>
+<p><strong>Follow-up questions:</strong> How does tier choice affect
+Cloud CDN and Cloud Armor? (The global external Application LB, which
+requires Premium, is where the richest CDN and Armor features
+apply.)</p>
+<h3
+id="g25-what-are-network-endpoint-groups-negs-and-which-types-exist">G25:
+What are Network Endpoint Groups (NEGs), and which types exist?</h3>
+<p><strong>Answer:</strong> A <strong>NEG</strong> is a configuration
+object that points a load balancer at endpoints directly (IP:port or a
+managed service), instead of at a VM instance group. NEGs let the LB
+balance to containers, serverless services, on-premises hosts and
+internet endpoints.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>NEG type</th>
+<th>Endpoints</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Zonal NEG</strong> (GCE_VM_IP_PORT)</td>
+<td>VM IP:port or Pod IP:port</td>
+<td>Container-native load balancing in GKE; multiple ports per VM</td>
+</tr>
+<tr class="even">
+<td><strong>Serverless NEG</strong></td>
+<td>Cloud Run, Cloud Functions, App Engine</td>
+<td>Put serverless behind a global LB with Armor/CDN</td>
+</tr>
+<tr class="odd">
+<td><strong>Internet NEG</strong></td>
+<td>Public FQDN or IP:port</td>
+<td>Hybrid or multi-cloud origin, SaaS origin behind Cloud CDN</td>
+</tr>
+<tr class="even">
+<td><strong>Hybrid connectivity NEG</strong></td>
+<td>On-premises or other-cloud IP:port reachable over
+VPN/Interconnect</td>
+<td>Fronting on-premises apps with a Google LB</td>
+</tr>
+<tr class="odd">
+<td><strong>Private Service Connect NEG</strong></td>
+<td>Published service or Google API</td>
+<td>Reach a producer service or regional Google API</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> Container-native load
+balancing in GKE removes the extra kube-proxy hop. The LB sends traffic
+straight to the <strong>Pod IP</strong>, preserves client information
+better and gives accurate health checks per Pod.</p>
+<p><strong>Troubleshooting:</strong> For hybrid NEGs, the <strong>health
+check probes and proxy-only subnet</strong> must be able to reach the
+endpoint through the hybrid path and the firewall must allow them;
+on-premises must have a route back to the proxy-only subnet range.</p>
+<p><strong>Common mistakes:</strong> forgetting that a hybrid NEG
+endpoint must be an IP:port reachable from the LB's source range;
+assuming internet NEGs bypass Cloud Armor (they do not, policies apply
+to the backend service).</p>
+<p><strong>Follow-up questions:</strong> Why use NEGs rather than
+instance groups for GKE? (Pod-level balancing, fewer hops, faster
+readiness-driven draining.)</p>
+<h3
+id="g26-how-do-health-checks-probe-source-ranges-and-proxy-only-subnets-interact-with-firewall-rules">G26:
+How do health checks, probe source ranges and proxy-only subnets
+interact with firewall rules?</h3>
+<p><strong>Answer:</strong> Load balancer data and health-check traffic
+come from <strong>Google-managed source ranges</strong>, so the VPC
+firewall must allow them or backends will look unhealthy even though the
+application is fine.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Traffic</th>
+<th>Source range to allow</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Health check probes (most LB types)</td>
+<td><strong>130.211.0.0/22</strong> and
+<strong>35.191.0.0/16</strong></td>
+</tr>
+<tr class="even">
+<td>Regional Envoy-based LB data traffic to backends</td>
+<td>The <strong>proxy-only subnet</strong> range</td>
+</tr>
+<tr class="odd">
+<td>Identity-Aware Proxy TCP forwarding</td>
+<td>35.235.240.0/20</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Proxy-only subnet:</strong> Regional external Application,
+regional internal Application and internal proxy Network LBs run Envoy
+proxies in a dedicated subnet with purpose
+<code>REGIONAL_MANAGED_PROXY</code>. You create one <strong>per region
+per VPC</strong> and size it for expected load (a /23 is a common
+starting point).</p>
+<pre><code>gcloud compute networks subnets create proxy-only-us-central1 \
+  --network=prod-vpc --region=us-central1 \
+  --purpose=REGIONAL_MANAGED_PROXY --role=ACTIVE --range=10.129.0.0/23
+
+gcloud compute firewall-rules create allow-lb-hc \
+  --network=prod-vpc --direction=INGRESS --action=allow \
+  --rules=tcp:80,tcp:443 --source-ranges=130.211.0.0/22,35.191.0.0/16 \
+  --target-tags=web</code></pre>
+<p><strong>Troubleshooting:</strong> If backends show UNHEALTHY, (1)
+check the firewall for the probe ranges, (2) check that the
+<strong>health check port and path</strong> match the app, (3) check a
+host-based firewall such as iptables, (4) check that the app returns the
+expected status code, (5) look at health check logs.</p>
+<div class="accuracy">
+<p>External passthrough Network Load Balancers using legacy target pools
+use legacy HTTP health checks from additional ranges (209.85.152.0/22
+and 209.85.204.0/22 alongside 35.191.0.0/16). Verify the ranges for your
+specific LB type in current documentation.</p>
+</div>
+<p><strong>Follow-up questions:</strong> Why can a hybrid NEG look
+unhealthy only from one region? (The probes or proxy subnet in that
+region have no route or firewall path to the on-premises endpoint.)</p>
+<h3
+id="g27-explain-backend-service-balancing-modes-session-affinity-connection-draining-and-failover-behavior.">G27:
+Explain backend service balancing modes, session affinity, connection
+draining and failover behavior.</h3>
+<p><strong>Answer:</strong> A backend service decides <strong>how
+much</strong> traffic each backend gets (balancing mode and capacity),
+<strong>which</strong> backend a client sticks to (affinity), and
+<strong>how gracefully</strong> backends leave (draining and
+failover).</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Options and behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Balancing mode</strong></td>
+<td><strong>UTILIZATION</strong> (CPU, for instance groups),
+<strong>RATE</strong> (requests per second per instance or group),
+<strong>CONNECTION</strong> (concurrent connections for
+TCP/SSL/passthrough). The mode defines the target that, when exceeded,
+spills traffic to the next-nearest backend.</td>
+</tr>
+<tr class="even">
+<td><strong>Capacity scaler</strong></td>
+<td>A 0.0 to 1.0 multiplier; 0 drains a backend without removing
+it.</td>
+</tr>
+<tr class="odd">
+<td><strong>Session affinity</strong></td>
+<td>NONE, CLIENT_IP, GENERATED_COOKIE, HEADER_FIELD, HTTP_COOKIE (varies
+by LB type). Affinity is best-effort: it breaks when backends change or
+become unhealthy.</td>
+</tr>
+<tr class="even">
+<td><strong>Connection draining</strong></td>
+<td>Lets in-flight requests finish for a timeout (up to 3600 seconds)
+when a backend is removed or fails health checks.</td>
+</tr>
+<tr class="odd">
+<td><strong>Failover</strong> (passthrough LBs)</td>
+<td>Active and backup backends with a <strong>failover ratio</strong>
+and option to drop traffic when all are unhealthy.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Behavior for global LBs:</strong> requests go to the closest
+region with capacity; when it is full or unhealthy, they overflow to the
+next-closest region. <strong>Capacity</strong> is therefore a design
+lever: set it realistically so overflow happens predictably and does not
+melt a single region.</p>
+<p><strong>Best practices:</strong> use <strong>RATE</strong> for HTTP
+microservices, <strong>CONNECTION</strong> for long-lived sockets, avoid
+cookie affinity unless the app needs it, always set a draining timeout
+that exceeds your longest request, and test region failover with the
+capacity scaler.</p>
+<p><strong>Common mistakes:</strong> relying on affinity to hold state;
+leaving draining at 0 so deployments drop requests; setting max capacity
+so high that a region never spills over.</p>
+<p><strong>Follow-up questions:</strong> How would you do a blue/green
+rollout on a global LB? (Weighted traffic splitting in the URL map, or
+backend service capacity scaler shifting.)</p>
+<h3
+id="g28-how-do-you-use-an-internal-passthrough-network-load-balancer-as-a-next-hop-to-insert-network-virtual-appliances-nvas">G28:
+How do you use an internal passthrough Network Load Balancer as a next
+hop to insert network virtual appliances (NVAs)?</h3>
+<p><strong>Answer:</strong> A static route can use an <strong>internal
+passthrough Network LB forwarding rule</strong> as its next hop. Packets
+matching the route are delivered to a healthy NVA behind the LB, which
+gives you <strong>scale-out and high availability</strong> for
+firewalls, IPS or SD-WAN virtual appliances without relying on the
+missing L2 failover features (see G3).</p>
+<p><strong>Architecture perspective:</strong> - Each NVA needs at least
+two NICs (inside and outside) in different VPC networks, or a single-NIC
+design with careful routing. - The LB uses <strong>all ports</strong>
+and the L3_DEFAULT protocol so any traffic can transit. - The NVA must
+have <strong>IP forwarding</strong> enabled (<code>canIpForward</code>)
+and must handle the traffic as a router. - The LB health check should
+test the appliance's real forwarding state, not just that the VM is
+up.</p>
+<pre><code>gcloud compute routes create via-nva \
+  --network=spoke-vpc --destination-range=0.0.0.0/0 \
+  --next-hop-ilb=nva-ilb-fr --next-hop-ilb-region=us-central1 \
+  --priority=800</code></pre>
+<p><strong>Design considerations:</strong> - <strong>Symmetry:</strong>
+a stateful NVA must see both directions of a flow. Use an ILB on each
+side (inside and outside) with the same session affinity and hashing so
+forward and return packets land on the same NVA, or use a single-NVA
+active/standby design (verify the symmetric hashing guidance in current
+documentation). - <strong>Source NAT</strong> on the NVA is a simpler
+but less transparent fix. - Tag-scoped routes or <strong>policy-based
+routes</strong> can steer only selected subnets. - Exempt the
+<strong>health check source ranges</strong> and NVA management traffic
+from the steering route to avoid loops.</p>
+<p><strong>Common mistakes:</strong> a health check that passes while
+the NVA data path is broken; forgetting that the route only applies in
+the VPC where it is created (peered VPC routes need explicit export of
+custom routes).</p>
+<p><strong>Follow-up questions:</strong> How do you scale NVAs
+horizontally while keeping flow symmetry? (Managed instance group behind
+both ILBs with consistent hashing and a common session affinity.)</p>
+<h3
+id="g29-how-do-cloud-armor-security-policies-work-and-how-would-you-design-a-policy-for-a-public-application">G29:
+How do Cloud Armor security policies work, and how would you design a
+policy for a public application?</h3>
+<p><strong>Answer:</strong> <strong>Cloud Armor</strong> is Google's
+edge <strong>WAF and DDoS</strong> service. You attach a
+<strong>security policy</strong> (an ordered list of rules) to a backend
+service (and, for edge policies, to backend buckets or Cloud CDN
+origins). It evaluates traffic at the Google edge before it reaches your
+backends.</p>
+<p><strong>Capabilities:</strong> - <strong>IP and geo rules:</strong>
+allow or deny by CIDR, named IP lists or region code. -
+<strong>Preconfigured WAF rules:</strong> OWASP ModSecurity Core Rule
+Set signatures (SQL injection, XSS, local/remote file inclusion,
+protocol attacks) with a tunable <strong>sensitivity level</strong>. -
+<strong>Custom rules:</strong> the Common Expression Language (CEL) over
+headers, paths, query strings and request attributes. - <strong>Rate
+limiting:</strong> throttle or temporarily ban clients exceeding a
+threshold, keyed by IP, header or other attributes. - <strong>Bot
+management:</strong> reCAPTCHA Enterprise integration for challenges. -
+<strong>Adaptive Protection:</strong> ML-based detection of Layer 7 DDoS
+patterns with suggested rules. - <strong>Preview mode:</strong> log a
+rule's effect without enforcing it.</p>
+<pre><code>gcloud compute security-policies create app-policy
+gcloud compute security-policies rules create 1000 --security-policy=app-policy \
+  --expression=&quot;evaluatePreconfiguredWaf(&#39;sqli-v33-stable&#39;, {&#39;sensitivity&#39;: 1})&quot; \
+  --action=deny-403 --preview
+gcloud compute backend-services update web-be --global --security-policy=app-policy</code></pre>
+<p><strong>Best practices:</strong> start every new rule in
+<strong>preview</strong>, review logs in Cloud Logging for false
+positives, then enforce; keep a low-priority <strong>default
+allow</strong> or default deny deliberately; lock origin access so
+clients cannot bypass the LB (allow only the LB and probe ranges, and
+consider a secret header); combine with <strong>Cloud CDN</strong> to
+absorb volumetric load.</p>
+<p><strong>Common mistakes:</strong> enabling WAF rules at high
+sensitivity with no tuning; assuming Armor protects traffic that reaches
+VM external IPs directly; forgetting that policy rules are evaluated in
+priority order and the first match wins.</p>
+<p><strong>Follow-up questions:</strong> How do you handle a false
+positive on one URL? (Add a higher-priority allow rule for that path, or
+exclude the specific signature ID.)</p>
+<h3
+id="g30-how-does-cloud-cdn-work-with-a-global-external-application-lb-and-how-do-you-control-caching">G30:
+How does Cloud CDN work with a global external Application LB, and how
+do you control caching?</h3>
+<p><strong>Answer:</strong> <strong>Cloud CDN</strong> is enabled on a
+<strong>backend service or backend bucket</strong> behind a global
+external Application LB. Responses are cached at Google edge locations
+and served from cache on later requests, reducing origin load and
+latency.</p>
+<p><strong>Controls:</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Control</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Cache mode</strong></td>
+<td><code>CACHE_ALL_STATIC</code> (cache common static content types),
+<code>USE_ORIGIN_HEADERS</code> (honor
+<code>Cache-Control</code>/<code>Expires</code>),
+<code>FORCE_CACHE_ALL</code> (cache everything successful, use
+carefully)</td>
+</tr>
+<tr class="even">
+<td><strong>TTLs</strong></td>
+<td>Default, min, max and client TTL override</td>
+</tr>
+<tr class="odd">
+<td><strong>Cache key policy</strong></td>
+<td>Which parts of the URL, host, protocol and headers form the key;
+smaller keys raise hit ratio</td>
+</tr>
+<tr class="even">
+<td><strong>Signed URLs/cookies</strong></td>
+<td>Restrict access to cached private content</td>
+</tr>
+<tr class="odd">
+<td><strong>Negative caching and serve-while-stale</strong></td>
+<td>Cache errors briefly; serve stale content during origin trouble</td>
+</tr>
+<tr class="even">
+<td><strong>Invalidation</strong></td>
+<td>Remove cached content by path</td>
+</tr>
+</tbody>
+</table>
+<pre><code>gcloud compute backend-services update web-be --global --enable-cdn \
+  --cache-mode=CACHE_ALL_STATIC --default-ttl=3600
+gcloud compute url-maps invalidate-cdn-cache web-map --path=&quot;/static/*&quot;</code></pre>
+<p><strong>Troubleshooting:</strong> low hit ratio is usually caused by
+cache keys that include volatile query strings or headers,
+<code>Cache-Control: private</code> or <code>no-store</code> from the
+origin, or <code>Set-Cookie</code> on cacheable responses. Check
+<strong>LB logs</strong> for <code>cacheHit</code> and
+<code>cacheLookup</code> fields.</p>
+<p><strong>Common mistakes:</strong> <code>FORCE_CACHE_ALL</code> on
+personalized pages (data leakage between users); relying on invalidation
+as the normal deploy mechanism instead of versioned asset names.</p>
+<p><strong>Follow-up questions:</strong> How would you front an
+on-premises origin with Cloud CDN? (Internet NEG or hybrid NEG as the
+backend with the CDN enabled.)</p>
+<h3
+id="g31-explain-cloud-dns-zone-types-dns-policies-and-the-order-in-which-a-vm-resolves-a-name.">G31:
+Explain Cloud DNS zone types, DNS policies and the order in which a VM
+resolves a name.</h3>
+<p><strong>Answer:</strong> <strong>Cloud DNS</strong> is a managed
+authoritative DNS service plus the resolver service every VM uses
+through the metadata server address
+<strong>169.254.169.254</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Zone / feature</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Public zone</strong></td>
+<td>Authoritative records visible on the internet; supports
+<strong>DNSSEC</strong>.</td>
+</tr>
+<tr class="even">
+<td><strong>Private zone</strong></td>
+<td>Records visible only to the VPC networks you attach (split-horizon
+for <code>corp.example.com</code>).</td>
+</tr>
+<tr class="odd">
+<td><strong>Forwarding zone</strong></td>
+<td>Sends queries for a domain to <strong>target name servers</strong>
+(on-premises or other cloud).</td>
+</tr>
+<tr class="even">
+<td><strong>Peering zone</strong></td>
+<td>Hands resolution of a domain to <strong>another VPC's</strong> DNS
+context (hub-and-spoke DNS).</td>
+</tr>
+<tr class="odd">
+<td><strong>Reverse lookup zone</strong></td>
+<td>PTR records for private ranges.</td>
+</tr>
+<tr class="even">
+<td><strong>Response policy zone / rules</strong></td>
+<td>Override or block specific names inside the VPC (internal RPZ-style
+control).</td>
+</tr>
+<tr class="odd">
+<td><strong>DNS server policy</strong></td>
+<td>Network-level settings: enable <strong>inbound forwarding</strong>
+(a resolver IP on-premises can query) and set <strong>alternative name
+servers</strong> (outbound to a custom resolver for all queries).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Resolution order for a VM (simplified):</strong> (1) a
+<strong>response policy</strong> match; (2) the <strong>most specific
+private, forwarding or peering zone</strong> authorized for that VPC
+(longest suffix match); (3) if the network has an <strong>alternative
+name server</strong> policy, all other queries go there; (4) otherwise
+Google's public resolution, including <code>*.internal</code> names for
+Compute Engine.</p>
+<p><strong>Architecture perspective:</strong> Zonal DNS
+(<code>VM.ZONE.c.PROJECT.internal</code>) is the default internal naming
+in new projects; <strong>global DNS</strong> names are an option for
+multi-zone workloads. Private zones are <strong>global
+resources</strong> attached to networks, so one zone can serve every
+region of the VPC.</p>
+<pre><code>gcloud dns managed-zones create corp-private --dns-name=&quot;corp.example.com.&quot; \
+  --visibility=private --networks=prod-vpc --description=&quot;Private zone&quot;
+gcloud dns managed-zones create onprem-fwd --dns-name=&quot;onprem.example.com.&quot; \
+  --visibility=private --networks=prod-vpc \
+  --forwarding-targets=10.10.0.53,10.10.0.54</code></pre>
+<p><strong>Common mistakes:</strong> attaching a private zone to the
+wrong network so VMs get NXDOMAIN; overlapping zones whose longest match
+overrides what you intended.</p>
+<p><strong>Follow-up questions:</strong> How do you avoid forwarding
+loops? (Do not forward a zone to a resolver that forwards it back; use
+peering from a single DNS hub VPC.)</p>
+<h3
+id="g32-design-hybrid-dns-between-google-cloud-and-on-premises-including-firewall-routing-and-source-ranges.">G32:
+Design hybrid DNS between Google Cloud and on-premises, including
+firewall, routing and source ranges.</h3>
+<p><strong>Answer:</strong> Hybrid DNS has two directions: <strong>GCP
+to on-premises</strong> (outbound forwarding) and <strong>on-premises to
+GCP</strong> (inbound forwarding).</p>
+<p><strong>Outbound (cloud resolves corporate names):</strong> - Create
+a <strong>forwarding zone</strong> for each corporate domain, pointing
+to on-premises resolvers. - Cloud DNS sends these queries from the range
+<strong>35.199.192.0/19</strong> when targets are reached over a hybrid
+link (VPN or Interconnect), so the on-premises network must have a
+<strong>route back</strong> to that range. Advertise
+<strong>35.199.192.0/19</strong> from Cloud Router with <strong>custom
+route advertisement</strong>. - Allow UDP and TCP 53 from that range on
+on-premises firewalls.</p>
+<p><strong>Inbound (on-premises resolves cloud names):</strong> - Create
+a <strong>DNS server policy</strong> with <strong>inbound
+forwarding</strong> enabled for the VPC; Cloud DNS creates
+<strong>inbound forwarder IPs</strong>, one per region subnet (visible
+with
+<code>gcloud compute addresses list --filter='purpose=DNS_RESOLVER'</code>).
+- On-premises resolvers use <strong>conditional forwarding</strong> for
+the cloud domains (private zones, <code>internal</code>) to these IPs. -
+Allow the on-premises resolver ranges to those IPs over the hybrid
+link.</p>
+<pre><code>gcloud dns policies create hybrid-policy --description=&quot;inbound DNS&quot; \
+  --networks=hub-vpc --enable-inbound-forwarding</code></pre>
+<p><strong>Hub-and-spoke pattern:</strong> Put the <strong>forwarding
+zone and policy in a hub VPC</strong>; spoke VPCs use <strong>DNS
+peering zones</strong> pointing to the hub. This centralizes control and
+avoids repeating forwarding configuration. Peering only applies to the
+zone's DNS names, and the <strong>producer network</strong> needs the
+right IAM (<code>dns.networks.targetWithPeeringZone</code>).</p>
+<p><strong>Design considerations:</strong> make on-premises resolvers
+redundant across both hybrid links; monitor resolution latency; align
+with <strong>Private Google Access</strong> DNS
+(<code>googleapis.com</code>) when you route Google APIs privately (see
+G15).</p>
+<p><strong>Troubleshooting:</strong> NXDOMAIN or timeouts from
+on-premises usually mean the inbound policy is not on the right network,
+the hybrid firewall blocks the forwarder IP, or the route to
+35.199.192.0/19 is missing so responses cannot return.</p>
+<p><strong>Follow-up questions:</strong> Why does the 35.199.192.0/19
+range matter for asymmetric hybrid paths? (Responses must return over
+the same hybrid link, otherwise stateful firewalls drop them.)</p>
+<h3
+id="g33-how-does-cloud-nat-work-how-are-ports-allocated-and-what-limits-should-you-plan-for">G33:
+How does Cloud NAT work, how are ports allocated, and what limits should
+you plan for?</h3>
+<p><strong>Answer:</strong> <strong>Cloud NAT</strong> is a managed,
+distributed <strong>outbound</strong> source NAT for VMs and GKE nodes
+without external IPs. It is configured on a <strong>Cloud
+Router</strong> per region and VPC. It is software defined, so there is
+no proxy VM in the path. It does <strong>not</strong> allow unsolicited
+inbound connections and does not translate traffic to private
+destinations over VPN or Interconnect (use <strong>Private NAT</strong>
+with Network Connectivity Center for that).</p>
+<p><strong>Port allocation:</strong> - Each NAT external IP provides
+about <strong>64,512 usable ports per protocol</strong> (ports 1024 to
+65535). - By default each VM gets a minimum of <strong>64
+ports</strong>. With <strong>dynamic port allocation (DPA)</strong> a VM
+starts at a small minimum and Cloud NAT grants more (up to a
+configurable maximum) when needed. - <strong>Endpoint-independent
+mapping</strong> (EIM) reuses the same NAT IP:port for different
+destinations but consumes more ports and must be enabled deliberately. -
+Ports are keyed by the connection's destination 3-tuple (IP, port,
+protocol), so many VMs can share a port when talking to different
+destinations.</p>
+<pre><code>gcloud compute routers nats create nat1 --router=r1 --region=us-central1 \
+  --auto-allocate-nat-external-ips --nat-all-subnet-ip-ranges \
+  --enable-dynamic-port-allocation --min-ports-per-vm=64 \
+  --enable-logging --log-filter=ERRORS_ONLY</code></pre>
+<p><strong>Troubleshooting port exhaustion:</strong> symptoms are
+intermittent outbound failures to a popular destination. Check the Cloud
+Monitoring metrics for <strong>allocation failures</strong> and
+<strong>dropped sent packets</strong>, and NAT logs for
+<code>OUT_OF_RESOURCES</code> or port-related drops. Fixes: add
+<strong>NAT IPs</strong>, enable <strong>DPA</strong>, raise <strong>max
+ports per VM</strong>, reduce <code>TIME_WAIT</code> (shorter TCP
+timeouts), use connection pooling and keep-alive, or send heavy
+destinations through <strong>Private Google Access</strong> or Private
+Service Connect.</p>
+<p><strong>Security note:</strong> manually allocated NAT IPs give
+<strong>stable egress IPs</strong> you can give to SaaS allow-lists.
+Auto-allocation can change IPs.</p>
+<p><strong>Common mistakes:</strong> one NAT gateway shared across very
+different workloads; forgetting NAT is regional so each region needs its
+own; expecting Cloud NAT to serve VMs that already have external
+IPs.</p>
+<p><strong>Follow-up questions:</strong> How do you give a specific app
+a stable egress IP? (Dedicated subnet and NAT rule or a dedicated NAT
+gateway with reserved IPs; NAT rules can match destinations.)</p>
+<h3
+id="g34-which-iam-roles-and-organization-policies-matter-for-network-governance-in-google-cloud">G34:
+Which IAM roles and organization policies matter for network governance
+in Google Cloud?</h3>
+<p><strong>Answer:</strong> Network governance combines <strong>IAM
+roles</strong> (who can do what) with <strong>organization
+policies</strong> (what is allowed at all) and <strong>hierarchical
+firewall policies</strong> (see G6).</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Role / constraint</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>roles/compute.networkAdmin</code></td>
+<td>Create and modify network resources (not firewall rules or SSL
+certs)</td>
+</tr>
+<tr class="even">
+<td><code>roles/compute.securityAdmin</code></td>
+<td>Manage firewall rules, SSL policies and certificates</td>
+</tr>
+<tr class="odd">
+<td><code>roles/compute.networkUser</code></td>
+<td>Use subnets in a Shared VPC (attach VMs); granted on specific
+subnets</td>
+</tr>
+<tr class="even">
+<td><code>roles/compute.xpnAdmin</code></td>
+<td>Shared VPC Admin at the organization or folder level</td>
+</tr>
+<tr class="odd">
+<td><code>roles/compute.networkViewer</code></td>
+<td>Read-only network visibility</td>
+</tr>
+<tr class="even">
+<td><code>constraints/compute.vmExternalIpAccess</code></td>
+<td>Restrict which VMs may have external IPs</td>
+</tr>
+<tr class="odd">
+<td><code>constraints/compute.restrictVpcPeering</code></td>
+<td>Limit which networks can peer</td>
+</tr>
+<tr class="even">
+<td><code>constraints/compute.restrictSharedVpcSubnetworks</code> /
+<code>restrictSharedVpcHostProjects</code></td>
+<td>Limit Shared VPC use</td>
+</tr>
+<tr class="odd">
+<td><code>constraints/compute.skipDefaultNetworkCreation</code></td>
+<td>Prevent the default network in new projects</td>
+</tr>
+<tr class="even">
+<td><code>constraints/compute.restrictProtocolForwardingCreationForTypes</code></td>
+<td>Limit protocol forwarding</td>
+</tr>
+<tr class="odd">
+<td><code>constraints/compute.disableSerialPortAccess</code></td>
+<td>Close a common back door</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Best practices:</strong> - Separate the <strong>network
+team</strong> (owns host project, routes, firewall policies) from
+<strong>application teams</strong> (own service projects). - Grant
+<strong>networkUser at subnet level</strong>, not project level, so
+teams can only use their subnets. - Use <strong>service accounts as
+firewall targets</strong> and restrict who can impersonate them. - Use
+<strong>tags with IAM-governed secure tags</strong> rather than
+free-form network tags where a developer could add a tag and widen
+access. - Send <strong>Admin Activity audit logs</strong> to a central
+sink for network resource changes.</p>
+<p><strong>Common mistakes:</strong> giving application teams
+<code>compute.networkAdmin</code> on the host project; relying on
+network tags for security when anyone with instance edit permission can
+change them.</p>
+<p><strong>Follow-up questions:</strong> How do you stop a developer
+from adding a VM with a public IP? (<code>vmExternalIpAccess</code>
+organization policy plus Cloud NAT and IAP for access.)</p>
+<h3
+id="g35-how-does-identity-aware-proxy-tcp-forwarding-provide-admin-access-without-external-ips-or-a-vpn">G35:
+How does Identity-Aware Proxy TCP forwarding provide admin access
+without external IPs or a VPN?</h3>
+<p><strong>Answer:</strong> <strong>IAP TCP forwarding</strong> tunnels
+SSH, RDP or other TCP traffic through Google's IAP service,
+authenticating and authorizing the user with Cloud IAM before any packet
+reaches the VM. The VM needs <strong>no external IP</strong> and no
+inbound rule from the internet.</p>
+<p><strong>How it works:</strong> the client (for example
+<code>gcloud</code>) opens a WebSocket/HTTPS connection to IAP. IAP
+checks the user's identity and the
+<code>iap.tunnelInstances.accessViaIAP</code> permission (role
+<strong>IAP-secured Tunnel User</strong>,
+<code>roles/iap.tunnelResourceAccessor</code>), optionally evaluates
+<strong>context-aware access levels</strong>, then connects to the VM's
+internal IP from the range <strong>35.235.240.0/20</strong>.</p>
+<pre><code>gcloud compute firewall-rules create allow-iap-ssh \
+  --network=prod-vpc --direction=INGRESS --action=allow \
+  --rules=tcp:22,tcp:3389 --source-ranges=35.235.240.0/20
+
+gcloud compute ssh app-vm-1 --zone=us-central1-a --tunnel-through-iap</code></pre>
+<p><strong>Design considerations:</strong> - Pair with <strong>OS
+Login</strong> for per-user, IAM-controlled Linux accounts and audit
+trails. - Add <strong>Cloud NAT</strong> so private VMs still reach
+package repositories and updates. - Use IAP with
+<strong>conditions</strong> on resource and time for just-in-time
+access. - Log <strong>IAP access</strong> in Cloud Audit Logs for
+compliance.</p>
+<p><strong>Troubleshooting:</strong> error 4003 or 4033 usually means
+the firewall rule for 35.235.240.0/20 is missing or the user lacks the
+IAM role; 4047 means the instance cannot be reached on that port.
+Connection resets mid-session can be caused by the IAP idle timeout.</p>
+<p><strong>Follow-up questions:</strong> How does IAP TCP forwarding
+differ from IAP for web apps? (TCP forwarding tunnels arbitrary TCP; web
+IAP is an HTTP proxy in front of an LB-backed application.)</p>
+<h3
+id="g36-configure-and-interpret-vpc-flow-logs-and-firewall-rules-logging-and-explain-how-to-control-their-cost.">G36:
+Configure and interpret VPC Flow Logs and Firewall Rules Logging, and
+explain how to control their cost.</h3>
+<p><strong>Answer:</strong> Both are sampled telemetry sources written
+to <strong>Cloud Logging</strong>, but they answer different questions.
+<strong>VPC Flow Logs</strong> record network flows seen by VMs for a
+subnet; <strong>Firewall Rules Logging</strong> records connections that
+<strong>matched</strong> a specific firewall rule (allow or deny).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Feature</th>
+<th>Scope</th>
+<th>What it tells you</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPC Flow Logs</td>
+<td>Per subnet (and VLAN attachment/VPN tunnel options)</td>
+<td>Who talked to whom, bytes and packets, RTT, reporter (src/dest), GKE
+and VM metadata</td>
+</tr>
+<tr class="even">
+<td>Firewall Rules Logging</td>
+<td>Per firewall rule</td>
+<td>Which rule allowed or denied a connection, plus rule reference and
+instance details</td>
+</tr>
+</tbody>
+</table>
+<pre><code>gcloud compute networks subnets update app-subnet --region=us-central1 \
+  --enable-flow-logs --logging-flow-sampling=0.5 \
+  --logging-aggregation-interval=interval-5-sec \
+  --logging-metadata=include-all
+
+gcloud compute firewall-rules update allow-web --enable-logging \
+  --logging-metadata=include-all</code></pre>
+<p><strong>Key behaviors:</strong> - Flow logs are
+<strong>sampled</strong> (the default is about 50 percent) and
+<strong>aggregated</strong> (default 5 seconds), so they are not a
+per-packet audit record. - Logs are produced for traffic <strong>to and
+from VMs</strong>, including traffic on the VM side of the load
+balancer. They do not capture all Google service flows. - Firewall logs
+for the <strong>implied deny</strong> are not available unless you
+create an explicit deny rule with logging.</p>
+<p><strong>Cost control:</strong> lower the sampling rate, use
+<strong>metadata exclusion or a custom field list</strong>, set a
+<strong>filter expression</strong> (for example only denied or only
+specific CIDRs), increase the aggregation interval, route to
+<strong>BigQuery or Cloud Storage</strong> with exclusion filters in the
+log router, and only enable detailed logging for <strong>investigation
+windows</strong>.</p>
+<p><strong>Best practices:</strong> forward logs to the SIEM through a
+<strong>log sink</strong>; build log-based metrics for denied-by-rule
+spikes; use flow logs for <strong>capacity and dependency
+mapping</strong> before tightening firewall rules.</p>
+<p><strong>Follow-up questions:</strong> Why is a connection missing
+from flow logs? (Sampling, aggregation interval, flow not touching a VM
+NIC in that subnet, or logging disabled on that subnet.)</p>
+<h3
+id="g37-what-is-network-intelligence-center-and-how-do-connectivity-tests-firewall-insights-and-the-other-modules-help-operations">G37:
+What is Network Intelligence Center and how do Connectivity Tests,
+Firewall Insights and the other modules help operations?</h3>
+<p><strong>Answer:</strong> <strong>Network Intelligence Center</strong>
+is a set of diagnostic and analytics tools for Google Cloud
+networks.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Module</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Connectivity Tests</strong></td>
+<td>Static <strong>configuration analysis</strong> (and live data-plane
+probes for some resources) that simulates a path from a source to a
+destination and reports which firewall rule, route, or peering drops or
+allows it.</td>
+</tr>
+<tr class="even">
+<td><strong>Network Topology</strong></td>
+<td>Visual map of VPCs, subnets, hybrid links and traffic volumes.</td>
+</tr>
+<tr class="odd">
+<td><strong>Performance Dashboard</strong></td>
+<td>Packet loss and latency between zones and from VMs.</td>
+</tr>
+<tr class="even">
+<td><strong>Firewall Insights</strong></td>
+<td>Shadowed rules, overly permissive rules, unused allow rules, hit
+counts.</td>
+</tr>
+<tr class="odd">
+<td><strong>Network Analyzer</strong></td>
+<td>Continuously flags misconfigurations (for example a route with no
+healthy next hop, an LB without healthy backends, IP address exhaustion
+warnings).</td>
+</tr>
+<tr class="even">
+<td><strong>Flow Analyzer</strong></td>
+<td>Query and analyze VPC Flow Logs without writing SQL.</td>
+</tr>
+</tbody>
+</table>
+<pre><code>gcloud network-management connectivity-tests create vm-to-db \
+  --source-instance=projects/app/zones/us-central1-a/instances/web-1 \
+  --destination-ip-address=10.20.0.15 --destination-port=5432 --protocol=TCP
+gcloud network-management connectivity-tests describe vm-to-db</code></pre>
+<p><strong>Usage guidance:</strong> Connectivity Tests are the first
+stop for "why can't A reach B", and they are valuable
+<strong>before</strong> a change (test the planned firewall or route
+state) and in <strong>change review</strong>. A reachable result is
+based on configuration, so it does not prove the application is
+listening or that an on-premises device permits the path.</p>
+<p><strong>Best practices:</strong> use <strong>Firewall
+Insights</strong> during firewall clean-up to remove shadowed or unused
+rules; schedule <strong>Network Analyzer</strong> findings into the
+ticketing system; combine with flow logs for evidence.</p>
+<p><strong>Follow-up questions:</strong> What does a "reachable"
+Connectivity Test not prove? (Application health, on-premises ACLs and
+host firewalls, or MTU problems.)</p>
+<h3
+id="g38-give-a-methodical-troubleshooting-approach-when-a-vm-cannot-reach-x-in-google-cloud.">G38:
+Give a methodical troubleshooting approach when "a VM cannot reach X" in
+Google Cloud.</h3>
+<p><strong>Answer:</strong> Work the path in order and prove each layer,
+because the VPC is software defined and most failures are configuration,
+not cabling.</p>
+<p><strong>Method:</strong> 1. <strong>Define the flow:</strong> source
+VM and NIC, destination IP and port, protocol, direction, expected path
+(internet, peered VPC, hybrid, Google API). 2. <strong>Run a
+Connectivity Test</strong> (G37) for an immediate answer on routes,
+firewall rules and peering. 3. <strong>Routes:</strong>
+<code>gcloud compute routes list --filter="network=prod-vpc"</code> and
+<code>gcloud compute instances describe</code> to confirm network tags.
+Look for a higher-priority or more-specific route (custom static,
+policy-based route, or NVA next hop) hijacking the flow. Check
+<strong>dynamic routes</strong> learned via Cloud Router. 4.
+<strong>Firewall:</strong> evaluate <strong>hierarchical policy, global
+network firewall policy, VPC rules</strong> in order. Check
+<strong>egress</strong> rules, not only ingress, and remember the
+<strong>implied rules</strong>. Enable rule logging to see hits. 5.
+<strong>Destination side:</strong> is the service listening
+(<code>ss -ltnp</code>), is a host firewall blocking, is the destination
+in the right subnet and VPC? 6. <strong>NAT/external:</strong> a VM with
+no external IP needs <strong>Cloud NAT</strong> or an explicit proxy
+path for the internet; <strong>Private Google Access</strong> is needed
+for Google APIs if no NAT. 7. <strong>Return path:</strong> especially
+for hybrid, peering and NVAs (G20, G28). Asymmetric routing and stateful
+drops are the usual hidden cause. 8. <strong>MTU/MSS:</strong> if small
+packets work and large ones hang, suspect MTU (G4) and tunnel overhead.
+9. <strong>DNS:</strong> confirm name resolution first with
+<code>dig</code> against the metadata server (169.254.169.254). 10.
+<strong>Telemetry:</strong> VPC Flow Logs and firewall logs, packet
+capture or <strong>Packet Mirroring</strong> if needed.</p>
+<pre><code># From the VM
+ip route get 10.20.0.15
+curl -v --connect-timeout 5 http://10.20.0.15:8080/
+sudo tcpdump -ni ens4 host 10.20.0.15</code></pre>
+<p><strong>Common mistakes:</strong> blaming the application before
+checking for an egress deny; forgetting that a <strong>peered</strong>
+network needs route exchange in both directions; assuming a tag-based
+rule applies when the tag is missing.</p>
+<p><strong>Follow-up questions:</strong> How do you tell routing from
+firewall problems quickly? (Connectivity Test reports the dropping step;
+otherwise <code>traceroute</code>/<code>tcpdump</code> shows whether
+packets leave the VM and whether replies come back.)</p>
+<h3
+id="g39-explain-vpc-native-gke-clusters-alias-ip-ranges-and-how-to-size-pod-and-service-ranges.">G39:
+Explain VPC-native GKE clusters, alias IP ranges and how to size Pod and
+Service ranges.</h3>
+<p><strong>Answer:</strong> A <strong>VPC-native</strong> cluster uses
+<strong>alias IP ranges</strong>: nodes get IPs from the subnet's
+primary range, <strong>Pods</strong> get IPs from a <strong>secondary
+range</strong>, and <strong>Services</strong> (ClusterIP) from another
+secondary range. Because Pod IPs are real VPC addresses, they are
+routable inside the VPC and in peered or hybrid networks (subject to
+route exchange), work with <strong>firewall rules and flow
+logs</strong>, and enable <strong>container-native load
+balancing</strong>. VPC-native is the default for new clusters and is
+required for features such as Dataplane V2 and private clusters with
+PSC.</p>
+<p><strong>Sizing:</strong> - Each node reserves a Pod CIDR block based
+on <strong>max Pods per node</strong>: the default of 110 Pods per node
+uses a <strong>/24</strong> per node (256 addresses, about 2x the Pods
+to allow churn); 64 Pods uses /25; 32 uses /26; 16 uses /27; 8 uses /28
+(Standard clusters). - <strong>Node count × block size</strong> gives
+the Pod range size. For 500 nodes at /24 you need 500 /24 blocks, that
+is a <strong>/15</strong> (512 blocks). - Service range: one IP per
+Service; a /20 gives about 4,000 Services. - The node subnet's primary
+range must hold all nodes plus any internal LB IPs and growth.</p>
+<pre><code>gcloud compute networks subnets create gke-subnet --network=prod-vpc \
+  --region=us-central1 --range=10.0.0.0/22 \
+  --secondary-range=pods=10.4.0.0/14,services=10.8.0.0/20
+
+gcloud container clusters create prod-gke --region=us-central1 \
+  --network=prod-vpc --subnetwork=gke-subnet \
+  --cluster-secondary-range-name=pods --services-secondary-range-name=services \
+  --enable-ip-alias --default-max-pods-per-node=64</code></pre>
+<p><strong>Design considerations:</strong> - <strong>Plan
+non-overlapping, non-exhausting ranges</strong> across clusters, VPC
+peering and on-premises. Pod range exhaustion is the most common GKE
+networking outage and cannot be shrunk later; additional Pod ranges can
+be added (<strong>multi-Pod CIDR</strong>) but design for growth. - When
+RFC 1918 space is short, consider <strong>Class E</strong> ranges or
+<strong>privately used public IPs</strong> for Pods, with SNAT rules,
+and verify support in your hybrid devices. - <strong>Autopilot</strong>
+manages ranges but still consumes your secondary range.</p>
+<p><strong>Common mistakes:</strong> using the default /14 Pod range
+everywhere and overlapping with on-premises; setting max Pods per node
+to 110 when real density is 30, wasting addresses.</p>
+<p><strong>Follow-up questions:</strong> Why are Pod IPs routable
+on-premises only if you advertise them? (Cloud Router must advertise the
+Pod secondary range via custom advertisement, and on-premises must route
+back to it.)</p>
+<h3
+id="g40-describe-gke-dataplane-v2-kubernetes-networkpolicy-and-how-private-clusters-control-access-to-the-control-plane.">G40:
+Describe GKE Dataplane V2, Kubernetes NetworkPolicy and how private
+clusters control access to the control plane.</h3>
+<p><strong>Answer:</strong> <strong>GKE Dataplane V2</strong> replaces
+the iptables/kube-proxy data plane with an <strong>eBPF</strong> based
+dataplane built on <strong>Cilium</strong>. It provides built-in
+<strong>NetworkPolicy</strong> enforcement, policy
+<strong>logging</strong>, better scale and lower overhead, and it is the
+default for new clusters. <strong>Kubernetes NetworkPolicy</strong> is a
+namespaced allow-list: once a policy selects a Pod, ingress or egress
+not matched is denied.</p>
+<pre><code>apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: db-allow-app, namespace: prod}
+spec:
+  podSelector: {matchLabels: {role: db}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {matchLabels: {role: app}}
+    ports: [{protocol: TCP, port: 5432}]</code></pre>
+<p><strong>Private clusters:</strong> nodes have only internal IPs.
+Control plane access is controlled by: - <strong>Private
+endpoint</strong> (control plane reachable only on an internal IP via
+<strong>Private Service Connect</strong> or peering depending on the
+cluster generation) versus a <strong>public endpoint</strong> with
+<strong>authorized networks</strong> limiting source CIDRs. -
+<strong>Control plane global access</strong> so on-premises or other
+regions can reach the private endpoint. - Outbound internet from private
+nodes through <strong>Cloud NAT</strong>; Google APIs through
+<strong>Private Google Access</strong>.</p>
+<p><strong>Best practices:</strong> default-deny NetworkPolicies per
+namespace with explicit allows; use <strong>FQDN network policy</strong>
+where supported for egress to SaaS; <strong>do not rely on the control
+plane IP being private</strong> as a security control, keep IAM and RBAC
+tight; combine with <strong>Workload Identity</strong> and mTLS (Cloud
+Service Mesh) for identity-based access.</p>
+<p><strong>Troubleshooting:</strong> Pods cannot reach
+<code>kubernetes.default</code> or the master: check authorized
+networks, hybrid route and DNS to the private endpoint. NetworkPolicy
+drops: use <strong>Dataplane V2 policy logging</strong> and Hubble or
+flow logs.</p>
+<div class="accuracy">
+<p>The private cluster control-plane connectivity model has changed over
+time (VPC peering versus Private Service Connect). Check the current GKE
+documentation for your cluster version before designing firewall and
+route requirements.</p>
+</div>
+<p><strong>Follow-up questions:</strong> Can NetworkPolicy replace VPC
+firewall rules? (No: it is east-west Pod-level control; VPC firewalls
+still protect nodes and the perimeter.)</p>
+<h3
+id="g41-compare-gke-ingress-and-the-gateway-api-and-explain-container-native-load-balancing.">G41:
+Compare GKE Ingress and the Gateway API, and explain container-native
+load balancing.</h3>
+<p><strong>Answer:</strong> <strong>GKE Ingress</strong> provisions a
+Google Cloud Application LB from an <code>Ingress</code> object. The
+<strong>Gateway API</strong> is the newer, more expressive and
+role-oriented standard: <code>GatewayClass</code> (infrastructure
+provider), <code>Gateway</code> (the LB and listeners, owned by platform
+teams) and <code>HTTPRoute</code> (routing, owned by app teams). GKE
+implements it with several GatewayClasses, for example
+<code>gke-l7-global-external-managed</code> (global external),
+<code>gke-l7-regional-external-managed</code>, <code>gke-l7-rilb</code>
+(regional internal) and multi-cluster classes.</p>
+<p><strong>Container-native load balancing</strong> uses
+<strong>NEGs</strong> (G25) so the LB targets <strong>Pod IPs
+directly</strong>, using <code>cloud.google.com/neg</code> annotations
+or automatic standalone NEGs when the cluster is VPC-native.</p>
+<pre><code>apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: web-gw, namespace: infra}
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+  - name: https
+    protocol: HTTPS
+    port: 443
+    tls: {mode: Terminate, certificateRefs: [{name: web-cert}]}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: web-route, namespace: prod}
+spec:
+  parentRefs: [{name: web-gw, namespace: infra}]
+  rules:
+  - backendRefs: [{name: web-svc, port: 8080}]</code></pre>
+<p><strong>Architecture perspective:</strong> The platform team owns
+Gateways (certs, security policy, IP) and application teams attach
+routes, which fits multi-tenant clusters. Cloud Armor, Cloud CDN and IAP
+attach through <strong>policy resources</strong>
+(<code>GCPBackendPolicy</code>, <code>GCPGatewayPolicy</code>).</p>
+<p><strong>Troubleshooting:</strong> a Service backend shows UNHEALTHY
+when the LB health check source ranges are blocked (G26), the Pod
+readiness differs from the LB health check, or the
+BackendConfig/HealthCheckPolicy path is wrong. Allow ranges and check
+the NEG status annotation on the Service.</p>
+<p><strong>Common mistakes:</strong> exposing Services through
+<code>LoadBalancer</code> type per app (many IPs) instead of one shared
+Gateway; mixing node-port (instance group) and NEG modes.</p>
+<p><strong>Follow-up questions:</strong> How does multi-cluster Gateway
+help DR? (One LB with backends in several clusters and regions,
+health-based failover.)</p>
+<h3
+id="g42-design-an-enterprise-google-cloud-network-landing-zone-using-shared-vpc-hub-and-spoke-and-centralized-egress.">G42:
+Design an enterprise Google Cloud network landing zone using Shared VPC,
+hub-and-spoke and centralized egress.</h3>
+<p><strong>Answer:</strong> A landing zone is the repeatable foundation:
+<strong>organization hierarchy, IAM, networking, logging and
+guardrails</strong> established before workloads arrive.</p>
+<p><strong>Reference design:</strong> - <strong>Resource
+hierarchy:</strong> Organization → folders (Prod, Non-prod, Shared
+Services) → projects. Network host projects live in a
+<strong>Networking</strong> folder owned by the network team. -
+<strong>Shared VPC</strong> per environment (prod, non-prod) in host
+projects; service projects attach per application or business unit with
+<strong>subnet-level networkUser</strong> grants. - <strong>Hub
+VPC</strong> for shared services (DNS hub, security inspection, hybrid
+termination). Hybrid links (HA VPN or Interconnect) land in the hub.
+<strong>Network Connectivity Center</strong> hub-and-spoke or VPC
+peering with custom route export connects hub and spokes (note peering
+is non-transitive; NCC VPC spokes or a transit design is required for
+spoke-to-spoke through the hub). - <strong>Centralized egress:</strong>
+workload default routes steered (static or policy-based) to an
+<strong>internal passthrough LB in front of NVAs</strong> (G28) or to
+<strong>Secure Web Proxy</strong>, with <strong>Cloud NAT</strong> for
+the non-inspected paths. - <strong>Firewall:</strong>
+<strong>hierarchical firewall policies</strong> at organization/folder
+for non-negotiables (block known bad, allow IAP and health checks),
+network firewall policies per VPC, secure tags for workload identity. -
+<strong>DNS:</strong> hub private zones and forwarding, peering zones to
+spokes (G32). - <strong>Private access:</strong> Private Google Access
+or PSC for Google APIs, <strong>VPC Service Controls</strong> perimeters
+for sensitive data (G17). - <strong>Observability:</strong> org-level
+aggregated log sinks, VPC Flow Logs on key subnets, Network Intelligence
+Center, alerting on route and tunnel health. -
+<strong>Automation:</strong> Terraform with the <strong>Cloud Foundation
+Fabric or Cloud Foundation Toolkit</strong> modules, policy checks (OPA
+or Terraform validation), CI/CD gated changes.</p>
+<p><strong>Design considerations:</strong> IP plan (supernets per region
+and environment, reserved ranges for GKE, PSC, proxy-only subnets and
+on-premises), regions and zones for DR, quotas, and separation of
+duties.</p>
+<p><strong>Common mistakes:</strong> one giant flat VPC with
+project-level admin rights; no IP plan so peering and hybrid later
+collide; forgetting transitive routing limits when moving from a single
+VPC to multiple.</p>
+<p><strong>Follow-up questions:</strong> When would you choose multiple
+Shared VPCs rather than one? (Hard isolation boundaries, regulatory
+separation, blast-radius control, or hitting quotas and route-table
+limits.)</p>
+<h3
+id="g43-how-do-you-design-multi-region-high-availability-and-disaster-recovery-for-a-web-application-on-google-cloud">G43:
+How do you design multi-region high availability and disaster recovery
+for a web application on Google Cloud?</h3>
+<p><strong>Answer:</strong> Combine a <strong>global entry
+point</strong>, <strong>regionally independent stacks</strong> and a
+<strong>data strategy</strong> that matches your RTO and RPO.</p>
+<p><strong>Network and traffic layer:</strong> - <strong>Global external
+Application LB</strong> with one anycast IP and backends in two or more
+regions. Health checks and capacity settings drive <strong>automatic
+failover</strong> and overflow (G27). - <strong>Cloud CDN</strong> and
+<strong>Cloud Armor</strong> at the edge, <strong>SSL policy</strong>
+with modern TLS, and certificates managed by Certificate Manager. - For
+internal apps, a <strong>cross-region internal Application LB</strong>
+or DNS-based failover with a low TTL.</p>
+<p><strong>Application and data layer:</strong> - Stateless tiers in
+<strong>managed instance groups</strong> or GKE with regional clusters
+across zones. - Data: <strong>Spanner</strong> (multi-region,
+synchronous), <strong>Cloud SQL</strong> with cross-region replicas
+(promotion needed), <strong>Firestore/Bigtable</strong> replication, or
+object storage dual-region/multi-region buckets. - Decide the pattern:
+<strong>active/active</strong> (both regions serve; needs multi-region
+data), <strong>active/warm standby</strong> (small capacity in region B,
+scale on failover), or <strong>pilot light</strong>.</p>
+<p><strong>Hybrid connectivity:</strong> two Interconnect metros with
+<strong>99.99% topology</strong>, Cloud Routers in both regions,
+<strong>global dynamic routing</strong>, and tested BGP failover (G19,
+G20). Duplicate DNS forwarders on-premises.</p>
+<p><strong>Testing:</strong> game days that fail a region by draining
+the backend (capacity scaler 0) or blocking health checks; verify quotas
+in region B can absorb 100 percent of load; check that autoscaling
+reacts fast enough.</p>
+<p><strong>Design considerations:</strong> quotas (CPUs, IPs, forwarding
+rules) in the DR region, <strong>warm-up</strong> for caches, runbooks
+for data promotion, and DNS/records for non-HTTP services.</p>
+<p><strong>Common mistakes:</strong> a global LB in front of regional
+databases with no cross-region data plan; DR region without quota;
+failover tested only on paper.</p>
+<p><strong>Follow-up questions:</strong> How do you handle WebSockets or
+long-lived sessions during failover? (They reconnect; design clients
+with retry/backoff and avoid sticky local state.)</p>
+<h3
+id="g44-map-aws-networking-concepts-to-google-cloud-for-an-engineer-migrating-between-clouds.">G44:
+Map AWS networking concepts to Google Cloud for an engineer migrating
+between clouds.</h3>
+<p><strong>Answer:</strong> The concepts match, but scoping and defaults
+differ. Use this table as a starting point and call out the differences
+in interviews.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>AWS</th>
+<th>Google Cloud</th>
+<th>Key difference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPC (regional)</td>
+<td>VPC network (global)</td>
+<td>One VPC spans regions; subnets are regional</td>
+</tr>
+<tr class="even">
+<td>Subnet (zonal)</td>
+<td>Subnet (regional)</td>
+<td>A GCP subnet spans all zones in a region</td>
+</tr>
+<tr class="odd">
+<td>Security Group (stateful, attach to ENI)</td>
+<td>VPC firewall rules / network firewall policy (stateful, targets by
+tag or service account)</td>
+<td>Rules are network-wide with priorities and deny rules; no per-ENI
+group object</td>
+</tr>
+<tr class="even">
+<td>Network ACL (stateless)</td>
+<td>No direct equivalent (hierarchical/network policies cover it)</td>
+<td>Prefer firewall policies</td>
+</tr>
+<tr class="odd">
+<td>Route table (per subnet)</td>
+<td>Routes (per VPC, selected by priority and tags)</td>
+<td>Not associated per subnet</td>
+</tr>
+<tr class="even">
+<td>Internet Gateway / NAT Gateway</td>
+<td>Implicit internet route and external IP / <strong>Cloud
+NAT</strong></td>
+<td>Cloud NAT is distributed, not an instance</td>
+</tr>
+<tr class="odd">
+<td>Transit Gateway</td>
+<td><strong>Network Connectivity Center</strong> (and peering/Shared
+VPC)</td>
+<td>No exact peer; NCC hubs plus Cloud Router</td>
+</tr>
+<tr class="even">
+<td>VPC Peering</td>
+<td>VPC Network Peering</td>
+<td>Both non-transitive; GCP exchanges subnet routes by default</td>
+</tr>
+<tr class="odd">
+<td>Direct Connect</td>
+<td><strong>Cloud Interconnect</strong></td>
+<td>VLAN attachments via Cloud Router</td>
+</tr>
+<tr class="even">
+<td>Site-to-Site VPN</td>
+<td><strong>HA VPN</strong></td>
+<td>BGP via Cloud Router</td>
+</tr>
+<tr class="odd">
+<td>PrivateLink</td>
+<td><strong>Private Service Connect</strong></td>
+<td>PSC endpoints/backends and published services</td>
+</tr>
+<tr class="even">
+<td>VPC Endpoint (gateway/interface)</td>
+<td>Private Google Access / PSC for Google APIs</td>
+<td>PGA uses special VIPs and DNS</td>
+</tr>
+<tr class="odd">
+<td>ELB/ALB/NLB/GWLB</td>
+<td>Cloud Load Balancing family; internal passthrough LB as NVA next
+hop</td>
+<td>Global anycast LB is a distinct capability</td>
+</tr>
+<tr class="even">
+<td>Route 53</td>
+<td><strong>Cloud DNS</strong></td>
+<td>Inbound/outbound forwarding with policies and zones</td>
+</tr>
+<tr class="odd">
+<td>AWS Network Firewall / Firewall Manager</td>
+<td><strong>Cloud NGFW</strong> and hierarchical firewall policies</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>Shield / WAF</td>
+<td><strong>Cloud Armor</strong></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Organizations SCP</td>
+<td><strong>Organization Policy</strong></td>
+<td>Constraints rather than IAM denies</td>
+</tr>
+<tr class="even">
+<td>RAM-shared subnets</td>
+<td><strong>Shared VPC</strong></td>
+<td>Host and service projects</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Differences to highlight:</strong> global VPC and anycast LB,
+<strong>no Layer 2 constructs</strong> (G3), <strong>Premium Tier
+backbone</strong>, <strong>project-level boundaries</strong> for IAM and
+quota, and different quotas and defaults.</p>
+<p><strong>Follow-up questions:</strong> What changes in a migration
+runbook? (Address planning for global VPC, firewall rule redesign from
+SG to tag/service-account rules, and replacing NACL logic.)</p>
+<h3
+id="g45-what-drives-network-cost-in-google-cloud-and-how-do-you-optimize-egress-and-data-transfer-charges">G45:
+What drives network cost in Google Cloud and how do you optimize egress
+and data-transfer charges?</h3>
+<p><strong>Answer:</strong> Google Cloud charges mostly for <strong>data
+leaving a zone, region or Google</strong> and for network
+<strong>infrastructure</strong> (NAT, load balancers, VPN, Interconnect,
+logging). Optimize by controlling the data path, not just the rate.</p>
+<p><strong>Main cost drivers:</strong> - <strong>Internet
+egress</strong>, priced by destination and tier (Premium costs more than
+Standard). - <strong>Inter-region</strong> and
+<strong>inter-zone</strong> traffic within the same region (cross-zone
+traffic can add up for chatty clusters). - <strong>Cloud NAT</strong>
+data processing charges and <strong>NAT IP</strong> costs. -
+<strong>Interconnect and VPN</strong> ports, VLAN attachments and egress
+over hybrid. - <strong>Load balancer</strong> forwarding rules and
+processed data. - <strong>Cloud Logging</strong> ingestion from flow and
+firewall logs. - <strong>Cloud CDN</strong> egress (cheaper than origin
+egress) and cache fill.</p>
+<p><strong>Optimization levers:</strong> 1. <strong>Keep traffic
+local:</strong> colocate chatty services in the same zone or use
+<strong>topology-aware routing</strong> in GKE. 2.
+<strong>Cache:</strong> Cloud CDN and edge caching to cut origin egress.
+3. <strong>Use Private Google Access / PSC</strong> instead of NAT for
+Google API traffic where charges differ. 4. <strong>Compress and
+batch</strong> data transfer; avoid cross-region replication where not
+required. 5. <strong>Choose the right tier:</strong> Standard Tier for
+non-latency-sensitive regional egress. 6. <strong>Peering and
+Interconnect:</strong> direct peering or carrier arrangements can reduce
+egress pricing for heavy flows. 7. <strong>Reduce log volume:</strong>
+sample flow logs and filter (G36). 8. <strong>Rightsize</strong> NAT
+gateways, hybrid circuits and LBs; delete unused forwarding rules and
+reserved IPs. 9. <strong>Measure:</strong> export billing to BigQuery,
+label by team and use flow logs to attribute chargeback.</p>
+<div class="accuracy">
+<p>Pricing and free tiers change frequently. Always check the current
+Google Cloud pricing pages and billing exports rather than quoting
+rates.</p>
+</div>
+<p><strong>Follow-up questions:</strong> How do you find top talkers for
+cost? (Flow logs in BigQuery grouped by source, destination and bytes,
+joined with billing labels.)</p>
+<h3
+id="g46-compare-patterns-for-inserting-third-party-and-google-security-appliances-into-the-traffic-path.">G46:
+Compare patterns for inserting third-party and Google security
+appliances into the traffic path.</h3>
+<p><strong>Answer:</strong> There are four common insertion patterns,
+each with trade-offs between control, scale and operational effort.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Pattern</th>
+<th>How it works</th>
+<th>Strengths</th>
+<th>Weaknesses</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>ILB next hop to NVAs</strong> (G28)</td>
+<td>Static or policy-based routes point to an internal passthrough LB
+over NVAs</td>
+<td>Mature, works with any vendor, scale-out</td>
+<td>Symmetry, health check design, routing complexity, Sizing and
+license cost</td>
+</tr>
+<tr class="even">
+<td><strong>Multi-NIC NVA in a transit VPC</strong></td>
+<td>NVAs with interfaces in several VPCs act as routers</td>
+<td>Clear segmentation, simple mental model</td>
+<td>Quotas on NICs, limited scale per instance, peering is
+non-transitive</td>
+</tr>
+<tr class="odd">
+<td><strong>Cloud NGFW Enterprise</strong></td>
+<td>Google-managed firewall endpoints (Palo Alto threat prevention)
+inspect via firewall policy actions</td>
+<td>No appliances to run, native policy and logging</td>
+<td>Feature set differs from a full vendor firewall; regional endpoints
+and cost</td>
+</tr>
+<tr class="even">
+<td><strong>Out-of-band mirroring</strong></td>
+<td>Packet Mirroring to IDS/IPS or Cloud IDS</td>
+<td>No path impact, good visibility</td>
+<td>Detection only, not blocking</td>
+</tr>
+<tr class="odd">
+<td><strong>Proxy-based</strong></td>
+<td>Secure Web Proxy, Zscaler/other SSE via tunnels</td>
+<td>Strong web and SaaS controls</td>
+<td>Only for proxied protocols, egress design needed</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> many enterprises mix:
+Cloud NGFW for baseline east-west and north-south policy, NVAs only
+where a vendor feature is required (for example SD-WAN termination,
+specific IPS profiles), Cloud IDS for detection, and Secure Web Proxy or
+SSE for internet egress.</p>
+<p><strong>Design considerations:</strong> inspection
+<strong>placement</strong> (per VPC vs central),
+<strong>bandwidth</strong> per NVA and per forwarding rule, <strong>TLS
+inspection</strong> certificate management, <strong>HA</strong> with
+health checks reflecting the data path, <strong>logging</strong> into
+the SIEM, and operational ownership.</p>
+<p><strong>Follow-up questions:</strong> Why can a firewall endpoint be
+simpler than NVAs? (No VM lifecycle, scaling or licensing, but you
+accept Google's feature set and limits; verify regional
+availability.)</p>
+<h3
+id="g47-which-google-cloud-networking-quotas-and-limits-should-an-architect-plan-around">G47:
+Which Google Cloud networking quotas and limits should an architect plan
+around?</h3>
+<p><strong>Answer:</strong> Quotas and hard limits shape a design as
+much as features do. Limits change, so treat the table as
+<strong>categories to check</strong> rather than numbers to memorize,
+and <strong>verify current values</strong> in documentation and in the
+console quota page.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Routes and route advertisement</strong></td>
+<td>Maximum dynamic routes learned per Cloud Router, per region and per
+network; prefixes advertised; policy-based routes</td>
+</tr>
+<tr class="even">
+<td><strong>Firewall</strong></td>
+<td>Rules per network and per policy; rule attribute counts (IP ranges,
+tags, secure tags); hierarchical policy limits</td>
+</tr>
+<tr class="odd">
+<td><strong>VPC Peering</strong></td>
+<td>Peerings per network; subnet and instance counts in a peering group;
+forwarding rule limits</td>
+</tr>
+<tr class="even">
+<td><strong>Cloud Router / BGP</strong></td>
+<td>BGP sessions per router, routers per region, ASN rules, BFD</td>
+</tr>
+<tr class="odd">
+<td><strong>Hybrid</strong></td>
+<td>HA VPN tunnel throughput per tunnel; VLAN attachment capacity tiers;
+Interconnect circuit and port limits</td>
+</tr>
+<tr class="even">
+<td><strong>Load balancing</strong></td>
+<td>Forwarding rules per project and per network, backends and NEG
+endpoints per backend service, URL map size, SSL certificates,
+proxy-only subnet sizing</td>
+</tr>
+<tr class="odd">
+<td><strong>IP addressing</strong></td>
+<td>Subnets per network, secondary ranges per subnet, internal IPs per
+VPC, regional external IPs, reserved IPs</td>
+</tr>
+<tr class="even">
+<td><strong>Cloud NAT</strong></td>
+<td>NAT gateways per router, IPs per gateway, ports per VM, VMs per NAT
+IP</td>
+</tr>
+<tr class="odd">
+<td><strong>VM networking</strong></td>
+<td>Number of NICs per VM (by machine type), egress bandwidth per VM and
+per NIC</td>
+</tr>
+<tr class="even">
+<td><strong>DNS</strong></td>
+<td>Zones, records per zone, queries per second per VM</td>
+</tr>
+<tr class="odd">
+<td><strong>GKE</strong></td>
+<td>Pods per node, nodes per cluster, services/NEG limits, IP range
+exhaustion</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> when you reach a limit the
+answer is often architectural: summarize routes, shard across multiple
+VPCs or regions, move to Shared VPC or NCC hubs, use PSC to avoid
+peering group limits, or split DNS zones.</p>
+<p><strong>Best practices:</strong> keep a <strong>quota
+register</strong> per environment, set <strong>alerts at 70 to 80
+percent</strong> of important quotas, request increases
+<strong>before</strong> a migration wave, include DR region quotas, and
+run <strong>load tests</strong> that include NAT and LB limits.</p>
+<p><strong>Common mistakes:</strong> discovering the dynamic route limit
+when adding a new branch; peering many VPCs to a hub and hitting peering
+group limits; ignoring per-VM bandwidth caps in sizing.</p>
+<p><strong>Follow-up questions:</strong> How do you detect quota
+pressure early? (Cloud Monitoring quota metrics and Network Analyzer
+warnings.)</p>
+<h3
+id="g48-scenario-design-the-network-for-a-regulated-payments-platform-moving-from-on-premises-to-google-cloud.-walk-through-your-answer.">G48:
+Scenario: design the network for a regulated payments platform moving
+from on-premises to Google Cloud. Walk through your answer.</h3>
+<p><strong>Scenario:</strong> A payments company is moving a
+card-processing platform to Google Cloud. Requirements: PCI DSS scope
+reduction, 99.99% hybrid availability, two regions, private connectivity
+to partner banks, centralized internet egress inspection, no direct
+internet access for workloads, data must not leave the EU, RTO 15
+minutes and RPO near zero.</p>
+<p><strong>Answer (structure it in layers):</strong></p>
+<ol type="1">
+<li><strong>Foundations:</strong> Organization with <strong>EU-only
+resource location policy</strong> (<code>gcp.resourceLocations</code>),
+separate folders for PCI and non-PCI, projects per environment, and
+<strong>VPC Service Controls</strong> perimeters around data services
+(BigQuery, Cloud Storage, Cloud SQL, Spanner) with dry-run first
+(G17).</li>
+<li><strong>Network layout:</strong> Shared VPCs in two EU regions. A
+<strong>PCI Shared VPC</strong> isolated from non-PCI; hub VPC for DNS,
+inspection and hybrid termination; connect with NCC or controlled
+peering, with a <strong>firewall policy</strong> allowing only required
+flows.</li>
+<li><strong>Hybrid:</strong> <strong>Dedicated or Partner Interconnect
+99.99%</strong> topology across two metros, Cloud Routers in both
+regions with <strong>global dynamic routing</strong>, BGP with BFD, MED
+for preferred paths and stateful-firewall symmetry (G19, G20). HA VPN as
+backup. Partner bank connectivity via <strong>Partner Interconnect or
+PSC-based publishing</strong> with <strong>Private NAT</strong> for
+overlapping ranges.</li>
+<li><strong>Egress and inspection:</strong> default route to
+<strong>NVA/Cloud NGFW Enterprise</strong> with TLS inspection where
+allowed; <strong>Secure Web Proxy</strong> with FQDN allow-lists;
+<strong>no external IPs</strong> (org policy), <strong>Cloud
+NAT</strong> only for patching through allow-listed destinations;
+<strong>Private Google Access/PSC</strong> for APIs (restricted VIP with
+VPC-SC).</li>
+<li><strong>Ingress:</strong> global external Application LB (or
+regional external if residency demands) with <strong>Cloud
+Armor</strong> (WAF, rate limiting, Adaptive Protection), Certificate
+Manager, mTLS or API gateway for partners, <strong>IAP</strong> for
+admin access (G35).</li>
+<li><strong>Workloads:</strong> GKE private clusters with Dataplane V2
+and default-deny NetworkPolicy, Workload Identity, Cloud Service Mesh
+mTLS, Pod ranges planned (G39, G40).</li>
+<li><strong>Data and DR:</strong> <strong>Spanner multi-region
+(EU)</strong> or Cloud SQL HA with cross-region replica; active/active
+stateless tiers behind the global LB; DR drills (G43).</li>
+<li><strong>DNS:</strong> hub private zones, forwarding to on-premises
+and partners, DNSSEC for public zones (G31, G32).</li>
+<li><strong>Observability and compliance:</strong> flow and firewall
+logs to a <strong>central SIEM</strong> with retention, Network
+Intelligence Center, audit logs, access reviews, change management via
+Terraform and policy-as-code; evidence mapped to PCI DSS controls.</li>
+<li><strong>Migration:</strong> staged by workload wave, DNS TTL
+reductions, parallel run, rollback plan.</li>
+</ol>
+<p><strong>Likely follow-up questions:</strong> - <em>How do you prove
+the PCI segment is isolated?</em> Firewall policies and flow logs,
+Connectivity Tests, perimeter dry-run results, regular segmentation
+testing by a QSA. - <em>What if a bank partner uses overlapping RFC 1918
+ranges?</em> Private NAT or PSC publishing to avoid routing their
+ranges. - <em>What breaks if one Interconnect metro fails?</em> Traffic
+shifts by BGP to the other metro; MED and BFD tuning determines
+convergence; sized for 100 percent load on one path. - <em>How would you
+reduce blast radius of a compromised workload?</em> Secure-tag-based
+microsegmentation, service-account firewall targets, per-service VPC-SC
+rules and egress allow-lists.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

@@ -53,6 +53,17 @@
    "new": 19
   },
   {
+   "slug": "dns",
+   "title": "DNS Deep Dive",
+   "category": "routing",
+   "short": "DNS",
+   "description": "Resolution, DNSSEC, security, enterprise and cloud DNS design, BIND/Unbound, Kubernetes and troubleshooting.",
+   "color": "#818cf8",
+   "file": "content/dns.md",
+   "questions": 49,
+   "new": 49
+  },
+  {
    "slug": "ospf",
    "title": "OSPF",
    "category": "routing",
@@ -104,8 +115,8 @@
    "description": "ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations.",
    "color": "#a78bfa",
    "file": "content/zscaler.md",
-   "questions": 55,
-   "new": 0
+   "questions": 82,
+   "new": 27
   },
   {
    "slug": "aci",
@@ -161,6 +172,17 @@
    "file": "content/wireless.md",
    "questions": 74,
    "new": 0
+  },
+  {
+   "slug": "gcp",
+   "title": "GCP Networking & Security",
+   "category": "cloud",
+   "short": "GCP",
+   "description": "VPC, firewall policies, Cloud Router, HA VPN, Interconnect, load balancing, PSC, VPC-SC, GKE and landing zones.",
+   "color": "#4ade80",
+   "file": "content/gcp.md",
+   "questions": 48,
+   "new": 48
   },
   {
    "slug": "aws",

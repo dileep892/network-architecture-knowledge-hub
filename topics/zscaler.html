@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
 <title>Zscaler &amp; Zero Trust Interview Questions and Answers | Network Architecture Knowledge Hub</title>
-<meta name="description" content="ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations."><link rel="canonical" href="https://YOUR-USER.github.io/network-architecture-knowledge-hub/topics/zscaler.html">
+<meta name="description" content="ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/zscaler.html">
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
 <body><p><a href="../#/topic/zscaler">Open the interactive version</a> · <a href="../">Home</a></p><h1>Zscaler &amp; Zero Trust</h1><p>ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations.</p>
 <h3 id="q1-what-is-zero-trust-and-what-are-its-core-principles">Q1: What
@@ -1026,4 +1026,1570 @@ inspection capacity and latency, number and proximity of edges, ZTNA
 depth, DLP/CASB quality, SD-WAN integration, management simplicity,
 price and the existing ecosystem. Avoid claiming absolute superiority;
 use your own testing criteria.</p>
+<h3
+id="q56-how-do-you-construct-and-order-zia-policy-so-it-is-predictable-and-in-what-order-does-the-engine-evaluate-it">Q56:
+How do you construct and order ZIA policy so it is predictable, and in
+what order does the engine evaluate it?</h3>
+<p><strong>Answer:</strong> ZIA does not have a single rulebase. Each
+control (URL &amp; Cloud App Control, SSL Inspection, Malware/Advanced
+Threat, Sandbox, DLP, Cloud Firewall, DNS Control, Bandwidth Control and
+so on) has its own ordered rule list. Within a list, rules are evaluated
+<strong>top-down, first match wins</strong>; across controls, a
+transaction passes through several engines and the strictest verdict
+generally applies (a block from any engine ends the transaction).</p>
+<p><strong>Architecture perspective:</strong> think of the path as a
+pipeline: identify the user and location, decide whether to decrypt,
+apply access controls (URL, cloud app, firewall/DNS for non-web),
+inspect content (malware, sandbox, DLP), then log. Decryption decisions
+are made first, because every content engine depends on plaintext.</p>
+<div class="accuracy">
+<p>The exact inter-engine order and the way allow/block verdicts combine
+differ between control types and have changed across releases. Verify
+the current processing order in Zscaler's help portal before you justify
+a design on it, and confirm behaviour with the <strong>Policy
+Test</strong>/URL lookup tools and log fields (rule name, action,
+reason) rather than assumption.</p>
+</div>
+<p><strong>Best practices</strong></p>
+<ul>
+<li>Use criteria in order of specificity: narrow user/group/location
+exceptions at the top, broad defaults at the bottom.</li>
+<li>Name rules by intent and ticket (<code>BLOCK-Gambling-All</code>,
+<code>ALLOW-Dev-GitHub-CHG1234</code>), and keep an explicit default
+rule at the bottom of each list.</li>
+<li>Prefer groups, locations and URL categories over per-user rules;
+keep custom categories small and documented.</li>
+<li>Use <strong>Rule Labels</strong> and <strong>Rule Order</strong>
+reviews as part of change control (see Q82).</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Adding an allow rule above a block and forgetting it also matches
+unintended users.</li>
+<li>Exempting a URL category from SSL inspection and then wondering why
+DLP or sandbox never fires.</li>
+<li>Overlapping time/quotas rules that make the "matched rule" in the
+log surprising.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> How do you prove which rule
+matched? (Web Insights log: rule name and action fields.) How do you
+stage a new rule? (Create it in monitor/allow-with-caution mode for a
+pilot group first.)</p>
+<h3
+id="q57-what-does-zia-dns-control-provide-and-how-would-you-design-its-policy">Q57:
+What does ZIA DNS Control provide and how would you design its
+policy?</h3>
+<p><strong>Answer:</strong> DNS Control (part of the Cloud Firewall
+feature set) inspects and filters DNS requests that traverse Zscaler,
+independent of the HTTP proxy. Rules match on user/group/location,
+<strong>requested domain or domain category</strong>, <strong>DNS record
+type</strong>, and the <strong>resolved IP/category</strong>, and can
+<strong>allow, block (with a chosen response such as NXDOMAIN or a
+sinkhole address), or redirect</strong> the request to a specific
+<strong>DNS gateway</strong> (a customer-defined primary/secondary
+resolver pair, for example your internal resolvers for corporate
+domains).</p>
+<p><strong>Capabilities to name in an interview</strong></p>
+<ul>
+<li><strong>Category filtering</strong> of newly registered domains,
+parked/malicious domains, DGA-looking names.</li>
+<li><strong>DNS tunnelling and exfiltration detection</strong>
+(high-entropy labels, TXT-heavy traffic, known tunnelling tools).</li>
+<li><strong>DoH/DoT control</strong>: DNS over HTTPS appears as web
+traffic to well-known resolvers; control it with the "DNS over HTTPS"
+application/category in URL or cloud-app policy, and block DoT (TCP 853)
+in the firewall so clients cannot bypass inspected DNS.</li>
+<li><strong>Redirect to internal resolvers</strong> for split DNS
+(corporate zones to your DNS, everything else to Zscaler's
+resolver).</li>
+</ul>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li>DNS Control only sees DNS that reaches Zscaler: clients using a
+local resolver via a bypass, or a tunnel that excludes UDP/TCP 53, are
+not covered.</li>
+<li>Block outbound 53/853 from endpoints to anything except sanctioned
+resolvers so rules cannot be sidestepped.</li>
+<li>Log DNS to your SIEM; DNS logs are the best early indicator of C2
+and tunnelling.</li>
+</ul>
+<div class="accuracy">
+<p>Rule field names, response actions and licensing tiers (Standard vs
+Advanced Cloud Firewall) vary by release. Validate the exact options in
+the admin portal.</p>
+</div>
+<p><strong>Follow-up:</strong> How does this differ from an RPZ on your
+own resolvers? (Zscaler policy follows the user off-network; RPZ only
+protects clients that use your resolver.)</p>
+<h3
+id="q58-in-zia-who-performs-the-dns-resolution-for-proxied-versus-tunnelled-traffic-and-why-does-it-matter-for-cdn-and-geo-based-content">Q58:
+In ZIA, who performs the DNS resolution for proxied versus tunnelled
+traffic, and why does it matter for CDN and geo-based content?</h3>
+<p><strong>Answer:</strong> It depends on the forwarding method.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Who resolves the destination name</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Explicit proxy (PAC/browser proxy, Z-Tunnel 1.0)</td>
+<td>The <strong>Zscaler Enforcement Node (ZEN)</strong>: the client
+sends the hostname in the HTTP <code>CONNECT</code>/<code>Host</code>
+and does no DNS for the destination.</td>
+<td>CDN and geo-DNS answers are based on the ZEN's location (good).
+Internal-only names are not resolvable.</td>
+</tr>
+<tr class="even">
+<td>GRE/IPsec tunnel, Z-Tunnel 2.0 (transparent)</td>
+<td>The <strong>client</strong> resolves the name with its local
+resolver, then sends packets to the IP; the ZEN may re-resolve for
+SNI/Host consistency.</td>
+<td>The CDN picks an edge for the <strong>resolver's</strong> location.
+A distant or public resolver (8.8.8.8, ISP resolver in another region)
+can send users to a poor edge.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Architecture perspective:</strong> with transparent
+forwarding, the quality of CDN steering is decided by where the
+<strong>client's recursive resolver</strong> sits and whether it
+supports <strong>EDNS Client Subnet</strong>. Hybrid users on a home ISP
+resolver are normally fine; users forced through a distant corporate
+resolver over VPN are not.</p>
+<p><strong>Troubleshooting</strong></p>
+<ul>
+<li>Compare <code>nslookup cdn.example.com</code> (client) with the IP
+shown in the Zscaler log and ask whether the edge is geographically
+sensible.</li>
+<li>Use <code>https://ip.zscaler.com</code> to confirm which ZEN is
+serving the user.</li>
+<li>If an app breaks only through the tunnel, check whether the ZEN
+resolved a different IP from the client (geo-restricted or split-horizon
+names).</li>
+</ul>
+<p><strong>Best practice:</strong> give branch and remote users nearby
+resolvers (or ZIA's own DNS service where policy permits), avoid
+hair-pinning DNS through a central data centre, and keep DNS Control in
+the path (Q57).</p>
+<h3 id="q59-how-do-you-design-an-enterprise-pac-file-for-zscaler">Q59:
+How do you design an enterprise PAC file for Zscaler?</h3>
+<p><strong>Answer:</strong> A PAC file tells browsers (and proxy-aware
+apps) when to use the Zscaler gateway and when to go
+<strong>DIRECT</strong>. Zscaler can host PAC files and substitutes
+macros for the best gateway for the user's location, which gives
+geo-aware primary/secondary ZENs without hard-coding addresses.</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode javascript"><code class="sourceCode javascript"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">function</span> <span class="fu">FindProxyForURL</span>(url<span class="op">,</span> host) {</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="co">// 1. Cheap string checks first (no DNS lookups)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="fu">isPlainHostName</span>(host) <span class="op">||</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>      <span class="fu">dnsDomainIs</span>(host<span class="op">,</span> <span class="st">&quot;.corp.example.com&quot;</span>) <span class="op">||</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">shExpMatch</span>(host<span class="op">,</span> <span class="st">&quot;*.intranet.example.com&quot;</span>))</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">&quot;DIRECT&quot;</span><span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="co">// 2. Private ranges only if the host is already an IP literal</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (<span class="ss">/</span><span class="sc">^\d+\.\d+\.\d+\.\d+$</span><span class="ss">/</span><span class="op">.</span><span class="fu">test</span>(host) <span class="op">&amp;&amp;</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>      (<span class="fu">isInNet</span>(host<span class="op">,</span> <span class="st">&quot;10.0.0.0&quot;</span><span class="op">,</span> <span class="st">&quot;255.0.0.0&quot;</span>) <span class="op">||</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>       <span class="fu">isInNet</span>(host<span class="op">,</span> <span class="st">&quot;172.16.0.0&quot;</span><span class="op">,</span> <span class="st">&quot;255.240.0.0&quot;</span>) <span class="op">||</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>       <span class="fu">isInNet</span>(host<span class="op">,</span> <span class="st">&quot;192.168.0.0&quot;</span><span class="op">,</span> <span class="st">&quot;255.255.0.0&quot;</span>)))</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="st">&quot;DIRECT&quot;</span><span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="co">// 3. Everything else to Zscaler: primary, secondary, then (optionally) DIRECT</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> <span class="st">&quot;PROXY ${GATEWAY}:80; PROXY ${SECONDARY_GATEWAY}:80; DIRECT&quot;</span><span class="op">;</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<div class="accuracy">
+<p><code>${GATEWAY}</code> and <code>${SECONDARY_GATEWAY}</code> are
+macros used in Zscaler-hosted PAC files; other macros (for example for
+fixed-IP gateways) exist. Confirm the current macro names and the
+recommended template in Zscaler's PAC documentation before
+deploying.</p>
+</div>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li><strong>Avoid <code>dnsResolve()</code> and
+<code>isInNet(hostname, ...)</code></strong> on every request: each call
+forces a synchronous DNS lookup and slows page loads.</li>
+<li>The trailing <code>DIRECT</code> is <strong>fail-open</strong>: if
+both ZENs are unreachable the browser goes straight to the internet.
+Remove it for fail-closed (and accept an outage during Zscaler
+incidents).</li>
+<li>Keep the bypass list short and justified; every bypass is an
+uninspected path.</li>
+<li>PAC only covers proxy-aware HTTP/S; non-web traffic needs tunnels or
+Client Connector (Q18).</li>
+</ul>
+<p><strong>Common mistakes:</strong> pointing PAC at a hard-coded ZEN,
+letting the file grow to hundreds of lines of exceptions, and testing
+only in one browser (browsers cache PAC results and differ in
+<code>isInNet</code> behaviour).</p>
+<h3
+id="q60-compare-gre-and-ipsec-tunnels-from-a-branch-to-zia.-when-would-you-choose-each">Q60:
+Compare GRE and IPsec tunnels from a branch to ZIA. When would you
+choose each?</h3>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>GRE</th>
+<th>IPsec</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Encryption</td>
+<td>None (traffic is HTTPS/inspected at the ZEN anyway)</td>
+<td>Yes (ESP); a NULL-encryption option exists for lower overhead</td>
+</tr>
+<tr class="even">
+<td>Typical per-tunnel throughput guidance</td>
+<td>About <strong>1 Gbps</strong></td>
+<td>About <strong>400 Mbps</strong></td>
+</tr>
+<tr class="odd">
+<td>Overhead / CPU</td>
+<td>Low</td>
+<td>Higher (crypto, IKE state)</td>
+</tr>
+<tr class="even">
+<td>Source IP requirement</td>
+<td><strong>Static public IP</strong> at the branch</td>
+<td>Static IP, or FQDN/UFQDN identity for dynamic IPs</td>
+</tr>
+<tr class="odd">
+<td>Device support</td>
+<td>Most routers/SD-WAN edges</td>
+<td>Wider (firewalls, ISP-provided CPE, cloud gateways)</td>
+</tr>
+<tr class="even">
+<td>Failure detection</td>
+<td>Needs probes/tracking at the branch</td>
+<td>IKE DPD plus tracking</td>
+</tr>
+</tbody>
+</table>
+<div class="accuracy">
+<p>The 1 Gbps and 400 Mbps figures are widely quoted guidance, not
+guarantees. They depend on packet size, platform and Zscaler release.
+Verify current per-tunnel limits and supported IKE/cipher options in
+Zscaler's documentation.</p>
+</div>
+<p><strong>Decision guide</strong></p>
+<ul>
+<li>Choose <strong>GRE</strong> for sites with static IPs and capable
+routers: simplest, cheapest, highest throughput per tunnel.</li>
+<li>Choose <strong>IPsec</strong> when the source IP is dynamic, the
+edge device only supports IPsec, or policy requires encryption on the
+wire between branch and ZEN.</li>
+<li>For more than one tunnel's worth of bandwidth, use <strong>multiple
+tunnels and sub-locations</strong> with traffic split deterministically
+(by source subnet). Per-flow ECMP across tunnels is not a supported way
+to aggregate bandwidth because a single TCP flow must stay on one tunnel
+and asymmetric return paths break inspection.</li>
+</ul>
+<p><strong>Follow-up:</strong> How would you send a branch's guest and
+corporate traffic through different policies? (Sub-locations by internal
+subnet; see Q66.)</p>
+<h3
+id="q61-walk-through-a-resilient-branch-to-zia-tunnel-design-including-mtumss-failover-and-verification.">Q61:
+Walk through a resilient branch-to-ZIA tunnel design, including MTU/MSS,
+failover and verification.</h3>
+<p><strong>Architecture perspective:</strong> each branch builds a
+<strong>primary tunnel to the nearest ZEN</strong> and a
+<strong>secondary tunnel to a different ZEN or data centre</strong>.
+Routing/PBR sends internet-bound traffic into the primary tunnel and
+fails over when tracking declares it down. Everything for the ZEN's own
+addresses must be routed via the underlay, not into the tunnel
+(otherwise recursion).</p>
+<p><strong>Configuration (skeleton only)</strong></p>
+<p>This is a <strong>generic Cisco IOS-XE-style skeleton</strong>, not a
+validated Zscaler config. Use Zscaler's published guide for your exact
+platform and release for tunnel addressing, health-check method and the
+required internal IP ranges.</p>
+<pre><code>! SKELETON - follow Zscaler&#39;s platform guide
+interface Tunnel100
+ description ZIA-PRIMARY
+ ip address &lt;tunnel-ip&gt; &lt;mask&gt;
+ tunnel source &lt;wan-interface&gt;
+ tunnel destination &lt;primary-ZEN-VIP&gt;
+ ip mtu 1400
+ ip tcp adjust-mss 1360
+!
+interface Tunnel101
+ description ZIA-SECONDARY
+ ip address &lt;tunnel-ip-2&gt; &lt;mask&gt;
+ tunnel source &lt;wan-interface&gt;
+ tunnel destination &lt;secondary-ZEN-VIP&gt;
+ ip mtu 1400
+ ip tcp adjust-mss 1360</code></pre>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li><strong>MTU/MSS:</strong> GRE adds 24 bytes (20 IP + 4 GRE) and
+IPsec more; ~1400/1360 gives headroom. See Q46.</li>
+<li><strong>Health:</strong> track reachability (IP SLA/probe through
+the tunnel to a Zscaler health target or via the router's tunnel
+keepalive if the platform supports it) and withdraw the primary on
+failure.</li>
+<li><strong>Return path symmetry:</strong> return traffic arrives
+through the same tunnel; do not NAT the branch twice in ways that change
+the source.</li>
+<li><strong>Only web and firewall-inspectable traffic</strong> should
+enter the tunnel; exclude DC-bound and cloud-direct flows.</li>
+</ul>
+<p><strong>Verification:</strong> from a branch host open
+<code>https://ip.zscaler.com</code> (shows the ZEN and cloud), run a
+continuous ping/HTTP test through each tunnel, and failover-test in a
+maintenance window.</p>
+<p><strong>Common mistakes:</strong> pointing the secondary at the same
+ZEN, routing the ZEN VIP into the tunnel, and forgetting MSS clamping
+(symptom: some sites hang after TLS handshake).</p>
+<h3
+id="q62-how-do-you-handle-quichttp-3-certificate-pinning-and-mutual-tls-applications-in-a-zia-deployment">Q62:
+How do you handle QUIC/HTTP-3, certificate pinning and mutual-TLS
+applications in a ZIA deployment?</h3>
+<p><strong>Answer:</strong> ZIA's inspection is built on TCP-based TLS
+proxying. These three cases defeat or bypass it unless you plan for
+them.</p>
+<p><strong>QUIC / HTTP-3 (UDP 443)</strong></p>
+<ul>
+<li>Browsers prefer QUIC to Google, YouTube, Meta and many CDNs. Because
+it is not inspected, it either bypasses controls or is dropped
+inconsistently.</li>
+<li>Standard approach: <strong>block UDP 443 (and 80)</strong> with a
+Cloud Firewall rule so clients fall back to TCP/TLS, and in managed
+browsers also set policy such as Chrome's
+<code>QuicAllowed=false</code>.</li>
+<li>Check the log: "blocked QUIC" hits are expected during rollout, not
+an incident.</li>
+</ul>
+<p><strong>Certificate pinning</strong></p>
+<ul>
+<li>Apps that pin the server certificate reject Zscaler's re-signed
+certificate (mobile banking, some update clients, security tools).</li>
+<li>Fix: add the app's domains to an <strong>SSL inspection
+bypass</strong> rule, scoped narrowly, and still apply
+URL/category/firewall policy to the connection.</li>
+</ul>
+<p><strong>Mutual TLS (client certificates)</strong></p>
+<ul>
+<li>ZIA cannot present the client's private key to the origin; the
+second TLS leg fails. Bypass inspection for those hosts and, where
+policy demands, restrict by destination IP/FQDN and user.</li>
+</ul>
+<p><strong>Best practices</strong></p>
+<ul>
+<li>Maintain a living <strong>SSL bypass register</strong> with owner,
+reason and review date.</li>
+<li>Prefer category-based bypass for privacy classes (health, financial)
+rather than domain lists.</li>
+<li>Monitor "SSL inspection bypass" and "SSL handshake failure" logs
+weekly.</li>
+</ul>
+<p><strong>Follow-up:</strong> How does ECH (Encrypted ClientHello)
+change this? See Q52.</p>
+<h3
+id="q63-what-is-a-sound-strategy-for-microsoft-365-and-teams-traffic-with-zia">Q63:
+What is a sound strategy for Microsoft 365 and Teams traffic with
+ZIA?</h3>
+<p><strong>Answer:</strong> Microsoft publishes endpoint categories
+(<strong>Optimize</strong>, <strong>Allow</strong>,
+<strong>Default</strong>) and recommends sending the small
+<strong>Optimize</strong> set (core Exchange Online, SharePoint/OneDrive
+and Teams media) directly or through a minimal-latency path, not through
+a traditional proxy, while Default and most Allow traffic can be proxied
+and inspected normally.</p>
+<p><strong>Architecture perspective</strong></p>
+<ul>
+<li>Teams <strong>media</strong> (UDP 3478-3481 plus 443 fallback) is
+latency- and jitter-sensitive and rides UDP; classic explicit-proxy
+forwarding handles only HTTP/S.</li>
+<li>With <strong>Client Connector in Z-Tunnel 2.0</strong>, UDP can
+traverse Zscaler (DTLS), so media does not have to be bypassed, but many
+organisations still bypass the Optimize category for the best
+experience.</li>
+<li>Zscaler provides a <strong>recommended Microsoft 365 policy
+set</strong> (bypass lists maintained from Microsoft's endpoint feed).
+Use it instead of hand-built lists.</li>
+</ul>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li>Decide per category: inspect (DLP, tenant restrictions per Q25)
+versus bypass (performance). Document the risk of bypassed paths.</li>
+<li>Keep tenant restriction headers for Default/Allow traffic so
+personal Microsoft accounts are blocked.</li>
+<li>Use <strong>ZDX</strong> Microsoft 365 and Teams probes to prove the
+experience before and after.</li>
+</ul>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Hard-coding Microsoft IP ranges (they change; automate from
+Microsoft's published feed).</li>
+<li>Bypassing all <code>*.microsoft.com</code>, which also bypasses a
+lot of non-Optimize traffic.</li>
+<li>Ignoring that SD-WAN local-breakout and Zscaler policies can fight
+each other for the same flow (Q45).</li>
+</ul>
+<h3
+id="q64-how-do-you-design-cloud-sandbox-and-advanced-threat-protection-policy-without-hurting-productivity">Q64:
+How do you design Cloud Sandbox and Advanced Threat Protection policy
+without hurting productivity?</h3>
+<p><strong>Answer:</strong> <strong>Advanced Threat Protection
+(ATP)</strong> blocks known-bad content in line (malicious and phishing
+URLs, botnet/C2 callbacks, cryptomining, risky protocols, suspicious
+active content). <strong>Cloud Sandbox</strong> detonates
+<strong>unknown</strong> files in a virtual environment and returns a
+verdict. They are complementary: ATP handles what is already known; the
+sandbox handles what is not.</p>
+<p><strong>Sandbox policy design</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Decision</th>
+<th>Typical choice</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>File types</td>
+<td>Executables, scripts, Office, PDF, archives, installers (start
+broad, narrow on false positives)</td>
+</tr>
+<tr class="even">
+<td>First-time-seen unknown files</td>
+<td><strong>Quarantine until verdict</strong> for high-risk groups
+(finance, admins, help desk); <strong>allow and scan</strong> (detect
+after the fact) for latency-sensitive groups</td>
+</tr>
+<tr class="odd">
+<td>Exceptions</td>
+<td>Software-deployment servers and known-good vendor domains via a
+narrow URL-category or hash allow list</td>
+</tr>
+<tr class="even">
+<td>Password-protected archives</td>
+<td>Block or quarantine, or prompt for the password where supported</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Prerequisites and constraints</strong></p>
+<ul>
+<li><strong>SSL inspection must cover the download source</strong>,
+otherwise the sandbox only sees HTTP and clear-text.</li>
+<li>Detonation adds delay (seconds to minutes); communicate it to users
+and tune file size limits.</li>
+<li>Retroactive detection: a file allowed earlier and later convicted
+generates an incident, so tie sandbox alerts to your SOC and EDR for
+host cleanup.</li>
+</ul>
+<p><strong>Best practices:</strong> pilot in "allow and scan", review
+verdicts for two weeks, then move high-risk groups to quarantine. Use
+hash allow/block lists for known benign and malicious files, and review
+the sandbox report (behaviour, dropped files, network IOCs) for every
+convicted file.</p>
+<p><strong>Follow-up:</strong> How do you handle a false positive on an
+internal tool? (Hash allow-list after verification; fix the build
+pipeline to sign and host it on an exempt internal URL.)</p>
+<h3
+id="q65-describe-a-methodology-for-rolling-out-zia-dlp-dictionaries-edm-idm-ocr-without-business-disruption.">Q65:
+Describe a methodology for rolling out ZIA DLP (dictionaries, EDM, IDM,
+OCR) without business disruption.</h3>
+<p><strong>Answer:</strong> DLP fails in practice because of noisy
+rules, not because of weak technology. Roll it out in phases.</p>
+<p><strong>Building blocks</strong></p>
+<ul>
+<li><strong>Dictionaries:</strong> predefined (card numbers, national
+IDs, source code, credentials) and custom (patterns, keywords, with
+thresholds and proximity).</li>
+<li><strong>Engines:</strong> logical combinations of dictionaries (for
+example "card number AND 5+ occurrences").</li>
+<li><strong>EDM (Exact Data Match):</strong> match against a hashed
+index of real structured records (customer table, employee IDs); the
+cleartext never leaves your site, and false positives drop sharply.</li>
+<li><strong>IDM (Indexed Document Match):</strong> fingerprints of
+sensitive documents/templates, so excerpts and variants are
+detected.</li>
+<li><strong>OCR:</strong> extracts text from images and screenshots
+before scanning.</li>
+</ul>
+<p><strong>Rollout phases</strong></p>
+<ol type="1">
+<li><strong>Discover:</strong> monitor-only rules on all users, key SaaS
+(upload paths) and web posts; review incident volume and top matching
+dictionaries.</li>
+<li><strong>Tune:</strong> raise thresholds, add exclusions (approved
+destinations, tenant-restricted corporate SaaS), move critical data
+types to EDM/IDM.</li>
+<li><strong>Pilot enforce:</strong> block on a pilot group with a clear
+end-user notification and a self-service justification/exception
+route.</li>
+<li><strong>Expand and integrate:</strong> extend to all users, add the
+incident workflow to the SOC (SIEM/ticket), and review monthly.</li>
+</ol>
+<p><strong>Prerequisites:</strong> SSL inspection must be enabled for
+the traffic (otherwise DLP sees ciphertext), and corporate SaaS tenant
+must be identified so legitimate uploads are not blocked.</p>
+<p><strong>Common mistakes:</strong> enabling block mode on day one,
+relying on regex-only dictionaries for names/addresses, and not
+assigning an owner to triage incidents.</p>
+<p><strong>Follow-up:</strong> How does endpoint or email DLP differ
+from web DLP? (Different channels; the Zscaler web policy covers HTTP/S
+transfers and API-connected SaaS, not USB or local copies.)</p>
+<h3
+id="q66-how-do-you-use-locations-sub-locations-xff-and-policy-for-guest-wi-fi-byod-and-corporate-users-on-the-same-site">Q66:
+How do you use locations, sub-locations, XFF and policy for guest Wi-Fi,
+BYOD and corporate users on the same site?</h3>
+<p><strong>Answer:</strong> A <strong>location</strong> identifies an
+egress (public IP or tunnel). <strong>Sub-locations</strong> carve it by
+<strong>internal IP range</strong> (or, with
+<strong>X-Forwarded-For</strong>, by the client's inner IP behind an
+upstream proxy) so you can apply different policy, authentication and
+bandwidth to each population while sharing one egress.</p>
+<p><strong>Typical design</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Population</th>
+<th>Sub-location</th>
+<th>Policy intent</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Corporate managed (Client Connector)</td>
+<td>Parent location</td>
+<td>Full policy, SSO, SSL inspection, DLP</td>
+</tr>
+<tr class="even">
+<td>Guest Wi-Fi</td>
+<td>Guest sub-location (own subnet)</td>
+<td>No authentication or captive-portal/AUP, strict URL categories, no
+internal access, bandwidth cap, SSL inspect where legal</td>
+</tr>
+<tr class="odd">
+<td>BYOD / unmanaged</td>
+<td>BYOD sub-location</td>
+<td>Browser isolation for risky categories, restricted cloud apps,
+tenant restrictions, no corporate SSL certificate required</td>
+</tr>
+<tr class="even">
+<td>Servers/IoT</td>
+<td>Dedicated sub-location</td>
+<td>Allow-list only, no user auth (identify by IP)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Key settings to know</strong></p>
+<ul>
+<li><strong>Authentication:</strong> enforce on corporate sub-locations;
+exempt on guest/IoT (policy by location instead of user).</li>
+<li><strong>XFF:</strong> when another proxy or load balancer sits in
+front, enable "use XFF" so Zscaler sees the real client IP; secure
+against spoofing by trusting only known upstream proxies.</li>
+<li><strong>Bandwidth Control:</strong> classify guest and recreational
+traffic into a low-priority class with a guaranteed minimum for business
+apps (Q63).</li>
+<li><strong>Caution/AUP</strong> interstitial for guests, and
+<strong>Unauthenticated Traffic</strong> handling set per location.</li>
+</ul>
+<p><strong>Common mistakes:</strong> overlapping sub-location ranges,
+forgetting that sub-locations only work when the inner IP is visible to
+the ZEN (NAT before the tunnel hides it), and exempting a whole subnet
+from SSL inspection "to fix one app".</p>
+<h3
+id="q67-how-does-zia-cloud-firewall-handle-non-web-traffic-and-what-are-nat-control-and-the-main-firewall-policy-patterns">Q67:
+How does ZIA Cloud Firewall handle non-web traffic and what are NAT
+Control and the main firewall policy patterns?</h3>
+<p><strong>Answer:</strong> The explicit-proxy path only carries HTTP/S.
+<strong>Cloud Firewall</strong> extends ZIA to <strong>all ports and
+protocols</strong> that reach Zscaler through GRE, IPsec or Z-Tunnel
+2.0. It is a cloud, stateful, user- and location-aware firewall with an
+optional <strong>advanced</strong> tier adding application-aware rules,
+DPI, <strong>IPS</strong>, <strong>DNS Control</strong> (Q57),
+<strong>FTP control</strong> and <strong>NAT Control</strong>.</p>
+<p><strong>Policy components</strong></p>
+<ul>
+<li><strong>Firewall Filtering rules:</strong> 5-tuple plus
+user/group/location, network application, network service and
+FQDN/destination groups; actions allow, block, block ICMP error, or
+evaluate further.</li>
+<li><strong>NAT Control:</strong> rewrite the destination (IP/port) for
+matching traffic, for example to steer a legacy application to a
+different endpoint.</li>
+<li><strong>IPS:</strong> signature-based protection for non-web traffic
+(needs the advanced tier).</li>
+<li><strong>Default rule:</strong> the last rule decides what happens to
+non-web traffic that matched nothing. Treat it deliberately.</li>
+</ul>
+<p><strong>Typical policy pattern</strong></p>
+<ol type="1">
+<li>Allow DNS to sanctioned resolvers; block 53/853 elsewhere.</li>
+<li>Block QUIC (UDP 80/443) so browsers fall back to TCP (Q62).</li>
+<li>Allow business protocols (SSH, SMTP via authenticated relay, NTP) to
+explicit destinations.</li>
+<li>Block risky services (remote-access tools, P2P, anonymisers) by
+network application.</li>
+<li>Default: block or log-and-allow during rollout, then tighten.</li>
+</ol>
+<div class="accuracy">
+<p>Feature names, rule options and which functions need the advanced
+licence differ by subscription and release. Verify in the portal. Also
+confirm unsupported protocols (for example some peer-to-peer or
+active-mode FTP behaviours) before migrating.</p>
+</div>
+<p><strong>Common mistakes:</strong> assuming PAC users are covered for
+non-web traffic, and forgetting that return traffic for server-initiated
+sessions is not supported.</p>
+<h3
+id="q68-how-do-you-design-client-connector-app-profiles-and-forwarding-profiles-for-different-user-groups">Q68:
+How do you design Client Connector app profiles and forwarding profiles
+for different user groups?</h3>
+<p><strong>Answer:</strong> Two objects work together. The <strong>App
+Profile</strong> decides <em>who</em> gets which Client Connector
+behaviour; the <strong>Forwarding Profile</strong> decides <em>how
+traffic is steered</em> for each network the device is on.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Object</th>
+<th>Controls</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>App Profile</td>
+<td>Assigned by user group/OS/policy. Enables ZIA/ZPA/ZDX,
+authentication, passcodes for logout/disable/uninstall, fail-open
+behaviour, device posture, "Restart Services" rights, logging level</td>
+</tr>
+<tr class="even">
+<td>Forwarding Profile</td>
+<td>Per network type (<strong>Trusted</strong>,
+<strong>Off-trusted</strong>, <strong>VPN-trusted</strong>,
+<strong>Split-VPN trusted</strong>): tunnel mode (<strong>Z-Tunnel
+1.0/2.0, Tunnel with local proxy, Enforce proxy, Direct</strong>), PAC
+URL, bypass lists, DNS handling</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design pattern</strong></p>
+<ul>
+<li><strong>Standard employee:</strong> Z-Tunnel 2.0 off-network;
+"direct" or tunnel on trusted network according to policy (Q41).</li>
+<li><strong>Developers/IT:</strong> wider bypass lists and logging, with
+passcode-protected disable.</li>
+<li><strong>Privileged/executives:</strong> strictest profile with
+isolation and tight SSL exemptions.</li>
+<li><strong>Kiosks/shared devices:</strong> user-less/machine tunnel
+with a restricted profile.</li>
+<li><strong>Pilot ring:</strong> a canary profile that receives new
+versions first.</li>
+</ul>
+<p><strong>Deployment</strong></p>
+<ul>
+<li>Deliver by MDM (Intune, Jamf, Workspace ONE, GPO) with silent
+install parameters for cloud name, user domain and policy token.
+Parameter names differ by installer and version.</li>
+<li>Pin the client version per ring and stage upgrades.</li>
+<li>For support: the client UI <strong>Export Logs</strong> function (or
+the equivalent CLI/log folder) gives the troubleshooting bundle.</li>
+</ul>
+<div class="accuracy">
+<p>Silent-install property names and log locations vary by client
+version and OS. Confirm them for the version you are rolling out.</p>
+</div>
+<p><strong>Common mistakes:</strong> one global profile for everyone, no
+canary ring, letting users disable the client without passcode control,
+and mismatching trusted-network criteria so users are "on trusted" from
+a hotel network.</p>
+<h3
+id="q69-how-do-you-design-bypass-rules-in-client-connector-and-how-do-packet-filter-and-route-based-z-tunnel-2.0-modes-differ">Q69:
+How do you design bypass rules in Client Connector, and how do
+packet-filter and route-based Z-Tunnel 2.0 modes differ?</h3>
+<p><strong>Answer:</strong> Z-Tunnel 2.0 captures all ports and
+protocols, so a <strong>bypass</strong> is the only way traffic reaches
+the internet or a local device without Zscaler. Bypass is a security
+decision, not a convenience switch.</p>
+<p><strong>Bypass types</strong></p>
+<ul>
+<li><strong>IP/CIDR bypass:</strong> printers, local subnets, VPN
+concentrators, and any address range that must not be tunnelled.</li>
+<li><strong>Domain/hostname bypass:</strong> names resolved on the
+client (used where the destination IP moves).</li>
+<li><strong>Application/process bypass:</strong> excludes a specific
+process (for example a legacy VPN client or a media app). Availability
+depends on OS and mode.</li>
+<li><strong>VPN gateway bypass:</strong> allows a third-party VPN client
+to reach its gateway while Zscaler stays active (needed for
+coexistence).</li>
+</ul>
+<p><strong>Packet-filter based versus route-based</strong></p>
+<ul>
+<li><strong>Packet-filter based:</strong> the client intercepts traffic
+at the packet layer (OS filtering platform) and decides per packet;
+bypass lists are respected by destination or process without altering
+the routing table. It is more flexible with VPN coexistence and
+local-network exclusions.</li>
+<li><strong>Route-based:</strong> the client installs routes to a
+virtual adapter and sends matching traffic to Zscaler; bypass is
+expressed as routes that exclude destinations. It is simpler to reason
+about and sometimes preferred where packet filtering conflicts with
+security software, but it depends on routing precedence versus other
+adapters.</li>
+</ul>
+<p><strong>Best practices</strong></p>
+<ul>
+<li>Start with a minimal list and add entries only with a ticket and an
+owner.</li>
+<li>For coexistence with another VPN, document precedence, DNS behaviour
+and which side owns internet traffic.</li>
+<li>Review bypass hits in the client logs and in ZDX.</li>
+</ul>
+<div class="accuracy">
+<p>Which modes exist per OS, and the names of options, change across
+Client Connector releases. Check release notes before relying on
+specific behaviour.</p>
+</div>
+<p><strong>Common mistakes:</strong> bypassing entire SaaS suites "for
+performance", leaving old test entries in the profile, and forgetting
+local-network bypass so printers and AirPlay fail.</p>
+<h3
+id="q70-how-do-you-design-zpa-access-policy-for-least-privilege-samlscim-attributes-posture-rule-order-re-authentication-isolation">Q70:
+How do you design ZPA access policy for least privilege (SAML/SCIM
+attributes, posture, rule order, re-authentication, isolation)?</h3>
+<p><strong>Answer:</strong> ZPA is <strong>default deny</strong>: a user
+reaches an application only if an <strong>Access Policy</strong> rule
+allows it. Rules are evaluated <strong>top-down, first match
+wins</strong>, so order is part of the design.</p>
+<p><strong>Criteria you can combine in a rule</strong></p>
+<ul>
+<li><strong>Application segments / segment groups</strong> (what).</li>
+<li><strong>User identity:</strong> SAML attributes and <strong>SCIM
+groups</strong> from the IdP (who). Prefer groups synced by SCIM, which
+are available even for users who have not logged in recently.</li>
+<li><strong>Client type</strong> (Client Connector, Browser Access,
+Privileged Remote Access).</li>
+<li><strong>Device posture profiles</strong> (disk encryption, EDR
+running, OS patch level, certificate present, domain joined).</li>
+<li><strong>Trusted network</strong> and
+<strong>country/location</strong> criteria.</li>
+</ul>
+<p><strong>Design pattern</strong></p>
+<ol type="1">
+<li>Top: explicit <strong>deny</strong> for known-bad conditions
+(non-compliant posture to crown-jewel apps).</li>
+<li>Middle: <strong>allow</strong> by application-segment group and user
+group, one rule per business function.</li>
+<li>Condition high-risk apps on <strong>posture + MFA</strong> (step-up)
+and a shorter <strong>re-authentication timeout</strong> (see the
+Timeout Policy, Q31).</li>
+<li>Use the <strong>Isolation policy</strong> to render risky or
+unmanaged-device access inside Browser Isolation instead of allowing a
+native connection (Q23).</li>
+<li>Bottom: explicit default deny so the intent is visible in the rule
+list.</li>
+</ol>
+<p><strong>Best practices</strong></p>
+<ul>
+<li>Segment applications finely (by function and sensitivity), not one
+giant "Corporate Apps" segment.</li>
+<li>Test with a pilot group and review <strong>User Activity</strong>
+and <strong>Policy Evaluation</strong> logs before widening.</li>
+<li>Keep a quarterly rule review: delete rules with zero hits.</li>
+</ul>
+<p><strong>Common mistakes:</strong> broad <code>*</code> application
+segments plus a broad allow, putting an allow above the posture-based
+deny, relying on IdP groups that are not synced, and mixing business and
+temporary-access rules without expiry.</p>
+<p><strong>Follow-up:</strong> How would you give a contractor
+time-boxed access? (Dedicated group, access rule with expiry or
+time-based criteria, isolation or PRA with session recording.)</p>
+<h3
+id="q71-how-do-you-design-zpa-application-segments-wildcards-inclusive-vs-exclusive-matching-overlapping-segments-and-publish-browser-access-apps">Q71:
+How do you design ZPA application segments (wildcards, inclusive vs
+exclusive matching, overlapping segments) and publish Browser Access
+apps?</h3>
+<p><strong>Answer:</strong> An <strong>application segment</strong> is a
+set of domains/IPs and ports plus the <strong>segment group</strong> and
+<strong>server group</strong> that deliver it. Client Connector
+intercepts only traffic that matches a segment, so segment design
+controls both security and DNS behaviour (Q29).</p>
+<p><strong>Matching considerations</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Topic</th>
+<th>Guidance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Wildcards</td>
+<td><code>*.corp.example.com</code> captures many apps and is easy to
+over-grant; use it for discovery or a tightly scoped zone and then carve
+out specific segments</td>
+</tr>
+<tr class="even">
+<td>Overlap</td>
+<td>Identical or overlapping domains/ports in two segments historically
+caused conflicts. Newer <strong>match-style (inclusive vs exclusive /
+multi-match)</strong> settings let overlapping segments coexist and be
+selected by policy; check the current behaviour before relying on
+it</td>
+</tr>
+<tr class="odd">
+<td>Port ranges</td>
+<td>List only the ports the application needs; large ranges widen the
+attack surface</td>
+</tr>
+<tr class="even">
+<td>UDP/ICMP</td>
+<td>Declare UDP and ICMP explicitly where needed</td>
+</tr>
+<tr class="odd">
+<td>Bypass option</td>
+<td>Per-segment "use client forwarding policy", "always bypass" or
+"never bypass" (Q30)</td>
+</tr>
+</tbody>
+</table>
+<div class="accuracy">
+<p>Overlap and multi-match behaviour has changed between releases.
+Verify with the product documentation, and test on a pilot tenant if you
+are migrating existing segments.</p>
+</div>
+<p><strong>Browser Access (clientless)</strong></p>
+<ul>
+<li>Users open <code>https://app.example.com</code> from a browser with
+no client. The public hostname is a <strong>CNAME to ZPA's Browser
+Access service</strong>.</li>
+<li>You assign a <strong>TLS certificate</strong> for that FQDN to the
+segment (public CA recommended) so browsers trust it.</li>
+<li>The ZPA broker authenticates the user (SAML), applies Access Policy,
+then tunnels to the App Connector.</li>
+</ul>
+<p><strong>Best practices:</strong> group segments by owner and
+sensitivity, name them consistently (<code>APP-Finance-ERP-443</code>),
+and keep documentation of which segments overlap and why.</p>
+<p><strong>Common mistakes:</strong> a single catch-all wildcard that
+breaks internal DNS resolution of unrelated names, forgetting the
+certificate expiry on Browser Access apps, and defining the same host in
+two segments with different policies.</p>
+<h3
+id="q72-a-user-can-resolve-an-internal-app-name-but-zpa-does-not-tunnel-the-connection.-walk-through-the-dns-interplay-with-client-connector.">Q72:
+A user can resolve an internal app name but ZPA does not tunnel the
+connection. Walk through the DNS interplay with Client Connector.</h3>
+<p><strong>Scenario:</strong> <code>erp.corp.example.com</code> works
+from the office but not from home with Client Connector connected.
+Another user on the same app segment works.</p>
+<p><strong>How the flow should work (recap of Q29):</strong> the
+client's resolver query for a name that matches an application segment
+is intercepted, Client Connector returns a <strong>synthetic IP</strong>
+from the ZPA range, and traffic to that IP is sent to the broker, which
+asks the <strong>App Connector</strong> to resolve and connect to the
+real server.</p>
+<p><strong>Likely causes and how to check each</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Cause</th>
+<th>Symptom</th>
+<th>Check / fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Hosts-file entry</strong> or stale DNS cache</td>
+<td>Real IP resolved locally, so no interception</td>
+<td><code>ipconfig /displaydns</code>, <code>getent hosts</code>, flush
+cache, remove the entry</td>
+</tr>
+<tr class="even">
+<td><strong>Third-party VPN</strong> or local resolver wins</td>
+<td>Name resolves through the VPN, not Client Connector</td>
+<td>Align DNS order, exclude the corporate domain from the VPN, or set
+the VPN gateway bypass (Q69)</td>
+</tr>
+<tr class="odd">
+<td><strong>Browser DoH</strong> (Chrome/Edge/Firefox "secure DNS")</td>
+<td>Browser resolves the internal name against a public resolver and
+fails or gets a public IP</td>
+<td>Disable DoH by policy or point it at the corporate/Zscaler
+resolver</td>
+</tr>
+<tr class="even">
+<td><strong>AAAA record</strong> returned</td>
+<td>IPv6 address bypasses the IPv4 intercept path</td>
+<td>Remove AAAA for the internal name or confirm IPv6 handling in the
+segment</td>
+</tr>
+<tr class="odd">
+<td><strong>Search suffix</strong></td>
+<td>Short name <code>erp</code> is expanded differently</td>
+<td>Test the FQDN, review DNS suffix configuration</td>
+</tr>
+<tr class="even">
+<td><strong>Segment mismatch</strong></td>
+<td>Name not in a segment, wrong port, or policy denies</td>
+<td>Compare the requested FQDN and port to the segment; check the policy
+evaluation log</td>
+</tr>
+<tr class="odd">
+<td><strong>Connector cannot resolve</strong></td>
+<td>Synthetic IP returned but connection fails</td>
+<td>From the Connector run <code>dig erp.corp.example.com</code> and
+<code>nc -vz &lt;ip&gt; &lt;port&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Troubleshooting commands (client)</strong></p>
+<pre><code>nslookup erp.corp.example.com</code></pre>
+<p>Expect an address from the ZPA synthetic range when the client is
+connected and the name matches an application segment. A real corporate
+address means interception did not happen.</p>
+<p><strong>Best practices:</strong> publish a one-page "DNS rules for
+ZPA" (who owns internal DNS, how split DNS works, which domains belong
+to which segment), disable browser DoH on managed endpoints, and test
+AAAA behaviour.</p>
+<h3
+id="q73-how-do-you-troubleshoot-an-app-connector-that-shows-unhealthy-or-cannot-reach-its-applications">Q73:
+How do you troubleshoot an App Connector that shows unhealthy or cannot
+reach its applications?</h3>
+<p><strong>Answer:</strong> An App Connector is a lightweight VM or
+container that makes <strong>outbound-only TLS connections</strong> to
+ZPA brokers and then dials your internal servers on behalf of authorised
+users. Troubleshoot in three layers: <strong>service</strong>,
+<strong>control path to ZPA</strong>, <strong>data path to the
+application</strong>.</p>
+<p><strong>1. Service health (on the Connector host)</strong></p>
+<pre><code>systemctl status zpa-connector
+systemctl status zpa-connector-child
+journalctl -u zpa-connector --since &quot;30 min ago&quot;</code></pre>
+<p>The connector runs a parent service and a child service that handles
+tunnels. Logs are normally under <code>/opt/zscaler/var/log/</code>.
+Confirm the exact unit names and log paths for your Connector version,
+as packaging has changed over time.</p>
+<p><strong>2. Control path to ZPA</strong></p>
+<ul>
+<li>Outbound <strong>TCP 443</strong> to the ZPA cloud endpoints must be
+allowed (Zscaler publishes the current FQDN/IP list for your cloud; do
+not hard-code it from memory).</li>
+<li>No TLS inspection of the Connector's outbound traffic: the
+connection uses mutual TLS and will fail through a decrypting
+proxy.</li>
+<li>Check time sync (NTP), DNS resolution from the Connector, and egress
+firewall/NAT.</li>
+<li>Provision key and certificate state: a connector that was cloned
+from an image shares identity and can flap; deploy from a clean image
+with its own provisioning key.</li>
+</ul>
+<p><strong>3. Data path</strong></p>
+<pre><code>dig app.corp.example.com
+nc -vz 10.20.30.40 443
+curl -v --connect-timeout 5 https://app.corp.example.com</code></pre>
+<p>If these fail, the problem is the network between Connector and
+server (firewall, route, DNS, server down), not ZPA.</p>
+<p><strong>Operational points</strong></p>
+<ul>
+<li>Connectors need <strong>resources and OS support</strong> per
+Zscaler's current requirements; review the sizing guidance (Q36).</li>
+<li>Use <strong>Connector Groups</strong> in at least two failure
+domains and monitor "Connector status" and the ZPA diagnostics log
+stream.</li>
+<li>Automatic upgrade windows can restart connectors; stagger them
+across groups.</li>
+</ul>
+<p><strong>Common mistakes:</strong> placing the Connector behind SSL
+inspection, using one Connector per site, and restoring a VM snapshot
+(stale registration).</p>
+<h3
+id="q74-how-do-you-tune-zpa-performance-broker-selection-connector-placement-microtunnels">Q74:
+How do you tune ZPA performance (broker selection, Connector placement,
+microtunnels)?</h3>
+<p><strong>Answer:</strong> User-to-app latency has four parts:
+<strong>user to Service Edge</strong>, <strong>Service Edge to App
+Connector</strong>, <strong>Connector to server</strong>, and server
+time. You control placement and selection of the first three.</p>
+<p><strong>Architecture perspective</strong></p>
+<ul>
+<li>The client connects to the <strong>nearest/lowest-latency Service
+Edge</strong> (Public or Private). A <strong>microtunnel</strong> per
+application session is stitched between the client-side and
+Connector-side tunnels at the Service Edge, so there is no inbound
+connection to the data centre.</li>
+<li>The control plane (broker) chooses a Connector from the
+<strong>server group</strong> by criteria such as
+<strong>location/proximity and health</strong>. Place Connectors in the
+<strong>same data centre or cloud region as the application</strong> and
+ideally the same L2/L3 segment path.</li>
+<li>A <strong>Private Service Edge</strong> in your own data centre lets
+users on the campus network reach apps without leaving the building,
+reducing latency and cloud dependency.</li>
+</ul>
+<p><strong>Tuning levers</strong></p>
+<ul>
+<li><strong>Connector Groups by location,</strong> with enough capacity
+at each site and a different group for a DR site.</li>
+<li><strong>Segment-to-server-group mapping</strong> so users in Europe
+hit the EU Connectors.</li>
+<li><strong>Avoid hair-pinning</strong> through a distant Connector for
+apps replicated in many regions.</li>
+<li><strong>MTU/MSS and TCP window</strong> on the Connector-to-server
+segment for large transfers; consider moving bulk file movement to a
+native path.</li>
+<li>Use <strong>ZDX</strong> (Q26, Q75) to measure real user experience,
+not just tunnel health.</li>
+</ul>
+<p><strong>Troubleshooting a slow app</strong></p>
+<ol type="1">
+<li>Compare ZDX web-probe times for the app with a nearby baseline.</li>
+<li>Check which Service Edge and Connector served the session (client
+and ZPA logs).</li>
+<li>Test from the Connector host: latency and throughput to the
+server.</li>
+<li>Check CPU/memory on the Connector and for TCP retransmits.</li>
+</ol>
+<p><strong>Common mistakes:</strong> a single Connector group in one
+region for a global user base, and blaming ZPA for server-side
+slowness.</p>
+<h3
+id="q75-describe-a-zdx-workflow-to-isolate-whether-a-slow-application-is-the-device-wi-fi-isp-zscaler-or-the-application.">Q75:
+Describe a ZDX workflow to isolate whether a slow application is the
+device, Wi-Fi, ISP, Zscaler or the application.</h3>
+<p><strong>Answer:</strong> <strong>ZDX</strong> measures the user's
+experience from the endpoint using the Client Connector, so each score
+is explained by a <strong>fault domain</strong>. It combines <strong>web
+probes</strong> (page fetch, DNS, TCP connect, TLS, time to first byte),
+<strong>Cloud Path probes</strong> (hop-by-hop path, latency and loss
+through the ISP, the ZEN and to the destination), and <strong>device
+metrics</strong> (CPU, memory, Wi-Fi signal, bandwidth).</p>
+<p><strong>Workflow</strong></p>
+<ol type="1">
+<li><strong>Start from the user/application score</strong> (ZDX scores
+run 0-100 and are banded Poor/Okay/Good; confirm the thresholds in the
+portal) and the time window of the complaint.</li>
+<li><strong>Look at the device:</strong> high CPU/memory or poor Wi-Fi
+(low RSSI, high retransmits) explains slowness before the network
+does.</li>
+<li><strong>Break down the web probe:</strong> high DNS time points to
+resolvers; high TCP connect/TLS points to the path; high time to first
+byte points to the server or an inspection delay.</li>
+<li><strong>Open Cloud Path:</strong> find the hop where latency or loss
+starts (home/branch router, ISP, ZEN, Zscaler to origin). A jump at the
+first hop is local; a jump after the ZEN suggests the origin or its
+peering.</li>
+<li><strong>Compare cohorts:</strong> other users on the same ISP, same
+site, same application. Widespread degradation points away from the
+individual device.</li>
+<li><strong>Use deep tracing</strong> for a time-boxed packet-level and
+process-level capture when the cause is not obvious.</li>
+<li><strong>Act and verify:</strong> fix, then use an alert rule to
+confirm the score returns to normal.</li>
+</ol>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li>Define probes for <strong>business-critical SaaS and internal
+apps</strong> (ZPA), including your own web probes.</li>
+<li>Integrate alerts with ticketing so a bad score creates a ticket with
+the evidence attached.</li>
+</ul>
+<p><strong>Common mistakes:</strong> treating ZDX as a network monitor
+only, probing too many low-value apps, and reading a score without
+looking at its sample count and affected users.</p>
+<p><strong>Follow-up:</strong> How do you prove it is not Zscaler?
+(Cloud Path shows the ZEN hop healthy while the delay appears before or
+after it.)</p>
+<h3
+id="q76-using-zscaler-logs-how-would-you-investigate-a-potentially-compromised-user">Q76:
+Using Zscaler logs, how would you investigate a potentially compromised
+user?</h3>
+<p><strong>Scenario:</strong> the SOC reports that a user's laptop
+contacted a known C2 domain. You have ZIA, ZPA and NSS feeds in the
+SIEM.</p>
+<p><strong>Answer (approach)</strong></p>
+<ol type="1">
+<li><strong>Scope:</strong> identify the user, device, department,
+location, client IP/public IP and time window.</li>
+<li><strong>Reconstruct web activity</strong> from Web Insights/NSS
+<strong>web logs</strong> around the first detection: URL, category,
+referrer, user agent, action, rule matched, threat name/class, bytes
+in/out, file type and hash, SSL inspection status.</li>
+<li><strong>Check DNS and firewall logs</strong> for the same host:
+unusual domains, high TXT/NXDOMAIN volume (possible DGA or tunnelling),
+non-web protocols and unusual ports.</li>
+<li><strong>Look at sandbox/ATP results:</strong> which download
+delivered the payload, the behavioural report and IOCs.</li>
+<li><strong>Check ZPA user activity</strong> for lateral reach: which
+internal apps the user accessed, from which device, after the suspected
+time; any access to sensitive segments.</li>
+<li><strong>Pivot:</strong> search the SIEM for other users with the
+same domain, URL, hash, user agent or destination IP; add the IOC to
+blocks.</li>
+</ol>
+<p><strong>Containment</strong></p>
+<ul>
+<li>Disable the account/sessions at the IdP and force re-authentication;
+apply a ZPA deny rule or device posture block for the device.</li>
+<li>Add the IOCs to custom URL/IP block lists in Zscaler and your
+EDR.</li>
+<li>Isolate the endpoint through EDR; preserve evidence and logs.</li>
+</ul>
+<p><strong>Logging considerations</strong></p>
+<ul>
+<li>NSS keeps near-real-time streams; the portal has limited retention,
+so ensure the feeds and retention meet your forensic needs (Q47,
+Q80).</li>
+<li>Include hostname, user, department and policy name in feed formats
+to avoid joining later.</li>
+</ul>
+<p><strong>Common mistakes:</strong> looking only at the blocked event
+(the first successful connection matters), missing ZPA lateral movement,
+and not collecting evidence before the user's session is cut.</p>
+<h3
+id="q77-a-user-says-the-internet-is-slow-since-we-moved-to-zscaler.-how-do-you-troubleshoot-it">Q77:
+A user says "the internet is slow since we moved to Zscaler". How do you
+troubleshoot it?</h3>
+<p><strong>Approach:</strong> decompose latency and throughput into
+stages and test each in turn.</p>
+<p><strong>1. Confirm the path.</strong> Browse to
+<code>https://ip.zscaler.com</code>. It shows the cloud, the
+<strong>ZEN</strong> (data centre) and the egress IP. A user in
+Hyderabad landing on a ZEN in another region indicates a geo-IP, proxy
+or routing problem (for example forced egress through a remote corporate
+gateway).</p>
+<p><strong>2. Compare direct versus Zscaler.</strong> Use a bypassed
+test destination and a proxied one, same device, same time. Measure DNS,
+TCP connect, TLS, TTFB.</p>
+<p><strong>3. Check each segment</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Segment</th>
+<th>Test</th>
+<th>Typical finding</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Local</td>
+<td>Wi-Fi signal, CPU, other VPN</td>
+<td>Bad Wi-Fi, a second VPN, security agents</td>
+</tr>
+<tr class="even">
+<td>Last mile / ISP</td>
+<td>ping/MTR to the ZEN, ZDX Cloud Path</td>
+<td>Poor peering to the chosen ZEN, packet loss</td>
+</tr>
+<tr class="odd">
+<td>ZEN</td>
+<td>Log latency, SSL inspection, policy</td>
+<td>Heavy inspection of large downloads, sandbox holds</td>
+</tr>
+<tr class="even">
+<td>ZEN to origin</td>
+<td>Compare with a direct test from another site</td>
+<td>Origin or CDN edge far from the ZEN (Q58)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>4. Rule out common causes</strong></p>
+<ul>
+<li><strong>MTU/MSS</strong> on tunnels or VPN overlay (symptom: some
+sites hang, small pages work). See Q46.</li>
+<li><strong>DNS resolver location</strong>: distant resolver gives the
+user a far CDN edge.</li>
+<li><strong>Bandwidth Control</strong> classes or location bandwidth
+caps throttling streaming or downloads.</li>
+<li><strong>Sandbox quarantine</strong> on first-seen files (download
+"stalls" then completes).</li>
+<li><strong>SSL inspection on very large flows</strong> or non-HTTP
+protocols tunnelled over 443.</li>
+<li><strong>Branch tunnel saturation</strong> (GRE/IPsec per-tunnel
+limits, Q60).</li>
+</ul>
+<p><strong>5. Evidence for the ticket:</strong> ZDX timeline, Web
+Insights transaction (latency fields, rule matched),
+<code>ip.zscaler.com</code> output and packet capture if needed.</p>
+<p><strong>Common mistakes:</strong> assuming Zscaler is guilty or
+innocent without comparison, testing from the data centre rather than
+the user's network, and ignoring that one slow site may simply be far
+from the ZEN.</p>
+<h3
+id="q78-after-enabling-ssl-inspection-users-report-certificate-warnings-and-broken-applications.-how-do-you-diagnose-and-remediate">Q78:
+After enabling SSL inspection, users report certificate warnings and
+broken applications. How do you diagnose and remediate?</h3>
+<p><strong>Symptoms and causes</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Browser warning "not trusted" on every HTTPS site</td>
+<td>Zscaler root/intermediate CA is not in the device trust store</td>
+<td>Deploy CA via GPO/MDM to the OS store; Firefox uses its own store
+(enable enterprise roots or push via policy)</td>
+</tr>
+<tr class="even">
+<td>Browsers fine, but <code>curl</code>, Python, Git, Java, Docker, npm
+fail</td>
+<td>Tool uses its own CA bundle</td>
+<td>Add the CA to that bundle (<code>REQUESTS_CA_BUNDLE</code>,
+<code>SSL_CERT_FILE</code>, <code>git config http.sslCAInfo</code>, the
+JDK <code>cacerts</code>)</td>
+</tr>
+<tr class="odd">
+<td>One mobile app fails</td>
+<td><strong>Certificate pinning</strong></td>
+<td>Bypass the app's domains (Q62)</td>
+</tr>
+<tr class="even">
+<td>Client-cert or mTLS site fails</td>
+<td>Client certificate cannot be forwarded</td>
+<td>Bypass for the host</td>
+</tr>
+<tr class="odd">
+<td>"Untrusted server certificate" block page</td>
+<td>Origin has an expired or privately issued certificate</td>
+<td>Fix the origin, or add the private CA to ZIA's trusted CAs</td>
+</tr>
+<tr class="even">
+<td>Sandbox/DLP never fires on a site</td>
+<td>Site is in an SSL bypass category</td>
+<td>Review exemptions and policy intent</td>
+</tr>
+<tr class="odd">
+<td>Intermittent failures from some regions</td>
+<td>TLS version/cipher minimums, OCSP/CRL reachability</td>
+<td>Review inspection policy for TLS versions and revocation
+settings</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rollout method</strong></p>
+<ol type="1">
+<li>Prepare: deploy the CA to all device types, including server and CI
+images and containers, <strong>before</strong> enabling inspection.</li>
+<li>Pilot with IT, then a representative business unit, then everyone,
+using <strong>inspect-with-logging</strong> and a documented bypass
+register.</li>
+<li>Maintain categories to exempt for privacy (health, finance) and
+legal requirements.</li>
+<li>Provide a support runbook: how to check the issuer in the browser,
+<code>openssl s_client -connect host:443 -servername host</code> from a
+bypassed network, and where the Zscaler block-page reason is shown.</li>
+</ol>
+<p><strong>Common mistakes:</strong> enabling inspection globally on a
+Friday, forgetting Linux/CI/container trust stores, and "fixing" by
+disabling inspection for the whole department.</p>
+<h3
+id="q79-how-do-you-design-zscaler-for-resilience-and-what-happens-when-a-zen-a-data-centre-or-the-service-is-unavailable">Q79:
+How do you design Zscaler for resilience, and what happens when a ZEN, a
+data centre or the service is unavailable?</h3>
+<p><strong>Answer:</strong> Resilience is layered: the platform has its
+own redundancy, but your <strong>forwarding design</strong> decides
+whether a failure is invisible to users.</p>
+<p><strong>By forwarding method</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Failure behaviour</th>
+<th>Design</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PAC / explicit proxy</td>
+<td>Browser tries the next <code>PROXY</code> entry, then
+<code>DIRECT</code> if present</td>
+<td>Use primary and secondary gateway macros; decide deliberately
+whether to include <code>DIRECT</code> (fail-open)</td>
+</tr>
+<tr class="even">
+<td>GRE / IPsec</td>
+<td>Tunnel tracking removes the primary route</td>
+<td>Tunnels to <strong>two different ZENs/data centres</strong>,
+tracked, with tested failover (Q61)</td>
+</tr>
+<tr class="odd">
+<td>Client Connector</td>
+<td>Auto-selects another ZEN; local fail-open/closed behaviour per
+profile</td>
+<td>Configure fail-open timers and captive-portal handling (Q40)</td>
+</tr>
+<tr class="even">
+<td>ZPA</td>
+<td>Broker or Service Edge chosen by availability; multiple Connectors
+per group</td>
+<td>Connector groups in separate failure domains, plus a <strong>Private
+Service Edge</strong> for on-prem continuity</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fail-open versus fail-closed:</strong> fail-closed protects
+against uninspected traffic but turns a Zscaler incident into a business
+outage; fail-open preserves productivity with reduced inspection. Choose
+per user group and document the risk acceptance.</p>
+<p><strong>Business continuity options:</strong> Zscaler offers options
+to keep access working during a cloud disruption (for example Private
+Service Edge for ZPA, and continuity offerings for ZIA). Names, scope
+and licensing change, so verify current options with Zscaler.</p>
+<p><strong>Operational readiness</strong></p>
+<ul>
+<li>Subscribe to the <strong>Zscaler Trust</strong> status feed and map
+it to your incident runbook.</li>
+<li>Test failover regularly: block the primary ZEN VIP in a lab and
+verify user experience.</li>
+<li>Keep an <strong>emergency break-glass</strong> path (documented PAC
+change, admin accounts independent of the IdP).</li>
+<li>Monitor with ZDX and NSS so you detect degradation before users
+call.</li>
+</ul>
+<p><strong>Follow-up:</strong> What do you do if the IdP is down?
+(Cached sessions, break-glass local admin, ZPA cached policy behaviour,
+and an IdP resilience plan.)</p>
+<h3
+id="q80-what-data-residency-privacy-and-compliance-questions-arise-with-a-zscaler-deployment">Q80:
+What data-residency, privacy and compliance questions arise with a
+Zscaler deployment?</h3>
+<p><strong>Answer:</strong> Zscaler is a multi-tenant cloud. Traffic is
+proxied through <strong>Zscaler data centres</strong>, so legal and
+compliance teams ask where inspection happens, what is logged and who
+can see it.</p>
+<p><strong>Areas to address</strong></p>
+<ul>
+<li><strong>Cloud selection:</strong> your tenant lives on a specific
+<strong>Zscaler cloud</strong> (for example <code>zscaler.net</code>,
+<code>zscalerone.net</code>, <code>zscalertwo.net</code>,
+<code>zscalerthree.net</code>, <code>zscloud.net</code>,
+<code>zscalerbeta.net</code>, <code>zscalergov.net</code>). Each has its
+own data-centre footprint. Regional restrictions (EU, China, government)
+may require specific clouds or <strong>dedicated/private
+deployments</strong>.</li>
+<li><strong>Data residency and logs:</strong> web logs can be stored in
+region and streamed out via <strong>NSS</strong> to your own
+SIEM/storage; the portal has limited retention, so define retention in
+your own systems.</li>
+<li><strong>Privacy law (GDPR and similar):</strong> minimise personal
+data in logs, use <strong>log obfuscation/anonymisation</strong> options
+for user names or URLs where works-council or privacy rules require, and
+document the lawful basis and Data Protection Impact Assessment.</li>
+<li><strong>Decryption policy:</strong> exempt categories such as health
+and financial services, and document the legal basis for inspecting the
+rest.</li>
+<li><strong>Certifications and frameworks:</strong> ISO 27001, SOC 2,
+and government programs such as <strong>FedRAMP</strong> (government
+cloud) and regional schemes. Check the current attestations on the
+Zscaler Trust site and map them to your control framework.</li>
+<li><strong>Subprocessors and support access:</strong> review
+customer-support access approval and data-processing terms.</li>
+</ul>
+<div class="accuracy">
+<p>Cloud names, data-centre locations, government-cloud scope and
+certification status change. Treat this answer as a checklist and
+validate each item against the current Zscaler trust/compliance
+documentation and your contract.</p>
+</div>
+<p><strong>Design considerations:</strong> match user populations to the
+correct cloud and region, keep a record of exempt categories and legal
+basis, and align log retention with your audit requirement (for example
+12 months online and 7 years archive, if mandated).</p>
+<p><strong>Common mistakes:</strong> assuming logs stay in-country by
+default, and enabling full inspection and user-level logging without a
+privacy review.</p>
+<h3
+id="q81-design-a-zscaler-architecture-for-10000-users-50-branches-and-3-data-centres.">Q81:
+Design a Zscaler architecture for 10,000 users, 50 branches and 3 data
+centres.</h3>
+<p><strong>Requirements (assumed):</strong> 7,000 hybrid employees on
+managed laptops, 3,000 office users across 50 branches, 3 data centres
+hosting private apps and legacy servers, SaaS-heavy (Microsoft 365,
+Salesforce), compliance requires inspection and DLP, no third-party VPN
+at the end state.</p>
+<p><strong>Architecture</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Design</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Identity</td>
+<td>Single IdP with SAML SSO and <strong>SCIM</strong> groups; MFA;
+device posture signals from MDM/EDR</td>
+</tr>
+<tr class="even">
+<td>Remote and campus users</td>
+<td><strong>Client Connector</strong> (Z-Tunnel 2.0) for ZIA and ZPA,
+ring-based rollout through MDM; forwarding profiles per population
+(Q68)</td>
+</tr>
+<tr class="odd">
+<td>Branches</td>
+<td><strong>Local internet breakout</strong> with <strong>GRE</strong>
+(static IP) or <strong>IPsec</strong> tunnels to two ZENs per site;
+sub-locations for corporate/guest/IoT (Q66); SD-WAN steers flows and
+keeps tunnels alive (Q45)</td>
+</tr>
+<tr class="even">
+<td>Private applications</td>
+<td><strong>ZPA</strong> with <strong>App Connector groups</strong> (2+
+per data centre/cloud VPC, separate failure domains) and <strong>Private
+Service Edge</strong> in each data centre for on-campus continuity</td>
+</tr>
+<tr class="odd">
+<td>Servers/workloads</td>
+<td>Server egress via <strong>Cloud Connector</strong> or explicit
+allow-list through the firewall</td>
+</tr>
+<tr class="even">
+<td>Security policy</td>
+<td>SSL inspection with a documented bypass register, ATP, sandbox for
+high-risk groups, DLP in monitor then enforce, tenant restrictions,
+Cloud Firewall (QUIC block, DNS Control)</td>
+</tr>
+<tr class="odd">
+<td>SaaS</td>
+<td><strong>Source IP anchoring</strong> where SaaS allow-lists need
+fixed egress IPs (Q38)</td>
+</tr>
+<tr class="even">
+<td>Visibility</td>
+<td><strong>ZDX</strong> probes for critical SaaS and internal apps;
+<strong>NSS</strong> feeds to the SIEM; operational dashboards</td>
+</tr>
+<tr class="odd">
+<td>Resilience</td>
+<td>Two ZENs per forwarding method, tested fail-open/closed decisions,
+break-glass path, regular failover tests (Q79)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Migration phases</strong></p>
+<ol type="1">
+<li><strong>Foundation:</strong> tenant, IdP, policy baseline, CA
+deployment, pilot IT.</li>
+<li><strong>ZIA for remote users,</strong> then campus and branches by
+tunnel.</li>
+<li><strong>ZPA discovery</strong> (app discovery from the Connectors),
+migrate apps by business function, run VPN in parallel.</li>
+<li><strong>Decommission</strong> VPN and on-prem proxies once usage is
+zero for a defined period.</li>
+<li><strong>Optimise:</strong> DLP enforcement, isolation, ZDX alerts,
+automation (Q48).</li>
+</ol>
+<p><strong>Design considerations</strong></p>
+<ul>
+<li>Sizing: tunnel capacity per branch (Q60), Connector capacity per
+site (Q36), and a DNS strategy (Q58, Q72).</li>
+<li>Dependencies: egress IP allow-lists, certificate trust everywhere,
+third-party VPN coexistence, SD-WAN breakout policies.</li>
+<li>Risks: SSL bypass sprawl, shared-IP identity gaps behind NAT (use
+sub-locations or the client), and ZPA application segment overlap.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> How would you phase out the VPN
+without a big-bang cut-over? How do you handle a partner that needs
+inbound access? What KPIs would you report after six months (Q53)?</p>
+<h3
+id="q82-how-do-you-manage-changes-to-zscaler-policy-safely-staging-testing-rollback-and-audit">Q82:
+How do you manage changes to Zscaler policy safely (staging, testing,
+rollback and audit)?</h3>
+<p><strong>Answer:</strong> Zscaler policy changes affect every user
+immediately after activation. Treat them as production changes under
+ITIL-style change control.</p>
+<p><strong>Practices</strong></p>
+<ul>
+<li><strong>Admin roles and scopes:</strong> separate read-only,
+policy-editor and approver roles; scope by department/location where
+supported; require SSO and MFA for the admin portal and keep break-glass
+accounts.</li>
+<li><strong>Draft then activate:</strong> the portal holds edits until
+<strong>Activate</strong>; review the pending changes and the
+<strong>Admin Audit Log</strong> before activating.</li>
+<li><strong>Staging by scope:</strong> apply a new rule to a pilot
+user/group or location first; use a
+<strong>monitor/allow-with-caution</strong> action to measure impact
+before blocking.</li>
+<li><strong>Rule hygiene:</strong> naming standards, a ticket reference
+in the rule description, expiry dates for temporary rules, and periodic
+reviews of rules with zero hits.</li>
+<li><strong>Backup and rollback:</strong> export policy through the
+<strong>OneAPI/ZIA API</strong> and keep versioned copies in Git;
+recreate or restore the previous state by reverting the changed rules.
+Define who may roll back and how quickly.</li>
+<li><strong>Infrastructure as code:</strong> manage configuration with
+the Zscaler Terraform provider or API scripts so changes are
+peer-reviewed (Q48).</li>
+<li><strong>Test cases:</strong> keep a standard set (allowed site,
+blocked category, SSL-bypassed app, Teams call, ZPA app, large download,
+DLP sample) that you re-run after each change, ideally automated from a
+test endpoint.</li>
+<li><strong>Communication:</strong> publish a change calendar and a
+helpdesk summary of expected user impact.</li>
+</ul>
+<p><strong>Audit evidence:</strong> Admin Audit Log, change tickets and
+the Git history together answer "who changed what, when and why", which
+auditors expect for SOC 2 and ISO 27001.</p>
+<p><strong>Common mistakes:</strong> activating several unrelated
+changes at once, no rollback plan, shared admin accounts, and rules
+without owners that nobody dares to delete.</p>
 <hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

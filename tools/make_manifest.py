@@ -18,6 +18,7 @@ TOPICS = [
  ("bgp", "BGP", "routing", "BGP", "Path selection, attributes, route reflectors, communities, RPKI and large-scale operations.", "#60a5fa"),
  ("paloalto", "Palo Alto Networks", "security", "PAN", "PAN-OS architecture, App-ID, NAT, HA, GlobalProtect, decryption and Panorama.", "#f97316"),
  ("fortigate", "Fortinet FortiGate", "security", "FGT", "FortiOS packet flow, policies, IPsec/ADVPN, SD-WAN, HA and Security Fabric.", "#ef4444"),
+ ("ise", "Cisco ISE", "security", "ISE", "AAA, 802.1X/MAB, EAP, policy sets, profiling, posture, guest/BYOD, TrustSec, pxGrid, deployment and troubleshooting.", "#f43f5e"),
  ("zscaler", "Zscaler & Zero Trust", "security", "ZTNA", "ZIA, ZPA, Zero Trust architecture, SASE/SSE and operations.", "#a78bfa"),
  ("aci", "Cisco ACI", "datacenter", "ACI", "APIC, tenants, EPGs, contracts, L3Out, service insertion and automation.", "#14b8a6"),
  ("f5", "F5 BIG-IP", "datacenter", "F5", "LTM, GTM/DNS, SSL, iRules, HA and application security.", "#eab308"),

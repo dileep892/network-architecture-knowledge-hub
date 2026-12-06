@@ -112,6 +112,17 @@
    "new": 20
   },
   {
+   "slug": "ise",
+   "title": "Cisco ISE",
+   "category": "security",
+   "short": "ISE",
+   "description": "AAA, 802.1X/MAB, EAP, policy sets, profiling, posture, guest/BYOD, TrustSec, pxGrid, deployment and troubleshooting.",
+   "color": "#f43f5e",
+   "file": "content/ise.md",
+   "questions": 45,
+   "new": 45
+  },
+  {
    "slug": "zscaler",
    "title": "Zscaler & Zero Trust",
    "category": "security",

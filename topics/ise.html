@@ -1,0 +1,1578 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Cisco ISE Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="AAA, 802.1X/MAB, EAP, policy sets, profiling, posture, guest/BYOD, TrustSec, pxGrid, deployment and troubleshooting."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/ise.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/ise">Open the interactive version</a> · <a href="../">Home</a></p><h1>Cisco ISE</h1><p>AAA, 802.1X/MAB, EAP, policy sets, profiling, posture, guest/BYOD, TrustSec, pxGrid, deployment and troubleshooting.</p>
+<h3 id="q1-what-is-cisco-ise-and-how-does-it-map-to-aaa">Q1: What is
+Cisco ISE and how does it map to AAA?</h3>
+<p><strong>Answer:</strong> <strong>Cisco Identity Services Engine
+(ISE)</strong> is a policy platform for <strong>network access control
+(NAC)</strong>. It decides who or what may connect to the wired,
+wireless or VPN network, what level of access they get, and records what
+they did. Network devices act as enforcement points and ISE acts as the
+decision point.</p>
+<p>It implements the three <strong>AAA</strong> functions: -
+<strong>Authentication</strong>: proves identity. ISE checks a username
+and password, a certificate, a MAC address, or a token against an
+identity source such as Active Directory. -
+<strong>Authorization</strong>: decides what the authenticated identity
+may do. ISE returns results such as a <strong>VLAN</strong>, a
+<strong>downloadable ACL</strong>, a <strong>Security Group Tag
+(SGT)</strong> or a web redirect. - <strong>Accounting</strong>: records
+session start, interim updates and stop, so you can see who was on which
+port or SSID and for how long.</p>
+<p>ISE speaks <strong>RADIUS</strong> for network access and
+<strong>TACACS+</strong> for device administration. Beyond AAA it adds
+<strong>profiling</strong>, <strong>posture</strong>, <strong>guest and
+BYOD</strong> workflows, <strong>TrustSec</strong> and
+<strong>pxGrid</strong> context sharing.</p>
+<div class="accuracy">
+<p>ISE does not enforce anything itself. The switch, wireless controller
+or firewall enforces the result that ISE sends back. If the NAD is
+misconfigured, a perfect ISE policy still produces no enforcement.</p>
+</div>
+<p><strong>Common mistakes:</strong> treating ISE as only a RADIUS
+server and ignoring the NAD-side configuration, or deploying it without
+a clear definition of which user and device types must be handled.</p>
+<h3 id="q2-how-do-radius-and-tacacs-differ-and-when-do-you-use-each">Q2:
+How do RADIUS and TACACS+ differ, and when do you use each?</h3>
+<p><strong>Answer:</strong> Both are AAA protocols, but they target
+different problems.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>RADIUS</strong></th>
+<th><strong>TACACS+</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Typical use</td>
+<td>Network access (802.1X, MAB, VPN, Wi-Fi)</td>
+<td>Device administration (CLI login, commands)</td>
+</tr>
+<tr class="even">
+<td>Transport</td>
+<td><strong>UDP</strong>: auth 1812, accounting 1813 (legacy
+1645/1646)</td>
+<td><strong>TCP 49</strong></td>
+</tr>
+<tr class="odd">
+<td>Encryption</td>
+<td>Only the password attribute is obscured</td>
+<td>Whole packet body is encrypted</td>
+</tr>
+<tr class="even">
+<td>AAA model</td>
+<td>Authentication and authorization combined in one reply</td>
+<td>Authentication, authorization and accounting separated</td>
+</tr>
+<tr class="odd">
+<td>Command control</td>
+<td>Not designed for it</td>
+<td>Per-command authorization and accounting</td>
+</tr>
+<tr class="even">
+<td>Standard</td>
+<td>IETF standard</td>
+<td>Cisco-originated, widely supported</td>
+</tr>
+</tbody>
+</table>
+<p>Use <strong>RADIUS</strong> when an endpoint is joining the network,
+because it carries the attributes ISE needs: Calling-Station-ID,
+NAS-Port, session IDs, and returned VLAN, ACL and SGT values. It also
+supports <strong>Change of Authorization (CoA)</strong>.</p>
+<p>Use <strong>TACACS+</strong> when an administrator logs into a
+router, switch or firewall and you need granular control over which
+commands are allowed and a log of each one.</p>
+<p>In ISE the two live in separate policy areas: network access policy
+sets and device administration policy sets, and they use different
+licensing and enable options. Many networks run both against the same
+ISE cluster.</p>
+<p><strong>Common mistakes:</strong> using RADIUS for admin login and
+losing command-level control, or forgetting that firewalls between the
+NAD and ISE must allow both the UDP and TCP flows.</p>
+<h3
+id="q3-how-does-device-administration-with-tacacs-work-in-ise-including-command-sets-and-shell-profiles">Q3:
+How does device administration with TACACS+ work in ISE, including
+command sets and shell profiles?</h3>
+<p><strong>Answer:</strong> ISE can act as a <strong>TACACS+</strong>
+server so that engineers log into network devices with their directory
+identity instead of local accounts. You enable the device administration
+service on the PSNs, add devices as network devices with a TACACS+
+shared secret, and build a dedicated <strong>device administration
+policy set</strong>.</p>
+<p>Policy has an <strong>authentication</strong> part (who is this,
+checked against AD or internal users) and an
+<strong>authorization</strong> part, which returns two kinds of result:
+- <strong>Shell profile</strong>: session-level settings such as the
+<strong>privilege level</strong> (for example 15 or 1), default
+privilege, and custom attributes such as a role name. - <strong>Command
+set</strong>: an ordered list of permitted or denied commands with
+arguments. Typical sets are read-only (permit <code>show</code>, deny
+everything else) and full admin (permit all). A set can end with "deny
+any not listed".</p>
+<p>Authorization normally keys on AD group membership and device type or
+location, so NOC staff get read-only on all devices while the network
+team gets full access.</p>
+<p><strong>Cisco IOS-XE switch configuration:</strong></p>
+<pre><code>aaa new-model
+tacacs server ISE-TAC1
+ address ipv4 10.1.1.10
+ key &lt;shared-secret&gt;
+aaa group server tacacs+ ISE-TACACS
+ server name ISE-TAC1
+aaa authentication login default group ISE-TACACS local
+aaa authorization exec default group ISE-TACACS local if-authenticated
+aaa authorization commands 15 default group ISE-TACACS local
+aaa accounting commands 15 default start-stop group ISE-TACACS</code></pre>
+<div class="accuracy">
+<p>Always keep a local fallback and test with a second session open. A
+wrong TACACS+ configuration with no fallback can lock everyone out of
+the device.</p>
+</div>
+<h3 id="q4-what-are-the-ise-personas-and-what-does-each-do">Q4: What are
+the ISE personas and what does each do?</h3>
+<p><strong>Answer:</strong> A <strong>persona</strong> is a role a node
+performs. One node can hold several personas in small deployments, while
+larger designs separate them.</p>
+<ul>
+<li><strong>Policy Administration Node (PAN)</strong>: the management
+plane. It is where administrators configure policy, and it replicates
+configuration to every other node. Only one PAN is active (primary),
+with a secondary for resilience.</li>
+<li><strong>Monitoring and Troubleshooting node (MnT)</strong>: collects
+logs, accounting and session data from all nodes; serves <strong>Live
+Logs</strong>, reports and alarms. Primary and secondary MnT nodes
+exist, and both receive data.</li>
+<li><strong>Policy Service Node (PSN)</strong>: the data plane. It
+handles RADIUS and TACACS+ requests, runs profiling, posture, guest and
+BYOD portals, and evaluates policy. You scale authentication capacity by
+adding PSNs.</li>
+<li><strong>pxGrid node</strong>: brokers context sharing (sessions,
+SGTs, endpoint data) with subscribed security products through the
+<strong>pxGrid</strong> service.</li>
+</ul>
+<p>Network devices only ever talk to PSNs for authentication;
+administrators only talk to the PAN for configuration.</p>
+<p><strong>Architecture perspective:</strong> keep PAN and MnT off the
+authentication path in larger designs so heavy reporting or admin work
+does not compete with live authentications. Place PSNs close to the
+network devices or users they serve.</p>
+<p><strong>Common mistakes:</strong> pointing switches at the PAN, or
+sizing a small standalone node and then expecting it to survive growth
+in sessions and logging volume.</p>
+<h3 id="q5-what-deployment-models-does-ise-support">Q5: What deployment
+models does ISE support?</h3>
+<p><strong>Answer:</strong> There are two basic models.</p>
+<p><strong>Standalone</strong>: a single node holds all personas. It is
+simple and suited to labs or very small sites, but there is no
+redundancy. Cisco generally recommends at least two nodes for
+production, so a standalone pair is not a cluster; it is two independent
+systems.</p>
+<p><strong>Distributed</strong>: multiple nodes forming one deployment,
+with a primary PAN pushing configuration to the others. A typical medium
+design: - 2 nodes with PAN and MnT roles (primary and secondary) - 2 or
+more dedicated PSNs - optional dedicated pxGrid nodes</p>
+<p>Larger deployments use <strong>PSN scaling</strong>: add PSNs near
+each campus or data center, group them in <strong>node groups</strong>
+(PSNs in the same LAN that share session state for failover) and spread
+load using NAD-side server lists or a <strong>load balancer</strong> in
+front of the PSNs.</p>
+<p>Design points: - Authentication capacity grows by adding PSNs; the
+PAN/MnT size grows with session counts and log volume. - Nodes must
+reach each other with reliable low-latency links; check current Cisco
+documentation for the latency and bandwidth limits between nodes. -
+Redundancy comes from secondary PAN and MnT, plus at least two PSNs per
+region.</p>
+<p><strong>Common mistakes:</strong> putting all personas on two nodes
+in a design that is meant to grow, or spreading a single deployment
+across slow WAN links without checking the supported latency.</p>
+<h3 id="q6-how-does-ise-licensing-work-at-a-concept-level">Q6: How does
+ISE licensing work at a concept level?</h3>
+<p><strong>Answer:</strong> ISE licensing is <strong>tiered and
+capability-based</strong>, and it is counted by active concurrent
+endpoints or sessions rather than by node. Cisco has changed names,
+packaging and smart licensing details over the years, so always confirm
+the current model in Cisco's ordering guide.</p>
+<p>Conceptually the tiers cover: - <strong>Base-level access</strong>:
+AAA, 802.1X, MAB, guest access, basic profiling, TACACS+ device
+administration in some packaging. - <strong>Advanced features</strong>:
+posture assessment, BYOD onboarding, TrustSec policy, endpoint
+compliance and richer context and integrations. - <strong>Specialised or
+add-on capabilities</strong>: for example, enhanced device
+administration or ecosystem integrations, depending on version.</p>
+<p>Licenses are registered with <strong>Cisco Smart Licensing</strong>
+and typically allow a grace or evaluation period. Exceeding entitlement
+usually produces alarms and compliance warnings rather than an immediate
+hard stop, but check current behaviour.</p>
+<p><strong>Design considerations:</strong> - Count peak concurrent
+authenticated endpoints, including IoT and BYOD, not just users. -
+Decide which features you actually need before choosing the tier;
+posture and TrustSec often drive the higher tier. - Plan for growth,
+since an under-licensed deployment creates alarm noise and procurement
+delays at the worst moment.</p>
+<div class="update">
+<p>Packaging and license names have been revised across ISE releases.
+Treat any specific tier name you remember as a hint, and verify it
+against the current Cisco licensing documentation.</p>
+</div>
+<h3
+id="q7-explain-the-three-roles-in-802.1x-and-how-a-port-authenticates.">Q7:
+Explain the three roles in 802.1X and how a port authenticates.</h3>
+<p><strong>Answer:</strong> <strong>IEEE 802.1X</strong> is port-based
+network access control with three roles: - <strong>Supplicant</strong>:
+software on the endpoint (Windows or macOS native supplicant, Cisco
+Secure Client Network Access Manager, or a wireless client). -
+<strong>Authenticator</strong>: the switch or WLC. It blocks traffic on
+the port except <strong>EAPOL</strong> (EAP over LAN) until the result
+is known. It relays EAP to the server inside RADIUS. -
+<strong>Authentication server</strong>: ISE, which actually validates
+the credentials.</p>
+<p>Sequence: - Link comes up; the authenticator sends an
+<strong>EAP-Request/Identity</strong> (or the supplicant sends
+<strong>EAPOL-Start</strong>). - The supplicant replies with its
+identity; the authenticator wraps it in a RADIUS
+<strong>Access-Request</strong> to ISE. - ISE negotiates an <strong>EAP
+method</strong> with the supplicant, usually building a TLS tunnel, and
+the authenticator just forwards packets. - ISE returns
+<strong>Access-Accept</strong> (with VLAN, ACL, SGT and so on) or
+<strong>Access-Reject</strong>. - The authenticator applies the result
+and opens the port.</p>
+<p>Before success the port is <strong>unauthorized</strong>. Only EAPOL
+and, on some designs, a pre-authentication ACL traffic is allowed.</p>
+<div class="accuracy">
+<p>The authenticator does not inspect credentials. It is a relay, so EAP
+method problems usually come from the supplicant or the ISE certificate
+and policy, not the switch.</p>
+</div>
+<p><strong>Common mistakes:</strong> forgetting that endpoints without a
+supplicant will time out before falling back to MAB, which can cause
+long delays at boot.</p>
+<h3
+id="q8-compare-the-common-eap-types-eap-tls-peap-eap-fast-and-eap-ttls.">Q8:
+Compare the common EAP types: EAP-TLS, PEAP, EAP-FAST and EAP-TTLS.</h3>
+<p><strong>Answer:</strong> All of these create or use a protected
+exchange between the supplicant and ISE; they differ in what proves
+identity.</p>
+<ul>
+<li><strong>EAP-TLS</strong>: mutual <strong>certificate</strong>
+authentication. Both ISE and the client present certificates. It is the
+strongest and most phishing-resistant option and is the usual target for
+managed devices, but needs a <strong>PKI</strong> and certificate
+lifecycle.</li>
+<li><strong>PEAP</strong>: ISE presents a server certificate to build a
+TLS tunnel, and the client authenticates inside it, normally with
+<strong>MSCHAPv2</strong> (username and password) or sometimes EAP-TLS.
+It is very common because only the server needs a certificate, but it
+relies on the client validating the server certificate correctly.</li>
+<li><strong>EAP-FAST</strong>: Cisco method that uses a
+<strong>Protected Access Credential (PAC)</strong> or an anonymous
+tunnel to protect the inner method. It supports <strong>EAP
+chaining</strong>. Common with AnyConnect NAM.</li>
+<li><strong>EAP-TTLS</strong>: tunnel with an inner method such as PAP
+or MSCHAPv2; often found with non-Windows supplicants. ISE support
+exists, but check the current release notes.</li>
+</ul>
+<p><strong>Security notes:</strong> - Without server certificate
+validation on the client, PEAP can be attacked by rogue access points
+that harvest MSCHAPv2 hashes. - Passwords in a tunnel are only as safe
+as the tunnel is trusted.</p>
+<div class="update">
+<p><strong>TEAP</strong> (RFC 7170) is the standards-based tunnel method
+that also supports chaining and is gaining support in newer ISE and OS
+supplicants. Verify the current support matrix.</p>
+</div>
+<p><strong>Common mistakes:</strong> deploying PEAP with "do not
+validate server certificate" enabled, and mixing EAP types in policy
+without understanding which one each endpoint class actually uses.</p>
+<h3
+id="q9-what-is-eap-chaining-and-how-are-certificates-used-in-eap-tls-deployments">Q9:
+What is EAP chaining and how are certificates used in EAP-TLS
+deployments?</h3>
+<p><strong>Answer:</strong> <strong>EAP chaining</strong> authenticates
+both the <strong>machine</strong> and the <strong>user</strong> inside
+one EAP session, so ISE sees a combined result and can grant full access
+only when a corporate machine and a valid user are both present. It is
+implemented with EAP-FAST on <strong>Cisco Secure Client / AnyConnect
+NAM</strong>, and with TEAP where supported. Without chaining, machine
+and user authentications are separate sessions and correlating them is
+awkward.</p>
+<p>Typical outcome in policy: machine OK and user OK gives employee
+access; machine OK but user fails gives limited access; no machine auth
+means a personal device policy.</p>
+<p><strong>EAP-TLS and certificates:</strong> - ISE needs an <strong>EAP
+system certificate</strong> with the right Extended Key Usage (server
+authentication), a suitable subject or SAN, and a chain the clients
+trust. - Clients need a <strong>client certificate</strong> from a CA
+that ISE trusts, with the client authentication EKU. Distribute via
+Group Policy autoenrollment, MDM or SCEP. - ISE validates the chain,
+checks expiry and, if configured, revocation (<strong>OCSP</strong> or
+<strong>CRL</strong>). - A <strong>Certificate Authentication
+Profile</strong> tells ISE which certificate field supplies the identity
+(for example SAN or CN) and whether to compare it with AD.</p>
+<p><strong>Design considerations:</strong> automate renewal, monitor
+expiry, and plan for the day an issuing CA changes. Certificate expiry
+is a leading cause of 802.1X outages.</p>
+<p><strong>Common mistakes:</strong> forgetting to import the
+intermediate CA into ISE trusted certificates, or using a client
+certificate with the wrong EKU.</p>
+<h3
+id="q10-what-is-mab-and-how-does-it-fit-with-802.1x-in-the-fallback-order">Q10:
+What is MAB and how does it fit with 802.1X in the fallback order?</h3>
+<p><strong>Answer:</strong> <strong>MAC Authentication Bypass
+(MAB)</strong> lets a switch authenticate a device using its <strong>MAC
+address</strong> as the identity when the device has no supplicant. The
+switch sends a RADIUS Access-Request with the MAC as username (and often
+as password). ISE looks the MAC up in an endpoint group or a
+<strong>profiling</strong> result and decides.</p>
+<p>MAB is weak authentication, since MAC addresses are visible and can
+be spoofed. Use it for devices that cannot do 802.1X, such as printers,
+cameras and badge readers, and combine it with profiling and restricted
+authorization.</p>
+<p><strong>Order and priority:</strong> -
+<code>authentication order dot1x mab</code> means try 802.1X first, then
+MAB. - <code>authentication priority dot1x mab</code> means 802.1X wins
+if both could succeed, so a device that later starts a supplicant can
+upgrade its session.</p>
+<p>Flow on a port with an endpoint lacking a supplicant: the switch
+sends EAP requests, waits for the <strong>tx-period</strong> retries to
+expire (with the usual defaults of a 30-second tx-period and 2 retries,
+this can take around 90 seconds), then starts MAB. Tuning timers
+shortens that, but too aggressive settings break slow supplicants at
+boot.</p>
+<p>Also consider <strong>MAB-first</strong>: authenticate by MAB, then
+redirect if needed. Use it when most endpoints are non-802.1X or when
+speed matters.</p>
+<div class="accuracy">
+<p>MAB is not "no authentication". It is MAC-based authentication, and
+in a mature design a MAC match alone should yield only limited access
+unless profiling also confirms device type.</p>
+</div>
+<h3
+id="q11-describe-open-monitor-low-impact-and-closed-modes-on-a-switch-port.">Q11:
+Describe open, monitor, low-impact and closed modes on a switch
+port.</h3>
+<p><strong>Answer:</strong> These are phases of a staged rollout that
+controls how much traffic is allowed before authentication succeeds.</p>
+<ul>
+<li><strong>Monitor mode (open access)</strong>:
+<code>authentication open</code> allows all traffic even when
+authentication fails. Authentication is attempted and logged, so you can
+find endpoints that would fail without disrupting anyone. It is the
+first deployment phase.</li>
+<li><strong>Low-impact mode</strong>: the port has a
+<strong>pre-authentication ACL</strong> allowing only essential traffic
+(DHCP, DNS, access to ISE, perhaps PXE or remediation). After success,
+ISE sends a <strong>dACL</strong> or similar that opens access. Failures
+remain limited.</li>
+<li><strong>Closed mode</strong>: no <code>authentication open</code>.
+Nothing except EAPOL passes until authentication succeeds, giving the
+strongest control.</li>
+<li><strong>High-security (closed)</strong> is the common name for this
+end state, often combined with TrustSec.</li>
+</ul>
+<p>The usual migration is monitor, then low-impact or closed, per site
+and per user group once logs prove most devices authenticate
+correctly.</p>
+<p><strong>Cisco IOS-XE legacy interface commands:</strong></p>
+<pre><code>interface GigabitEthernet1/0/10
+ switchport mode access
+ authentication open
+ authentication order dot1x mab
+ authentication priority dot1x mab
+ authentication port-control auto</code></pre>
+<p>Removing <code>authentication open</code> moves the port to closed.
+In low-impact designs you add an interface ACL applied before
+authentication.</p>
+<p><strong>Common mistakes:</strong> jumping directly to closed mode,
+and leaving a port in open mode indefinitely so authentication becomes
+decorative.</p>
+<h3
+id="q12-show-a-legacy-ios-xe-switch-configuration-for-802.1x-and-mab-with-ise.">Q12:
+Show a legacy IOS-XE switch configuration for 802.1X and MAB with
+ISE.</h3>
+<p><strong>Answer:</strong> The commands below use the <strong>legacy
+<code>authentication</code> interface style</strong>, supported on older
+IOS and many IOS-XE releases. Newer IOS-XE also supports <strong>IBNS
+2.0</strong> policy maps (next question). The two styles should not be
+mixed on one interface.</p>
+<p><strong>Cisco IOS-XE switch configuration (legacy
+style):</strong></p>
+<pre><code>aaa new-model
+radius server ISE-PSN1
+ address ipv4 10.1.1.10 auth-port 1812 acct-port 1813
+ key &lt;shared-secret&gt;
+aaa group server radius ISE-GROUP
+ server name ISE-PSN1
+aaa authentication dot1x default group ISE-GROUP
+aaa authorization network default group ISE-GROUP
+aaa accounting dot1x default start-stop group ISE-GROUP
+aaa server radius dynamic-author
+ client 10.1.1.10 server-key &lt;shared-secret&gt;
+radius-server vsa send authentication
+radius-server vsa send accounting
+dot1x system-auth-control
+!
+interface GigabitEthernet1/0/10
+ switchport mode access
+ switchport access vlan 10
+ authentication order dot1x mab
+ authentication priority dot1x mab
+ authentication port-control auto
+ authentication host-mode multi-auth
+ authentication periodic
+ authentication timer reauthenticate server
+ mab
+ dot1x pae authenticator
+ spanning-tree portfast</code></pre>
+<p>Key points: - <code>aaa server radius dynamic-author</code> makes the
+switch accept <strong>CoA</strong> requests from ISE. Without it,
+posture and profiling changes never apply. -
+<code>dot1x system-auth-control</code> enables 802.1X globally. - Device
+tracking or the IOS-XE equivalent policy is also needed on many releases
+for features such as URL redirect and dACLs; check the release
+configuration guide. - The ISE side needs the switch added as a
+<strong>network device</strong> with the same shared secret.</p>
+<p><strong>Common mistakes:</strong> missing the dynamic-author client,
+or mismatching the secret between the RADIUS server definition and
+ISE.</p>
+<h3
+id="q13-how-does-ibns-2.0-differ-from-the-legacy-authentication-commands">Q13:
+How does IBNS 2.0 differ from the legacy authentication commands?</h3>
+<p><strong>Answer:</strong> <strong>Identity-Based Networking Services
+(IBNS) 2.0</strong> is the newer, policy-driven model on IOS-XE. Instead
+of many per-interface <code>authentication</code> commands, you define a
+<strong>control policy</strong> (policy-map type control subscriber)
+that reacts to <strong>events</strong> such as session start,
+authentication failure or AAA server unavailable, and applies
+<strong>actions</strong>. The interface just references the policy. It
+is more flexible, enables identical policy on many ports, and handles
+failure cases (critical authentication, service templates) more
+cleanly.</p>
+<p><strong>Cisco IOS-XE switch configuration (IBNS 2.0 style,
+simplified):</strong></p>
+<pre><code>policy-map type control subscriber DOT1X-MAB-POLICY
+ event session-started match-all
+  10 class always do-until-failure
+   10 authenticate using dot1x priority 10
+   20 authenticate using mab priority 20
+!
+interface GigabitEthernet1/0/10
+ switchport mode access
+ access-session port-control auto
+ access-session host-mode multi-auth
+ mab
+ dot1x pae authenticator
+ service-policy type control subscriber DOT1X-MAB-POLICY</code></pre>
+<p>A production policy adds more events, such as authentication failure,
+server dead and server alive, with their own actions. This snippet is
+deliberately minimal.</p>
+<p>Related commands: <code>access-session closed</code> or its absence
+controls closed versus open behaviour, and
+<code>show access-session</code> shows sessions in the new style.</p>
+<div class="accuracy">
+<p>Legacy and IBNS 2.0 are two configuration models, and conversion
+tools exist on some platforms. Pick one per switch and follow the
+release documentation, since some commands are accepted by one model
+only.</p>
+</div>
+<p><strong>Design considerations:</strong> standardise on one style
+across the estate, and use templates or automation to avoid drift.</p>
+<h3
+id="q14-how-do-wlcs-integrate-with-ise-for-wireless-authentication">Q14:
+How do WLCs integrate with ISE for wireless authentication?</h3>
+<p><strong>Answer:</strong> A wireless controller (WLC) is the
+<strong>authenticator</strong> for Wi-Fi. For an <strong>802.1X
+(WPA2/WPA3-Enterprise)</strong> SSID, the WLC relays EAP between the
+client and ISE over RADIUS, then enforces what ISE returns.</p>
+<p>Basic setup: - Add the WLC as a <strong>network device</strong> in
+ISE with a RADIUS shared secret (and CoA settings). - On the WLC, define
+ISE as a <strong>RADIUS authentication and accounting server</strong>
+(ports 1812 and 1813), enable <strong>CoA</strong> support, and attach
+the servers to the WLAN. - Configure the WLAN for
+<strong>802.1X</strong> security and allow <strong>AAA override</strong>
+so ISE can return VLAN, ACL, SGT or redirect values. - For guest or
+BYOD, add a MAC-filter or open SSID with <strong>web redirect
+ACL</strong> and use CWA from ISE.</p>
+<p>Wireless-specific points: - <strong>Fast roaming</strong> methods
+(such as 802.11r or OKC) change how often re-authentication occurs. -
+Session-state during roaming depends on the controller architecture,
+such as local or flex mode and central or local switching. - CoA arrives
+at the WLC, which maps it to the client MAC. - Redirect ACLs are defined
+on the controller and referenced by name in the ISE authorization
+profile.</p>
+<p><strong>Common mistakes:</strong> missing AAA override, a mismatched
+redirect ACL name, or CoA not enabled on the WLC so posture and guest
+flows stall.</p>
+<p>Follow-up: always check the WLC platform guide (AireOS versus
+Catalyst 9800) because the menus and some behaviours differ.</p>
+<h3
+id="q15-what-is-a-policy-set-and-how-do-authentication-and-authorization-policy-differ">Q15:
+What is a policy set, and how do authentication and authorization policy
+differ?</h3>
+<p><strong>Answer:</strong> A <strong>policy set</strong> is a top-level
+container that matches a type of request, for example wired 802.1X,
+wireless 802.1X, MAB, or TACACS+ admin. Within the set there are
+separate rule lists.</p>
+<ul>
+<li><strong>Authentication policy</strong>: answers "how do we verify
+this identity?". It selects an <strong>allowed protocols</strong> list
+and an <strong>identity source or sequence</strong>. Rules match on
+conditions such as the <strong>NAS port type</strong> (wired or
+wireless), the EAP method, or a device group. Result: success, failure
+or user not found.</li>
+<li><strong>Authorization policy</strong>: answers "what access does
+this identity get?". Rules evaluate conditions like AD group,
+certificate attributes, endpoint profile, posture status, location or
+time, and produce an <strong>authorization profile</strong> and
+optionally an <strong>SGT</strong>.</li>
+</ul>
+<p>Rules are evaluated <strong>top to bottom, first match wins</strong>.
+A final catch-all (default) rule is typically deny or limited
+access.</p>
+<p>Policy set selection happens first: the top-level condition decides
+which set applies; unmatched requests go to the default set.</p>
+<p>Practical rules: - Put specific rules above generic ones. - Use
+<strong>library conditions</strong> to reuse logic. - Keep the number of
+policy sets modest; use authentication conditions to separate protocol
+types rather than copying whole sets.</p>
+<p><strong>Common mistakes:</strong> putting a broad rule at the top
+that hides a later specific one, and not having a sensible default rule,
+which makes unknown devices land on full access.</p>
+<h3
+id="q16-what-identity-sources-does-ise-support-and-how-do-sequences-and-certificate-authentication-profiles-work">Q16:
+What identity sources does ISE support and how do sequences and
+certificate authentication profiles work?</h3>
+<p><strong>Answer:</strong> ISE can verify identities against several
+<strong>identity sources</strong>: - <strong>Internal users and
+endpoints</strong>: stored in the ISE database, useful for service
+accounts, local admins and guests. - <strong>Active Directory</strong>:
+joined by ISE; the most common for corporate users and machines. -
+<strong>LDAP</strong>: for non-AD directories, with bind and search
+settings. - <strong>RADIUS token / RSA</strong> and
+<strong>SAML</strong> providers for MFA or SSO flows. -
+<strong>Certificate Authentication Profile (CAP)</strong>: not a store
+but a profile that extracts an identity from a certificate (CN, SAN and
+so on) and may do a binary comparison with an account in AD or LDAP.</p>
+<p>An <strong>Identity Source Sequence (ISS)</strong> is an ordered list
+of sources ISE searches until the identity is found. It supports a rule
+such as "check internal users, then AD, then LDAP", and behaviour on
+lookup failure, for example continue to next source if one is
+unavailable.</p>
+<p>A CAP is chosen in the authentication policy for EAP-TLS rules, and
+the ISS in rules for password-based methods.</p>
+<p><strong>Design considerations:</strong> - Put the most likely source
+first to cut latency. - Limit search scope: use AD
+<strong>scopes</strong> or join points to avoid searching irrelevant
+domains. - Remember that credential type determines which source works:
+MSCHAPv2 can authenticate against AD but not against some LDAP
+configurations.</p>
+<p><strong>Common mistakes:</strong> using a long sequence on
+high-volume MAB traffic, and mapping the wrong certificate field so
+valid certificates never match the directory account.</p>
+<h3
+id="q17-how-does-ise-join-active-directory-and-what-must-be-right-for-it-to-work">Q17:
+How does ISE join Active Directory, and what must be right for it to
+work?</h3>
+<p><strong>Answer:</strong> ISE joins AD as a <strong>computer
+account</strong>, creating a trust so it can authenticate users and
+machines and retrieve <strong>group membership</strong> and attributes.
+You add a <strong>join point</strong> (domain name), supply an account
+allowed to create or modify computer objects (a service account with
+delegated rights is better than a domain admin), and join each node. The
+join is per node, and every PSN that does AD authentication needs
+it.</p>
+<p>Prerequisites: - <strong>DNS</strong>: ISE nodes must resolve the
+domain, domain controllers and SRV records. Wrong DNS is the top cause
+of join failure. - <strong>NTP</strong>: clock skew with the domain
+beyond the Kerberos tolerance (default 5 minutes) causes failures. Use
+the same reliable NTP sources as AD. - <strong>Network
+reachability</strong>: DNS, Kerberos, LDAP, SMB, RPC and Global Catalog
+ports to the DCs (check Cisco's port reference for the exact list). -
+<strong>Permissions</strong> for the join account, and no stale computer
+object with a conflicting name. - Correct node <strong>hostname</strong>
+length and format.</p>
+<p>After joining, you select <strong>groups</strong> to retrieve and use
+them in authorization conditions. Enable options such as machine
+authentication and <strong>MS-RPC</strong> details only as needed.</p>
+<p><strong>Troubleshooting:</strong> check the join status from each
+node, domain controller selection, and the AD connector logs. Use the
+<strong>Diagnostic Tool</strong> in the AD page for DNS, time and
+connectivity tests.</p>
+<p><strong>Common mistakes:</strong> joining only the PAN and expecting
+PSNs to authenticate, and using AD sites with distant DCs for local
+authentications.</p>
+<h3
+id="q18-what-are-authorization-profiles-and-what-results-can-they-send">Q18:
+What are authorization profiles and what results can they send?</h3>
+<p><strong>Answer:</strong> An <strong>authorization profile</strong> is
+the result bundle sent in the RADIUS <strong>Access-Accept</strong>. The
+authorization policy picks a profile; the switch or WLC applies it.</p>
+<p>Common contents: - <strong>Access type</strong>: ACCESS_ACCEPT or
+ACCESS_REJECT. - <strong>VLAN</strong>: sends
+<strong>Tunnel-Private-Group-ID</strong> attributes (tunnel type VLAN,
+medium 802) to place the endpoint in a VLAN by number or name. -
+<strong>dACL (downloadable ACL)</strong>: a per-session ACL fetched from
+ISE. - <strong>Named ACL</strong> (airespace or filter-ID): applies an
+ACL that already exists on the device. - <strong>SGT</strong>: assigns a
+<strong>Security Group Tag</strong> for TrustSec enforcement. -
+<strong>Web redirection</strong>: <strong>URL redirect</strong> and
+<strong>redirect ACL</strong> for CWA, posture, BYOD or other portals. -
+<strong>Reauthentication timers</strong>, <strong>session
+timeout</strong>, voice domain permit, and custom Cisco AV-pairs.</p>
+<p>Use <strong>profiles of intent</strong>: "Employee-Access",
+"Printer-Restricted", "Guest-Internet", "Quarantine". Policy rules then
+pick the right profile based on conditions.</p>
+<p>A single authorization rule can return more than one profile (for
+example one for VLAN and one for SGT).</p>
+<p><strong>Common mistakes:</strong> - The VLAN returned does not exist
+on the switch, so the port fails authorization. - A dACL is sent to a
+device or release that does not support it. - Mixing IPv4 and IPv6 ACL
+expectations; ensure the device and the profile cover both stacks if
+needed.</p>
+<h3
+id="q19-compare-downloadable-acls-with-named-acls-and-explain-when-coa-and-port-bounce-are-needed.">Q19:
+Compare downloadable ACLs with named ACLs, and explain when CoA and port
+bounce are needed.</h3>
+<p><strong>Answer:</strong> <strong>Downloadable ACLs (dACLs)</strong>
+are defined centrally in ISE. The switch fetches the ACL content by name
+over RADIUS at authentication. Benefits: one place to edit, easy to
+update. Costs: extra RADIUS exchange, and the switch must have a working
+<code>radius-server vsa send authentication</code> and device tracking
+or equivalent support; feature support varies by platform.</p>
+<p><strong>Named ACLs</strong> exist locally on the device and ISE only
+returns their name (Filter-ID or vendor attribute). Benefits: no
+download, can be consistent with WLC or firewall features. Cost: you
+must keep every ACL in sync across all devices, which is error-prone in
+large estates.</p>
+<p>Typical guidance: use dACLs on wired access switches for per-session
+control, named ACLs where the platform requires it (for example redirect
+ACLs for web redirect and WLC ACLs).</p>
+<p><strong>Change of Authorization (CoA)</strong> lets ISE push a new
+policy to an existing session. Types: - <strong>Reauthenticate</strong>:
+the NAD re-runs authentication; good for ACL, SGT and redirect changes.
+- <strong>Session terminate / disconnect</strong>: removes the session.
+- <strong>Port bounce</strong>: shuts and re-enables the port. Needed
+when an endpoint must <strong>renew DHCP</strong> after a VLAN change,
+because reauthentication alone does not make the host ask for a new
+address.</p>
+<p>CoA is sent from the PSN that holds the session, to the NAD's CoA
+port (UDP <strong>1700</strong> is the Cisco default,
+<strong>3799</strong> per RFC), and requires the NAD to be configured
+with a dynamic-author client.</p>
+<p><strong>Common mistakes:</strong> using port bounce on a port with an
+IP phone and a PC chained behind it, interrupting voice unnecessarily,
+or sending the wrong CoA type for a VLAN change.</p>
+<h3
+id="q20-how-does-ise-profiling-work-and-which-probes-are-most-useful">Q20:
+How does ISE profiling work, and which probes are most useful?</h3>
+<p><strong>Answer:</strong> <strong>Profiling</strong> identifies the
+type of an endpoint (for example "Apple-iPhone", "HP-Printer",
+"Axis-Camera") by collecting attributes and matching them to
+<strong>profiling policies</strong>. Each policy has conditions with a
+<strong>certainty factor</strong>; when the total reaches the minimum
+certainty, the endpoint is assigned that profile. Profiles are
+hierarchical, so a generic "Printer" parent can have vendor-specific
+children.</p>
+<p>Common <strong>probes</strong> (attribute collectors): -
+<strong>DHCP</strong>: via <code>ip helper-address</code> pointing to
+the PSN or via DHCP SPAN. Gives hostname, vendor class and requested
+options; one of the strongest sources. - <strong>RADIUS</strong>: uses
+attributes already in authentication requests, such as MAC OUI and NAS
+details. - <strong>SNMP</strong> query and trap: reads switch tables,
+CDP and LLDP information. - <strong>HTTP</strong>: User-Agent from
+redirected web sessions. - <strong>NMAP</strong>: active scan for OS and
+open ports on demand. - <strong>DNS, NetFlow and AD</strong> probes add
+supplementary context.</p>
+<p>Matching results populate <strong>endpoint identity groups</strong>,
+which authorization policy can use. Endpoints can also be statically
+assigned to groups.</p>
+<p>The <strong>profiler feed service</strong> downloads updated
+profiling policies from Cisco, so new device types are recognised
+without writing everything yourself. Check the current feed behaviour in
+the release documentation.</p>
+<p><strong>Design considerations:</strong> enable only the probes you
+need to limit load, and send DHCP or RADIUS information to every PSN
+that might see the endpoint. Profiling alone is not strong security, so
+combine it with authentication or restricted access.</p>
+<p><strong>Common mistakes:</strong> relying on a MAC OUI profile for
+privileged access, or a profile change not triggering CoA because the
+setting was not enabled.</p>
+<h3 id="q21-what-is-posture-assessment-and-what-are-its-components">Q21:
+What is posture assessment and what are its components?</h3>
+<p><strong>Answer:</strong> <strong>Posture</strong> checks whether an
+endpoint meets a <strong>compliance</strong> standard before or while it
+is allowed on the network, for example OS patch level, antivirus
+presence and definitions, disk encryption, firewall enabled, or required
+registry settings and files.</p>
+<p>Components: - <strong>Posture agent</strong>: <strong>Cisco
+AnyConnect (now Cisco Secure Client)</strong> with its ISE Posture
+module, or an agentless or temporal option in some releases. -
+<strong>Compliance module</strong>: a library on the endpoint that knows
+how to query security products; it is updated from Cisco and delivered
+by ISE. - <strong>Conditions</strong>: individual checks (file,
+registry, service, application, antivirus, anti-spyware, patch
+management and so on). - <strong>Requirements</strong>: group conditions
+with <strong>remediation</strong> actions such as link, file
+distribution, script or AV update. - <strong>Posture policy</strong>:
+maps endpoint attributes (OS, role, group) to the requirements it must
+meet. - <strong>Provisioning</strong>: client provisioning policy that
+delivers the agent through the portal.</p>
+<p>Result states: <strong>unknown</strong>,
+<strong>non-compliant</strong>, <strong>compliant</strong>.
+Authorization rules use these states, so unknown or non-compliant
+endpoints get restricted access with a redirect, and compliant ones get
+full access.</p>
+<div class="update">
+<p>Newer releases add options such as agentless posture and stricter
+requirements for the client module version. Always check the
+compatibility matrix for ISE, Secure Client and the OS version.</p>
+</div>
+<p><strong>Common mistakes:</strong> too many requirements making users
+non-compliant on day one, and forgetting the grace period for
+remediation.</p>
+<h3
+id="q22-walk-through-the-posture-lifecycle-from-connection-to-compliant-access.">Q22:
+Walk through the posture lifecycle from connection to compliant
+access.</h3>
+<p><strong>Answer:</strong> The sequence has several steps and each
+needs a working network path.</p>
+<ol type="1">
+<li><strong>Initial authentication</strong>: the endpoint authenticates
+(802.1X or MAB). Posture status is unknown, so ISE returns a limited
+authorization with a <strong>redirect</strong> (or access to the posture
+server) and a redirect ACL or dACL.</li>
+<li><strong>Discovery</strong>: the posture agent discovers the PSN,
+either by redirected HTTP/HTTPS traffic or through a configured server
+name or probe. If the agent is not installed, client provisioning offers
+it through a portal.</li>
+<li><strong>Policy download</strong>: the PSN sends the posture policy
+and requirements that match this endpoint.</li>
+<li><strong>Assessment</strong>: the agent runs checks locally and may
+start remediation. Users see progress and failures.</li>
+<li><strong>Report</strong>: the agent sends results to ISE.</li>
+<li><strong>CoA</strong>: ISE changes the endpoint's posture status and
+sends a <strong>CoA reauthentication</strong>, so the NAD requests a new
+authorization. The endpoint now matches a <strong>compliant</strong>
+rule with full access.</li>
+<li><strong>Reassessment</strong>: policy can require periodic
+reassessment, and an endpoint that becomes non-compliant is moved
+back.</li>
+</ol>
+<p><strong>Troubleshooting points:</strong> limited access ACL must
+allow DNS, the PSN, remediation servers and the agent update paths; the
+PSN used for redirect must be the same one that handles posture;
+certificate trust on the portal and agent must be correct; CoA must
+succeed.</p>
+<p><strong>Common mistakes:</strong> a redirect ACL that blocks agent
+traffic, posture traffic landing on a different PSN than the session,
+and no endpoint access to remediation sources.</p>
+<h3 id="q23-what-guest-access-models-does-ise-provide">Q23: What guest
+access models does ISE provide?</h3>
+<p><strong>Answer:</strong> ISE provides <strong>guest portals</strong>
+with three standard flows, each suited to a different audience.</p>
+<ul>
+<li><strong>Hotspot guest</strong>: the user accepts an
+<strong>acceptable use policy</strong> and gets access, with no
+credentials. Simple for lobbies and cafes, with minimal accountability,
+though ISE can record the MAC address.</li>
+<li><strong>Self-registered guest</strong>: the guest fills in a form
+and receives credentials (display, email or SMS). Optionally requires
+<strong>sponsor approval</strong>. Gives accountability and time-limited
+accounts.</li>
+<li><strong>Sponsored guest</strong>: an employee, the
+<strong>sponsor</strong>, creates a guest account through a
+<strong>sponsor portal</strong> and shares the credentials. Strongest
+control, used for visitors, contractors and events.</li>
+</ul>
+<p>Related concepts: - <strong>Guest types</strong> define account
+duration, allowed days and times, device limits and sponsor groups. -
+<strong>Portal customisation</strong>: branding, language, AUP text and
+post-login redirect. - <strong>Guest endpoints</strong> can be stored in
+an endpoint group so returning devices skip login for a period.</p>
+<p>Access is enforced through <strong>Central Web Authentication
+(CWA)</strong> on wired or wireless, and the authorization after login
+typically sends internet-only access through a VLAN or ACL.</p>
+<p><strong>Design considerations:</strong> put guest traffic in a
+separate VLAN or tunnel (such as to a DMZ anchor), restrict it to the
+internet and DNS, and make the portal reachable through a certificate
+name guests' devices trust. Consider data retention and privacy rules
+for guest records.</p>
+<p><strong>Common mistakes:</strong> guests who can reach internal
+subnets, and portal certificates that trigger browser warnings and train
+users to ignore them.</p>
+<h3
+id="q24-how-does-central-web-authentication-cwa-redirect-work-and-what-does-the-redirect-acl-do">Q24:
+How does Central Web Authentication (CWA) redirect work, and what does
+the redirect ACL do?</h3>
+<p><strong>Answer:</strong> In <strong>CWA</strong> the web login page
+is hosted by ISE, not the NAD. The flow:</p>
+<ol type="1">
+<li>The guest connects; the switch or WLC sends <strong>MAB</strong>
+(open SSID with MAC filtering on wireless).</li>
+<li>ISE does not know the MAC, so authorization returns
+<strong>access-accept with a URL redirect</strong> and a
+<strong>redirect ACL</strong> name, plus possibly a pre-authentication
+ACL.</li>
+<li>The guest opens a browser. HTTP and HTTPS traffic that matches the
+redirect ACL is intercepted by the NAD and redirected to the <strong>ISE
+guest portal</strong> (with a session ID).</li>
+<li>After the guest logs in, ISE sends a <strong>CoA</strong> and the
+NAD reauthenticates the session.</li>
+<li>The new authorization matches a guest rule and grants internet
+access.</li>
+</ol>
+<p>The <strong>redirect ACL</strong> is not a firewall filter. Entries
+that <strong>permit</strong> define traffic to be
+<strong>redirected</strong>, and entries that <strong>deny</strong> are
+excluded from redirection (DNS, DHCP, traffic to ISE).</p>
+<p><strong>Cisco IOS-XE switch configuration:</strong></p>
+<pre><code>ip access-list extended REDIRECT-ACL
+ deny   udp any any eq domain
+ deny   udp any eq bootpc any eq bootps
+ deny   ip any host 10.1.1.10
+ permit tcp any any eq www
+ permit tcp any any eq 443
+!
+ip http server
+ip http secure-server</code></pre>
+<p>The switch also needs device tracking configured per the release
+guide, and ISE references the ACL name in the authorization profile.</p>
+<div class="accuracy">
+<p>In a redirect ACL, <code>permit</code> means "redirect this", not
+"allow it through". Many broken portals come from reading it the wrong
+way round.</p>
+</div>
+<h3 id="q25-explain-byod-onboarding-in-ise.">Q25: Explain BYOD
+onboarding in ISE.</h3>
+<p><strong>Answer:</strong> <strong>BYOD</strong> lets personal devices
+join securely, normally by moving them from a password-based or open
+first connection to a <strong>certificate-based</strong> identity. The
+aims are to keep personal devices off corporate trust levels unless
+registered and to give each device its own revocable credential.</p>
+<p>Typical flow (<strong>single SSID</strong> variant): 1. The user
+connects with <strong>PEAP</strong> and directory credentials. 2. ISE
+sees an unregistered device and returns a <strong>redirect</strong> to
+the <strong>BYOD portal</strong>. 3. The portal registers the device and
+runs <strong>native supplicant provisioning (NSP)</strong>. On supported
+OSes, a wizard or profile configures the Wi-Fi settings and installs a
+<strong>client certificate</strong>. 4. ISE issues the certificate from
+its <strong>internal CA</strong>, or forwards the request to an external
+CA (for example through SCEP or similar). 5. A <strong>CoA</strong> or
+reconnect happens; now the device authenticates with
+<strong>EAP-TLS</strong> and matches a BYOD authorization rule.</p>
+<p>A <strong>dual SSID</strong> design uses an open or PEAP onboarding
+SSID and a secure production SSID. The device is moved after
+provisioning.</p>
+<p>Other pieces: <strong>My Devices portal</strong> so users can
+lost-mark or delete their devices, device limits per user, and endpoint
+groups for registered devices.</p>
+<p><strong>Design considerations:</strong> decide who runs the CA and
+certificate lifecycle, choose how MDM-managed devices differ from
+unmanaged, and test each OS version, since OS changes regularly break
+wizards.</p>
+<p><strong>Common mistakes:</strong> poor certificate template settings,
+no revocation path when a device is lost, and not testing the iOS and
+Android provisioning each time the OS updates.</p>
+<h3
+id="q26-how-do-you-choose-between-profiling-posture-and-802.1x-for-a-given-device">Q26:
+How do you choose between profiling, posture and 802.1X for a given
+device?</h3>
+<p><strong>Answer:</strong> They answer different questions, and mature
+designs combine them.</p>
+<ul>
+<li><strong>802.1X</strong> proves <strong>identity</strong> (user,
+machine, certificate). Use it for any endpoint with a supplicant.</li>
+<li><strong>Profiling</strong> tells you <strong>what the device
+is</strong>. It is valuable to classify MAB devices, and as a condition
+("this is a printer") that limits where a MAC-authenticated device may
+go.</li>
+<li><strong>Posture</strong> tells you the <strong>health</strong> of a
+managed computer. It needs an agent, so it is only for supported laptops
+and desktops.</li>
+</ul>
+<p>Decision guide: | Device type | Typical approach | |---|---| |
+Corporate laptop | 802.1X with EAP-TLS or chaining, optionally posture |
+| BYOD phone or laptop | PEAP or onboarding then EAP-TLS, limited access
+| | Printer, camera, sensor | MAB + profiling, restricted ACL or SGT | |
+Guest | CWA, internet only | | Headless medical or OT device | MAB or
+profiling with strict SGACL, plus monitoring |</p>
+<p><strong>Design considerations:</strong> assign the lowest access that
+still works, use an SGT for segmentation rather than many VLANs, and
+record exceptions in a managed list instead of ad hoc static MAC
+entries.</p>
+<p><strong>Common mistakes:</strong> applying posture to devices that
+cannot run an agent, and trusting a profile for sensitive access when a
+MAC could be cloned.</p>
+<h3
+id="q27-what-is-trustsec-and-how-do-sgts-and-the-sgacl-matrix-work">Q27:
+What is TrustSec and how do SGTs and the SGACL matrix work?</h3>
+<p><strong>Answer:</strong> <strong>Cisco TrustSec</strong>
+(software-defined segmentation) separates <strong>who or what a device
+is</strong> from <strong>where it is</strong> in the network. Endpoints
+and servers are placed into <strong>Security Groups</strong> and each
+group has a <strong>Security Group Tag (SGT)</strong>, a 16-bit value.
+Policy is written between groups, not IP subnets.</p>
+<p>Three steps: - <strong>Classification</strong>: assign an SGT.
+Dynamically through ISE authorization (an SGT in the profile), or
+statically by IP, VLAN, subnet or port mapping. -
+<strong>Propagation</strong>: carry the SGT across the network, either
+<strong>inline</strong> in the Ethernet frame (CMD header) on supported
+links, or through <strong>SXP</strong>. - <strong>Enforcement</strong>:
+at an enforcement point (switch, firewall, router) the
+<strong>SGACL</strong> applies for the source and destination SGT
+pair.</p>
+<p>In ISE the policy is a <strong>matrix</strong>: rows are source SGTs,
+columns are destination SGTs, each cell holds an SGACL or default
+action. Example: Employees to Servers permit, IoT to Servers deny, IoT
+to Internet permit.</p>
+<p>Advantages: simpler ACLs, policy follows the user, fewer VLANs and
+subnets to manage, and consistent policy across wired, wireless and
+VPN.</p>
+<p>ISE distributes the matrix to enforcement devices over the TrustSec
+<strong>environment data and policy</strong> download. Devices need to
+be configured as TrustSec devices with credentials.</p>
+<p><strong>Common mistakes:</strong> over-designing dozens of SGTs at
+the start, and not planning how traffic will be tagged on links where
+inline tagging is not supported.</p>
+<h3 id="q28-what-is-sxp-and-when-do-you-use-inline-tagging-instead">Q28:
+What is SXP and when do you use inline tagging instead?</h3>
+<p><strong>Answer:</strong> <strong>SGT eXchange Protocol (SXP)</strong>
+carries <strong>IP-to-SGT bindings</strong> between devices over a TCP
+session (default port <strong>64999</strong>). A
+<strong>speaker</strong> sends bindings and a <strong>listener</strong>
+receives them. It is used when a device on the path cannot tag frames
+(older switches, some WAN or firewall platforms), so the mapping is
+shared out of band instead.</p>
+<p>Contrast with <strong>inline tagging</strong>: the SGT travels in
+each packet's Layer 2 header, hop by hop. It is scalable and needs no
+binding table synchronisation but requires hardware and link support
+(and often MACsec-capable or compatible interfaces) on every hop.</p>
+<p>Practical choice: - Use <strong>inline</strong> where the whole path
+supports it, such as between modern campus and data center switches. -
+Use <strong>SXP</strong> for the gaps: legacy switches, firewalls or
+places where only IP binding is known.</p>
+<p><strong>Cisco IOS-XE switch configuration (concept
+sample):</strong></p>
+<pre><code>cts sxp enable
+cts sxp default password &lt;password&gt;
+cts sxp connection peer 10.1.1.30 password default mode local speaker</code></pre>
+<p>Verify with <code>show cts sxp connections</code> and
+<code>show cts role-based sgt-map all</code>.</p>
+<p><strong>Design considerations:</strong> SXP scales with the number of
+bindings, so use <strong>SXP reflectors</strong> or ISE as an SXP hub
+carefully and check scale guidance in Cisco documentation. Use
+consistent passwords and check the timers.</p>
+<p><strong>Common mistakes:</strong> forgetting that SXP only shares
+bindings, not policy, and leaving a speaker without a listener on the
+other side so enforcement never has the mapping.</p>
+<h3 id="q29-what-is-pxgrid-and-what-does-it-enable">Q29: What is pxGrid
+and what does it enable?</h3>
+<p><strong>Answer:</strong> <strong>Platform Exchange Grid
+(pxGrid)</strong> is ISE's publish and subscribe framework for sharing
+<strong>context</strong> with other security and network products. ISE
+(the pxGrid controller) publishes information such as session and user
+identity, device type, posture state, SGT assignment and endpoint group.
+Subscribed partners consume it, and some can send back actions such as
+<strong>adaptive network control (ANC)</strong> mitigation: quarantine,
+port shut or reauthenticate an endpoint.</p>
+<p>Why it matters: a firewall sees an IP address, ISE knows who owns it.
+With pxGrid, the firewall can write rules by <strong>user or
+SGT</strong> instead of IP. A SIEM can enrich alerts with identity. A
+threat detection tool can trigger quarantine without a person logging
+into ISE.</p>
+<p>Security model: - Clients authenticate to pxGrid with
+<strong>certificates</strong> (or account-based credentials in some
+versions) and need approval by the ISE admin or auto-approval. -
+Authorisation is per <strong>topic</strong> (what a client may subscribe
+to or publish). - Communications are TLS-protected, using WebSockets and
+REST in current versions.</p>
+<div class="update">
+<p>Current deployments use <strong>pxGrid 2.0</strong>, based on REST
+and WebSocket with STOMP. Older pxGrid 1.0 integrations use XMPP and are
+deprecated; check the product compatibility lists.</p>
+</div>
+<p><strong>Design considerations:</strong> run pxGrid on dedicated nodes
+in large deployments, monitor certificate expiry (pxGrid certificate
+issues break integrations quietly), and restrict approvals.</p>
+<p><strong>Common mistakes:</strong> trusting every client automatically
+and not tracking which systems have ANC authority.</p>
+<h3
+id="q30-how-does-ise-integrate-with-firepower-stealthwatch-dna-center-and-a-siem">Q30:
+How does ISE integrate with Firepower, Stealthwatch, DNA Center and a
+SIEM?</h3>
+<p><strong>Answer:</strong> ISE is a source of <strong>identity and
+policy context</strong> for other tools, and several integrate in both
+directions.</p>
+<ul>
+<li><strong>Firepower / Secure Firewall</strong>: through
+<strong>pxGrid</strong> or the <strong>Identity Services</strong>
+connector, the firewall maps IPs to <strong>users and SGTs</strong> for
+identity-based access control. It can also trigger ISE remediation for
+flagged hosts (quarantine through ANC).</li>
+<li><strong>Stealthwatch (Secure Network Analytics)</strong>: learns
+session identity from ISE to attach user and device names to flow
+records, and can send <strong>ANC</strong> quarantine requests.</li>
+<li><strong>DNA Center (Catalyst Center)</strong>: integrates as the
+<strong>policy and automation</strong> layer. It can push network device
+and ISE settings, manage <strong>group-based policy</strong> (SGTs and
+contracts), and shows identity and assurance information. In SD-Access,
+ISE is the policy engine and authentication server.</li>
+<li><strong>SIEM and logging</strong>: ISE sends <strong>syslog</strong>
+(and pxGrid) to platforms such as Splunk or QRadar, supplying
+authentication events and accounting for correlation and alerting.</li>
+<li><strong>MDM / EMM</strong>: ISE queries the MDM server for
+compliance state of mobile devices.</li>
+<li><strong>Threat intelligence and vulnerability scanners</strong>:
+send events that affect endpoint authorization.</li>
+</ul>
+<p><strong>Design considerations:</strong> define which tool is
+authoritative for each decision (for example ISE for access, the
+firewall for traffic policy) to avoid conflicts, and secure pxGrid with
+proper certificates.</p>
+<p><strong>Common mistakes:</strong> enabling ANC without a defined
+process, so a false-positive alert quarantines a critical server, and
+flooding the SIEM with every debug-level event.</p>
+<h3
+id="q31-how-are-certificates-used-in-ise-and-why-does-expiry-cause-outages">Q31:
+How are certificates used in ISE, and why does expiry cause
+outages?</h3>
+<p><strong>Answer:</strong> ISE uses certificates for several distinct
+purposes, each assigned to a <strong>system certificate</strong> through
+a <strong>usage</strong> tag: - <strong>Admin</strong>: the web
+interface and inter-node communication. - <strong>EAP
+Authentication</strong>: the certificate presented to supplicants (PEAP,
+EAP-TLS, EAP-FAST). - <strong>Portal</strong>: guest, sponsor, BYOD,
+posture and My Devices portals. - <strong>pxGrid</strong>: for
+integration clients. - <strong>SAML</strong> and
+<strong>messaging</strong> or <strong>DTLS</strong> usages for
+particular services.</p>
+<p>Separately, the <strong>Trusted Certificates</strong> store holds CA
+certificates that ISE trusts for client certificates, AD LDAPS, pxGrid
+clients and other integrations. Trust options control which purposes
+each CA is trusted for.</p>
+<p><strong>Chain trust:</strong> a client validates the ISE EAP
+certificate by building a chain to a root it trusts, so the client must
+trust the issuing CA (and intermediate). ISE must likewise have the CA
+chain of client certificates.</p>
+<p><strong>Why outages happen:</strong> an expired EAP certificate makes
+clients fail the TLS handshake, so <strong>802.1X stops for
+everyone</strong> at once. An expired admin certificate breaks node
+communication. An expired internal CA or intermediate invalidates all
+client certificates.</p>
+<p>Practices: - Track every certificate expiry with alerting well in
+advance. - Use SAN and the right EKU. - Replace the same-named
+certificate with a new one signed by the same CA, to avoid reconfiguring
+supplicants. - Check current guidance on admin certificate changes,
+since replacing it may restart services.</p>
+<p><strong>Common mistakes:</strong> a self-signed EAP certificate that
+clients never trusted, and forgetting the PSNs, which each have their
+own system certificates.</p>
+<h3
+id="q32-how-do-you-back-up-patch-and-upgrade-ise-and-what-about-rollback">Q32:
+How do you back up, patch and upgrade ISE, and what about rollback?</h3>
+<p><strong>Answer:</strong> There are two backup types:
+<strong>configuration backup</strong> (policy, settings, certificates in
+the PAN database) and <strong>operational backup</strong> (MnT logs and
+reports). Both write to a <strong>repository</strong> (SFTP, FTP, NFS or
+similar) configured in ISE. Schedule them, encrypt them, test restores,
+and protect the backup key.</p>
+<p><strong>Patching</strong> installs a cumulative fix on a specific
+release. In a distributed deployment the patch is applied from the PAN
+to nodes in sequence. A patch can generally be <strong>rolled
+back</strong> through the same interface, so it is a lower-risk change
+than an upgrade.</p>
+<p><strong>Upgrading</strong> to a new release has several methods, and
+the supported paths change per version, so read the release's upgrade
+guide: - <strong>In-place / GUI upgrade</strong> of a deployment,
+usually with a staged order (secondary PAN first, then other nodes, then
+primary). - <strong>Backup and restore to a fresh installation</strong>:
+build new nodes on the new version and restore configuration. This gives
+a clean rollback by keeping the old nodes untouched, and is often safest
+for large changes. - <strong>Parallel new deployment</strong>, moving
+NADs gradually to the new PSNs.</p>
+<p><strong>Rollback:</strong> there is generally no simple in-place
+rollback of a major upgrade, so plan one through backups, snapshots (for
+virtual nodes, as supported) or by keeping the old deployment alive.</p>
+<p>Before any change: check licence, certificates, free disk, health of
+replication, and compatibility of ISE, Secure Client and NAD
+software.</p>
+<p><strong>Common mistakes:</strong> upgrading without a tested restore,
+and doing it during business hours without an outage plan for
+authentications.</p>
+<h3
+id="q33-how-should-ise-be-designed-for-high-availability-across-multiple-sites">Q33:
+How should ISE be designed for high availability across multiple
+sites?</h3>
+<p><strong>Answer:</strong> Design for failure of a node, a site and a
+link, and decide what the network does when ISE is unreachable.</p>
+<p><strong>Architecture perspective:</strong> - <strong>Admin
+plane</strong>: a primary and secondary <strong>PAN</strong> in separate
+data centers. By default, the secondary PAN is promoted manually.
+Optional automatic promotion exists but needs careful design to avoid
+split-brain risk; check current documentation. -
+<strong>Monitoring</strong>: primary and secondary <strong>MnT</strong>
+in separate locations; both receive logs, and the secondary takes over
+reporting if the primary fails. - <strong>Policy service</strong>: at
+least two PSNs per region, in different failure domains. Remote sites
+authenticate against the nearest PSNs, with a secondary set elsewhere. -
+<strong>NAD configuration</strong>: ordered RADIUS server lists, with
+<strong>dead criteria</strong> and timers tuned so a failed PSN is
+skipped quickly.</p>
+<p>During PAN loss, PSNs usually keep authenticating from their local
+policy copy, but you cannot change policy and some flows needing the PAN
+(for example guest account creation or BYOD registration in some cases)
+may be affected.</p>
+<p><strong>Design considerations:</strong> - Check inter-node latency
+limits and bandwidth in current Cisco sizing guidance. - Use
+<strong>node groups</strong> inside a LAN for session failover. - Plan
+for the <strong>WAN failure</strong> case: sites that lose access to ISE
+need local fallback behaviour (critical VLAN, cached credentials)
+decided in advance.</p>
+<p><strong>Follow-up questions:</strong> where do you place PSNs for a
+branch with a slow WAN? What happens to sessions already established
+when a PSN fails?</p>
+<h3
+id="q34-how-do-you-load-balance-and-scale-psns-and-how-do-you-approach-sizing">Q34:
+How do you load balance and scale PSNs, and how do you approach
+sizing?</h3>
+<p><strong>Answer:</strong> There are two ways to spread RADIUS
+load.</p>
+<p><strong>On the NAD</strong>: list several PSNs and let the switch
+distribute. Cisco IOS-XE supports
+<code>radius-server load-balance method least-outstanding</code>, which
+sends new requests to the server with the fewest outstanding ones. It is
+simple and needs no extra hardware but gives only approximate balance,
+and NAD configuration is per device.</p>
+<p><strong>Through a load balancer</strong> (hardware or virtual
+appliance): NADs point to a <strong>virtual IP</strong>. The balancer
+must provide: - <strong>Session persistence</strong> so all packets of
+one endpoint's authentication (and its EAP conversation) go to the same
+PSN; commonly keyed on Calling-Station-ID or similar. - <strong>Health
+checks</strong> that really test RADIUS, not only that a port is open. -
+A <strong>CoA path</strong>: CoA comes from the PSN's own address, so
+the load balancer must not break source IP expectations, or the NAD must
+trust that address. - Balancing of <strong>profiling, guest portal and
+web</strong> traffic, with the right FQDN and certificate behaviour.</p>
+<p><strong>Sizing at concept level:</strong> - Capacity depends on the
+concurrent sessions, the authentication rate (especially at boot or
+shift change), the protocols used (EAP-TLS and PEAP cost CPU), the
+number of identity lookups, profiling and logging volume. - Size PAN/MnT
+for the number of endpoints and log retention; size PSNs for
+authentications per second plus failure tolerance (N+1).</p>
+<p>Use Cisco's current performance and scaling guides for real numbers,
+since limits differ per release and platform.</p>
+<p><strong>Common mistakes:</strong> sizing for steady state but not for
+the morning surge, and a load balancer that source-NATs RADIUS and
+breaks CoA.</p>
+<h3 id="q35-what-monitoring-and-diagnostic-tools-does-ise-provide">Q35:
+What monitoring and diagnostic tools does ISE provide?</h3>
+<p><strong>Answer:</strong> ISE has several layers of visibility, from
+quick checks to deep debugging.</p>
+<ul>
+<li><strong>Live Logs</strong>: near-real-time list of authentications
+and accounting. Each entry has a <strong>detail view</strong> with the
+<strong>Steps</strong> the policy engine took, the matched policy set
+and rules, identity source results and the attributes returned. It is
+the first place to look.</li>
+<li><strong>Live Sessions</strong> and <strong>RADIUS authentication
+reports</strong>: historical and active session data, filterable by
+user, MAC, NAD, failure reason.</li>
+<li><strong>Alarms and notifications</strong>: built-in alarms for
+things like authentication inactivity, certificate expiry, license
+issues, replication failure, high load or disk usage. Send them by email
+or syslog.</li>
+<li><strong>Dashboards</strong>: summaries of authentications, profiles,
+posture and compliance.</li>
+<li><strong>TCP dump</strong>: capture packets on a node interface and
+download for Wireshark, helpful to see whether requests arrive and what
+is returned.</li>
+<li><strong>Debug log configuration</strong>: raise logging for specific
+components, such as runtime AAA, then collect a <strong>support
+bundle</strong> for Cisco TAC. Remember to return the levels to
+normal.</li>
+<li><strong>CLI show commands</strong> on the node, for example
+<code>show application status ise</code>,
+<code>show logging application</code>, <code>show clock</code> and
+<code>show ntp</code>.</li>
+<li><strong>Syslog and SIEM export</strong> for long-term
+retention.</li>
+</ul>
+<p><strong>Troubleshooting approach:</strong> locate the request in Live
+Logs; if absent, the request never reached ISE (network, secret, NAD
+definition). If present and failed, read the Steps.</p>
+<p><strong>Common mistakes:</strong> leaving debug on, hiding alarms
+instead of fixing causes, and ignoring MnT storage limits.</p>
+<h3
+id="q36-how-do-you-migrate-from-cisco-acs-to-ise-at-a-concept-level">Q36:
+How do you migrate from Cisco ACS to ISE at a concept level?</h3>
+<p><strong>Answer:</strong> ACS reached end of life, so migration moves
+its functions into ISE, typically in phases rather than a cutover of
+everything.</p>
+<p>Steps: 1. <strong>Inventory</strong>: network devices, device groups,
+identity stores, access policies, command sets, shell profiles,
+authorization profiles and which devices use RADIUS versus TACACS+. 2.
+<strong>Design the target</strong>: ISE policy sets replace ACS service
+selection rules. ISE splits <strong>network access</strong> and
+<strong>device administration</strong> policy, and its model for
+identity and conditions differs, so a rebuild with review is usually
+better than a literal copy. 3. <strong>Use migration tooling where
+available</strong>: Cisco has provided migration tools and export paths
+for ACS data, but support depends on version; check current
+documentation. Verify results manually. 4. <strong>Pilot</strong>: stand
+up ISE, add a few devices, test TACACS+ command sets and RADIUS policies
+with a test group. 5. <strong>Move in waves</strong>: repoint devices
+(by site or type) to ISE, keeping ACS as secondary during the
+transition. 6. <strong>Validate and decommission</strong>: compare logs
+and authorization outcomes, retire ACS after a stable period.</p>
+<p><strong>Design considerations:</strong> - Command authorization
+semantics should be tested carefully, since a missing command set can
+lock admins out. - Use the migration as a chance to clean up unused
+devices and rules. - Check that every NAD supports what ISE needs, such
+as CoA.</p>
+<p><strong>Common mistakes:</strong> copying legacy rules without
+cleaning, and skipping fallback accounts on devices during the move.</p>
+<h3
+id="q37-an-endpoint-is-failing-authentication.-how-do-you-troubleshoot-it-step-by-step-in-ise">Q37:
+An endpoint is failing authentication. How do you troubleshoot it step
+by step in ISE?</h3>
+<p><strong>Answer:</strong> Work from the request outward.</p>
+<ol type="1">
+<li><strong>Find the request in Live Logs</strong>, filtering by MAC
+address, username or NAD.
+<ul>
+<li><strong>Not present</strong>: the request never reached ISE. Check
+IP reachability, firewall rules for UDP 1812/1813, the shared secret,
+and that the NAD IP is defined in ISE as a network device. ISE drops
+requests from unknown NADs (a failure such as "RADIUS request dropped"
+appears in logs or reports).</li>
+</ul></li>
+<li><strong>Open the detail view and read Steps</strong>. They show the
+order of operations: policy set selected, protocol, identity lookup,
+authorization result. Find the first step that reports an error.</li>
+<li><strong>Match the failure reason</strong> to a cause:
+<ul>
+<li>wrong password or invalid secret</li>
+<li>user not found in the identity source</li>
+<li>client stopped responding or rejected the server certificate
+(supplicant side)</li>
+<li>EAP method not allowed in the <strong>allowed protocols</strong>
+list</li>
+<li>AD or LDAP unreachable</li>
+<li><strong>no authorization rule matched</strong>, so the default
+denied</li>
+</ul></li>
+<li><strong>Check the matched policy set and rule</strong>. A request
+that hits the wrong policy set explains unexpected results.</li>
+<li><strong>Validate from the NAD side</strong> with
+<code>show authentication sessions interface &lt;int&gt; details</code>
+and <code>test aaa group</code>.</li>
+<li><strong>Capture traffic</strong> with TCP dump if the cause is still
+unclear, and enable component debugging as a last step.</li>
+</ol>
+<p>Error numbers shown in Live Logs are indexed in Cisco's message
+documentation, so use the number to search the exact meaning for your
+release.</p>
+<p><strong>Common mistakes:</strong> changing policy before reading the
+Steps, and not noticing that the endpoint is hitting a different PSN
+than expected.</p>
+<h3
+id="q38-authentication-works-for-some-users-but-ad-authentication-fails-or-the-join-breaks.-what-do-you-check">Q38:
+Authentication works for some users but AD authentication fails or the
+join breaks. What do you check?</h3>
+<p><strong>Answer:</strong> Most AD problems come from time, DNS or
+connectivity.</p>
+<p><strong>Time skew:</strong> Kerberos allows only a small clock
+difference (default five minutes). If ISE and the domain controllers
+differ more than that, joins and lookups fail. Check
+<code>show clock</code> and <code>show ntp</code> on ISE, configure the
+same NTP sources as the domain, and correct VM time-sync conflicts.</p>
+<p><strong>DNS:</strong> ISE must resolve the domain name, DC SRV
+records and its own FQDN. A wrong DNS server or missing reverse zone
+causes join and authentication failures.</p>
+<p><strong>Connectivity and ports:</strong> firewalls between each PSN
+and the DCs must permit the required AD ports (DNS, Kerberos, LDAP, SMB,
+RPC, Global Catalog; see Cisco's port list).</p>
+<p><strong>Join and account problems:</strong> - the join account lacks
+rights, or the computer object is stale or in the wrong OU - the machine
+password rotated incorrectly or the object was deleted - one PSN is not
+joined, so only requests landing on that node fail - the domain
+controller selected is slow, unreachable or in a far site</p>
+<p><strong>Authentication specifics:</strong> - MSCHAPv2 failures such
+as account locked, expired password or logon hours. - Group retrieval
+fails or the user is in too many groups. - Machine authentication name
+formats (host/name) not matching.</p>
+<p><strong>Approach:</strong> check the AD join point status per node,
+use the AD diagnostic tests, read the Live Logs steps for AD errors, and
+compare with a user log in from a Windows member server.</p>
+<p><strong>Common mistakes:</strong> assuming a problem is
+certificate-related when it is time or DNS, and fixing only one
+node.</p>
+<h3
+id="q39-clients-reject-ises-certificate-or-eap-tls-fails.-how-do-you-troubleshoot-certificate-problems">Q39:
+Clients reject ISE's certificate or EAP-TLS fails. How do you
+troubleshoot certificate problems?</h3>
+<p><strong>Answer:</strong> Determine which side is failing the TLS
+handshake.</p>
+<p><strong>Client rejects ISE (PEAP or EAP-TLS):</strong> - The Live
+Logs show a failure such as the client rejecting the server certificate
+or the supplicant stopping its response. - Causes: the CA chain is not
+trusted on the client, the ISE EAP certificate is
+<strong>expired</strong>, the name in the supplicant's trusted server
+settings does not match the certificate subject or SAN, or the EKU is
+missing. - Fix: install the correct root and intermediate CAs on clients
+(group policy or MDM), re-issue the EAP certificate with proper SAN and
+EKU, and ensure the full chain is sent.</p>
+<p><strong>ISE rejects the client (EAP-TLS):</strong> - ISE does not
+trust the issuing CA of the client certificate, so the CA must be
+imported into <strong>trusted certificates</strong> with the right trust
+usage. - The client certificate is expired, revoked (OCSP or CRL check),
+or lacks the client authentication EKU. - The <strong>Certificate
+Authentication Profile</strong> extracts a field that does not match the
+directory account. - OCSP or CRL servers unreachable and policy set to
+fail closed.</p>
+<p><strong>Tools:</strong> the Live Logs detail, the certificate details
+in the client's store, a packet capture of the TLS handshake, and ISE
+certificate and trust pages.</p>
+<p><strong>Design considerations:</strong> monitor expiry well ahead of
+time, automate renewal, keep chain files complete, and test with a pilot
+client before replacing a production EAP certificate.</p>
+<p><strong>Common mistakes:</strong> installing only the leaf
+certificate without the intermediate, and checking the wrong node, since
+each PSN has its own EAP certificate.</p>
+<h3
+id="q40-coa-is-not-working-posture-or-guest-users-stay-on-restricted-access.-what-do-you-check">Q40:
+CoA is not working: posture or guest users stay on restricted access.
+What do you check?</h3>
+<p><strong>Answer:</strong> CoA is ISE sending a UDP request to the NAD,
+so check each part of that path.</p>
+<ol type="1">
+<li><strong>NAD configuration</strong>: the switch needs
+<code>aaa server radius dynamic-author</code> with a <code>client</code>
+entry for the PSN and the matching key. On a WLC, CoA support must be
+enabled for the RADIUS server. In ISE, the network device entry must
+match the NAD's IP and use the same shared secret (and the right CoA
+port setting).</li>
+<li><strong>Network path</strong>: UDP <strong>1700</strong> (Cisco
+default) or <strong>3799</strong> (RFC) from the PSN to the NAD must be
+allowed. Firewalls and ACLs often block it because they only allow the
+NAD-to-ISE direction.</li>
+<li><strong>Correct PSN and source</strong>: the CoA comes from the PSN
+that handled the session. A load balancer or NAT changing the source
+address makes the NAD ignore it.</li>
+<li><strong>Session match</strong>: CoA identifies the session by
+session ID or MAC. If the session already ended, or the NAD has a
+different session ID, ISE gets a <strong>CoA-NAK</strong>. Check the CoA
+details in Live Logs.</li>
+<li><strong>CoA type</strong>: a VLAN change requires a port bounce or a
+new DHCP lease. Reauthentication alone leaves the host with an old
+IP.</li>
+<li><strong>Trigger</strong>: for posture and profiling, ensure the CoA
+option is enabled for the relevant policy, and the posture result was
+really reported.</li>
+<li><strong>Capture</strong>: TCP dump on the PSN and a packet capture
+on the NAD show whether the request and the ACK/NAK happened.</li>
+</ol>
+<p><strong>Verification on the switch:</strong>
+<code>show authentication sessions interface &lt;int&gt; details</code>
+for the current authorization, and <code>debug radius</code> for CoA
+messages, used briefly.</p>
+<p><strong>Common mistakes:</strong> firewalls blocking the CoA port and
+a secret mismatch only in the dynamic-author block.</p>
+<h3
+id="q41-which-switch-side-commands-do-you-use-to-troubleshoot-802.1x-mab-and-radius">Q41:
+Which switch-side commands do you use to troubleshoot 802.1X, MAB and
+RADIUS?</h3>
+<p><strong>Answer:</strong> Start with state, then connectivity, then
+debugs.</p>
+<p><strong>Session state:</strong> -
+<code>show authentication sessions interface Gi1/0/10 details</code>
+(legacy style) shows status, method (dot1x or mab), authorization
+result, ACLs, VLAN, SGT and which methods have been tried. In IBNS 2.0,
+<code>show access-session interface Gi1/0/10 details</code> gives the
+equivalent. - <code>show dot1x interface Gi1/0/10 details</code> shows
+the 802.1X port state and timers.</p>
+<p><strong>RADIUS server status:</strong> -
+<code>show aaa servers</code> shows whether each server is marked alive
+or dead, and counters for requests, timeouts and failures. -
+<code>test aaa group ISE-GROUP &lt;test-user&gt; &lt;password&gt; new-code</code>
+sends a test authentication using a server group and verifies
+reachability and shared secret. Create a test identity in ISE and
+remember the test uses a simple method, so success proves transport and
+secret, not EAP.</p>
+<p><strong>Configuration:</strong> -
+<code>show running-config interface Gi1/0/10</code>,
+<code>show running-config | section aaa</code> and
+<code>show running-config | section radius</code> to confirm the lines
+in earlier questions.</p>
+<p><strong>Debugging (use sparingly, ideally with a logging filter or on
+a single port, because debug output can load a production
+switch):</strong> - <code>debug radius</code> for packets to and from
+ISE. - <code>debug dot1x events</code> for the EAP exchange on the
+switch. - Platform authentication debug options differ by release; check
+the documentation.</p>
+<p><strong>Interpretation:</strong> a server that is dead explains local
+fallback behaviour. If the switch never sends a request, look at the
+port state and the order and priority commands. If the response is a
+reject, go back to the ISE Live Logs.</p>
+<p><strong>Common mistakes:</strong> leaving debugs enabled and testing
+with real production credentials.</p>
+<h3 id="q42-describe-a-phased-campus-802.1xnac-rollout-with-ise.">Q42:
+Describe a phased campus 802.1X/NAC rollout with ISE.</h3>
+<p><strong>Scenario:</strong> A company with a few thousand wired
+endpoints wants network access control without disrupting users.</p>
+<p><strong>Answer:</strong> Plan in phases and let data drive each
+step.</p>
+<ol type="1">
+<li><strong>Discovery and design</strong>: inventory endpoints and NADs,
+define user, device and guest classes, choose EAP methods, certificate
+strategy and success criteria. Build the ISE deployment (redundant
+PAN/MnT and PSNs) and certificates.</li>
+<li><strong>Foundation</strong>: configure AAA, RADIUS and CoA on a
+pilot of switches, add NADs to ISE, set up AD, and enable logging and
+profiling.</li>
+<li><strong>Monitor mode</strong>: enable
+<code>authentication open</code> and 802.1X/MAB on all target ports.
+Nothing is blocked, but Live Logs reveal who fails and why. Fix
+supplicants, certificates and missing MAB entries. Use profiling to
+classify devices.</li>
+<li><strong>Policy refinement</strong>: build authorization rules for
+employees, phones, printers and unknown devices, and add endpoint
+groups. Introduce <strong>SGTs</strong> or dACLs in a reporting-only
+way.</li>
+<li><strong>Enforcement pilot</strong>: move one building or group to
+low-impact or closed mode, with help-desk training and a documented
+exception path.</li>
+<li><strong>Scale-out</strong>: roll by site using templates or
+automation. Add posture, guest and BYOD after the base is stable.</li>
+<li><strong>Operate</strong>: monitor, review exceptions, renew
+certificates, upgrade on a schedule.</li>
+</ol>
+<p><strong>Design considerations:</strong> executive sponsorship,
+communications to users, rollback commands ready on each switch, and
+success measures such as percentage of endpoints authenticated.</p>
+<p><strong>Common mistakes:</strong> going to closed mode before
+monitoring data is clean, and skipping the help-desk process.</p>
+<h3
+id="q43-how-do-you-handle-printers-iot-and-other-headless-devices-in-a-nac-design">Q43:
+How do you handle printers, IoT and other headless devices in a NAC
+design?</h3>
+<p><strong>Scenario:</strong> Hundreds of printers, cameras, badge
+readers and medical or OT devices that cannot run a supplicant must be
+onboarded safely.</p>
+<p><strong>Answer:</strong> Treat them as a class with their own risk
+model.</p>
+<p><strong>Identification</strong> - Use <strong>MAB</strong> to give
+them a network identity, combined with <strong>profiling</strong> (DHCP,
+RADIUS, SNMP/CDP/LLDP and HTTP probes) to classify each type, so a MAC
+alone does not decide access. - Import known MAC addresses from asset
+systems into <strong>endpoint identity groups</strong> for critical
+devices.</p>
+<p><strong>Authorization</strong> - Assign type-specific profiles:
+printers to the print VLAN or an <strong>SGT</strong> that may only talk
+to print servers, cameras to a video segment, and OT devices to tightly
+limited zones. - Prefer <strong>SGACLs</strong> or dACLs to limit
+east-west traffic, rather than a large VLAN sprawl. - Send unknown
+devices to a quarantine or restricted profile, and alert when the
+profile changes unexpectedly, which can signal MAC spoofing.</p>
+<p><strong>Hardening options</strong> - Use <strong>802.1X where
+supported</strong> (some modern cameras and printers support EAP-TLS). -
+Consider <strong>MAC-based rules plus port-level checks</strong>, such
+as expected switch port, location or device-sensor data, to detect
+cloned MACs. - For sensitive devices, add <strong>vendor-supplied
+profiles</strong> and monitor for anomalies via a security analytics
+tool and pxGrid.</p>
+<p><strong>Operational process:</strong> onboarding workflow for new
+devices, ownership of the asset database, and periodic cleanup of stale
+endpoints.</p>
+<p><strong>Common mistakes:</strong> allowing profiled devices broad
+access because "it's only a printer", and no process when a device is
+replaced and its MAC changes.</p>
+<h3
+id="q44-what-happens-when-ise-or-the-radius-servers-are-unreachable-and-how-do-critical-vlan-and-inaccessible-authentication-bypass-work">Q44:
+What happens when ISE or the RADIUS servers are unreachable, and how do
+critical VLAN and inaccessible authentication bypass work?</h3>
+<p><strong>Answer:</strong> If no PSN responds, the NAD cannot
+authenticate new endpoints. How it behaves depends on configuration.</p>
+<p><strong>Detection:</strong> the switch marks a server
+<strong>dead</strong> after the configured criteria and checks it again
+later. Related global commands include
+<code>radius-server dead-criteria time 5 tries 3</code> and
+<code>radius-server deadtime &lt;minutes&gt;</code>. You can also use a
+probe user with <code>automate-tester</code> on the server definition,
+so the switch detects when the server is back without waiting for a real
+client.</p>
+<p><strong>Inaccessible authentication bypass (IAB) / critical
+authentication:</strong> when all servers are dead, the switch
+authorizes the port locally into a <strong>critical VLAN</strong> or
+applies a critical service template so users keep working. When servers
+return, the switch <strong>reinitialises</strong> the session and the
+endpoint authenticates normally.</p>
+<p><strong>Cisco IOS-XE switch configuration (legacy
+style):</strong></p>
+<pre><code>interface GigabitEthernet1/0/10
+ authentication event server dead action authorize vlan 999
+ authentication event server dead action authorize voice
+ authentication event server alive action reinitialize</code></pre>
+<p>With IBNS 2.0 the same intent is expressed in the control policy
+using server-unavailable and server-available events and service
+templates.</p>
+<p><strong>Design considerations:</strong> - Decide what the critical
+VLAN allows. Full access is fail-open and favours availability, a
+restricted VLAN is fail-closed and limits risk. - Existing authenticated
+sessions normally stay up; only new sessions are affected. - Ensure dead
+and alive timing prevents flapping. - Test the behaviour in the lab by
+blocking RADIUS on a pilot switch.</p>
+<p><strong>Common mistakes:</strong> critical VLAN with no DHCP or
+routing so users think the network is down, and no reinitialise action
+so devices stay in the critical VLAN after recovery.</p>
+<h3
+id="q45-how-would-you-answer-a-zero-trust-and-nac-architecture-design-question-using-ise-fail-open-versus-fail-closed-included">Q45:
+How would you answer a Zero Trust and NAC architecture design question
+using ISE, fail-open versus fail-closed included?</h3>
+<p><strong>Scenario:</strong> An architect asks you to design secure
+access for a multi-site enterprise with wired, wireless, VPN, BYOD,
+guests and IoT, while keeping the business running.</p>
+<p><strong>Architecture perspective:</strong> Zero Trust means no
+implicit trust from network location. Every access decision uses
+<strong>identity, device state and context</strong>, is least-privilege,
+and is continuously verified. ISE is the <strong>policy decision
+point</strong> for network access; switches, WLCs, VPN and firewalls are
+<strong>enforcement points</strong>.</p>
+<p><strong>Design considerations:</strong> - <strong>Identity</strong>:
+EAP-TLS or chaining for managed devices, PEAP or onboarding for BYOD,
+MAB with profiling for headless devices, CWA for guests, and MFA via
+SAML or token on VPN. - <strong>Device trust</strong>: posture or MDM
+compliance as an input to authorization. -
+<strong>Segmentation</strong>: <strong>SGTs</strong> with an SGACL
+matrix, shared with firewalls over <strong>pxGrid</strong>, so policy
+follows identity across campus, branch, data center and VPN. -
+<strong>Visibility and response</strong>: logs to a SIEM, ANC quarantine
+through pxGrid with a defined process. - <strong>Resilience</strong>:
+redundant PAN, MnT and PSNs across sites, tested failover, and monitored
+certificates.</p>
+<p><strong>Fail-open versus fail-closed:</strong> -
+<strong>Fail-open</strong> (critical VLAN with broad access) protects
+availability but means an attacker who can break authentication gets
+access. - <strong>Fail-closed</strong> protects security but risks
+outages for clinical, manufacturing or safety systems. - A balanced
+answer is <strong>risk-based</strong>: critical authentication to a
+limited VLAN for general users, a more permissive path for life-safety
+or operational systems with compensating controls, and strong monitoring
+for any fail-open event.</p>
+<p><strong>Follow-up questions:</strong> how do you phase it, how do you
+measure success, who owns exceptions, and what is your rollback
+plan?</p>
+<p><strong>Common mistakes:</strong> treating NAC as a one-time project
+rather than an operating service, and ignoring the human process around
+exceptions and onboarding.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

@@ -26,6 +26,11 @@
    "desc": "Hybrid and cloud design"
   },
   {
+   "id": "automation",
+   "title": "Automation & Operations",
+   "desc": "Python, Ansible, Terraform and NetDevOps"
+  },
+  {
    "id": "packs",
    "title": "Interview Packs",
    "desc": "Role-targeted question sets"
@@ -34,7 +39,6 @@
  "roadmap": [
   "Juniper Junos (routing, EVPN, firewall filters)",
   "Azure networking and ExpressRoute",
-  "Network automation (Python, Ansible, Terraform, Netmiko, NAPALM)",
   "EIGRP and IS-IS deep dives",
   "Cisco ASA and Firepower",
   "MPLS L3VPN, QoS and IPv6 deep dives",
@@ -194,6 +198,17 @@
    "file": "content/aws.md",
    "questions": 120,
    "new": 20
+  },
+  {
+   "slug": "automation",
+   "title": "Network Automation",
+   "category": "automation",
+   "short": "AUTO",
+   "description": "NetDevOps, Git, Jinja2, Python (Netmiko, NAPALM, Nornir), Ansible, Terraform, NETCONF/RESTCONF/gNMI, CI/CD, drift and safe rollout.",
+   "color": "#84cc16",
+   "file": "content/automation.md",
+   "questions": 40,
+   "new": 40
   },
   {
    "slug": "netlead",

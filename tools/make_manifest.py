@@ -8,6 +8,7 @@ CATS = [
  ("datacenter", "Data Center & Delivery", "Fabrics and application delivery"),
  ("wan", "WAN & Wireless", "SD-WAN, WLAN and multicast"),
  ("cloud", "Cloud Networking", "Hybrid and cloud design"),
+ ("automation", "Automation & Operations", "Python, Ansible, Terraform and NetDevOps"),
  ("packs", "Interview Packs", "Role-targeted question sets"),
 ]
 TOPICS = [
@@ -25,10 +26,11 @@ TOPICS = [
  ("wireless", "Wireless & Multicast", "wan", "WLAN", "Wi-Fi/RF fundamentals, WLAN architecture, security, IGMP, PIM and RPs.", "#f472b6"),
  ("gcp", "GCP Networking & Security", "cloud", "GCP", "VPC, firewall policies, Cloud Router, HA VPN, Interconnect, load balancing, PSC, VPC-SC, GKE and landing zones.", "#4ade80"),
  ("aws", "AWS Networking", "cloud", "AWS", "VPC, Transit Gateway, Direct Connect, VPN, endpoints, DNS and governance.", "#fb923c"),
+ ("automation", "Network Automation", "automation", "AUTO", "NetDevOps, Git, Jinja2, Python (Netmiko, NAPALM, Nornir), Ansible, Terraform, NETCONF/RESTCONF/gNMI, CI/CD, drift and safe rollout.", "#84cc16"),
  ("netlead", "Network Lead Concepts", "packs", "LEAD", "Concept questions across R&S, Palo Alto, FortiGate, ACI and F5 for lead roles.", "#c084fc"),
  ("esko", "Cloud Network & Security Engineer", "packs", "JD", "Role-targeted prep: AWS networking, Fortinet, hybrid cloud, IR and IaC.", "#94a3b8"),
 ]
-ROADMAP = ["Juniper Junos (routing, EVPN, firewall filters)", "Azure networking and ExpressRoute", "Network automation (Python, Ansible, Terraform, Netmiko, NAPALM)", "EIGRP and IS-IS deep dives", "Cisco ASA and Firepower", "MPLS L3VPN, QoS and IPv6 deep dives", "Architecture and design case studies"]
+ROADMAP = ["Juniper Junos (routing, EVPN, firewall filters)", "Azure networking and ExpressRoute", "EIGRP and IS-IS deep dives", "Cisco ASA and Firepower", "MPLS L3VPN, QoS and IPv6 deep dives", "Architecture and design case studies"]
 out = {"categories": [{"id": a, "title": b, "desc": c} for a, b, c in CATS], "roadmap": ROADMAP, "topics": []}
 for slug, title, cat, short, desc, color in TOPICS:
     t = open(os.path.join(ROOT, "content", slug + ".md")).read()

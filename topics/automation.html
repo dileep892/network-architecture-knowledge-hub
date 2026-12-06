@@ -1,0 +1,1467 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Network Automation Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="NetDevOps, Git, Jinja2, Python (Netmiko, NAPALM, Nornir), Ansible, Terraform, NETCONF/RESTCONF/gNMI, CI/CD, drift and safe rollout."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/automation.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/automation">Open the interactive version</a> · <a href="../">Home</a></p><h1>Network Automation</h1><p>NetDevOps, Git, Jinja2, Python (Netmiko, NAPALM, Nornir), Ansible, Terraform, NETCONF/RESTCONF/gNMI, CI/CD, drift and safe rollout.</p>
+<h3
+id="q1-why-automate-network-operations-and-what-does-netdevops-actually-mean">Q1:
+Why automate network operations, and what does NetDevOps actually
+mean?</h3>
+<p><strong>Answer:</strong> Manual CLI work does not scale: it is slow,
+inconsistent between engineers, hard to audit, and the main source of
+outage-causing typos. <strong>Network automation</strong> replaces
+repeated hands-on steps with versioned, repeatable code.
+<strong>NetDevOps</strong> applies software-delivery habits to the
+network: everything is described as data or code, stored in
+<strong>Git</strong>, validated automatically, and deployed through a
+<strong>pipeline</strong> rather than by someone pasting commands.</p>
+<p>Main benefits: - <strong>Consistency</strong>: the same template
+produces the same config on every device, which removes snowflake
+devices. - <strong>Speed and scale</strong>: a change to 500 switches
+takes the same effort as a change to five. -
+<strong>Auditability</strong>: Git history shows who changed what, when
+and why. - <strong>Safety</strong>: pre-checks, dry runs and automated
+post-checks catch mistakes before users do. - <strong>Engineer
+time</strong>: toil is replaced by design and improvement work.</p>
+<p>What it is not: a tool purchase. Teams that buy a platform but keep
+editing devices by hand end up with drift between the code and
+reality.</p>
+<div class="accuracy">
+<p>Automation does not mean "no CLI skills needed". You still need
+strong protocol knowledge, because automation only amplifies whatever
+design and intent you give it, including mistakes.</p>
+</div>
+<p><strong>Common mistakes:</strong> automating a broken manual process,
+skipping validation, and giving automation credentials far more
+privilege than it needs.</p>
+<h3
+id="q2-what-is-a-source-of-truth-and-how-do-netbox-or-nautobot-fit-in">Q2:
+What is a source of truth, and how do NetBox or Nautobot fit in?</h3>
+<p><strong>Answer:</strong> A <strong>source of truth (SoT)</strong> is
+the authoritative record of what the network <em>should</em> look like:
+devices, interfaces, IP addresses, VLANs, circuits, sites and roles.
+Automation reads the SoT to build configs and compares live state
+against it to detect drift.</p>
+<p><strong>NetBox</strong> and <strong>Nautobot</strong> are open-source
+tools that act as an <strong>IPAM and DCIM</strong> inventory with a
+<strong>REST API</strong> (and GraphQL), custom fields, tags and
+webhooks. Nautobot is a fork of NetBox that adds a plugin and job
+framework and native Git integration; both are widely used.</p>
+<p>Typical pattern: - Intended data (IPs, VLANs, roles) lives in the
+SoT. - A script or Ansible dynamic inventory pulls devices and variables
+from the API. - Jinja2 templates render configs from that data. -
+Operational state is collected separately and compared with intent.</p>
+<p><strong>Python (pynetbox):</strong></p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pynetbox</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>nb <span class="op">=</span> pynetbox.api(os.environ[<span class="st">&quot;NETBOX_URL&quot;</span>], token<span class="op">=</span>os.environ[<span class="st">&quot;NETBOX_TOKEN&quot;</span>])</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> dev <span class="kw">in</span> nb.dcim.devices.<span class="bu">filter</span>(site<span class="op">=</span><span class="st">&quot;dc1&quot;</span>, role<span class="op">=</span><span class="st">&quot;leaf&quot;</span>):</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(dev.name, dev.primary_ip)</span></code></pre></div>
+<p><strong>Design considerations:</strong> decide which system owns each
+data type (avoid two sources for the same field), validate data on
+entry, and treat the SoT as intent, not as a scrape of the running
+network. A scraped inventory just records mistakes.</p>
+<h3
+id="q3-how-should-git-and-code-review-be-used-for-network-changes">Q3:
+How should Git and code review be used for network changes?</h3>
+<p><strong>Answer:</strong> Treat configuration templates, variables,
+playbooks and Terraform code like application code. <strong>Git</strong>
+gives history, diffs and rollback; <strong>pull requests (merge
+requests)</strong> provide <strong>peer review</strong> and a place to
+run automated checks.</p>
+<p>A typical workflow: - Create a <strong>feature branch</strong> per
+change; keep the <strong>main branch</strong> protected and deployable.
+- Open a PR describing intent, scope, risk and rollback. - CI runs lint,
+rendering and policy tests; a second engineer reviews the diff. - Merge
+triggers a deployment to staging, then production, with approvals.</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> switch <span class="at">-c</span> change/add-vlan-210</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> add group_vars/campus.yml templates/vlans.j2</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> commit <span class="at">-m</span> <span class="st">&quot;Add VLAN 210 (guest-iot) to campus access&quot;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> push <span class="at">-u</span> origin change/add-vlan-210</span></code></pre></div>
+<p>Good practices: - Small, focused commits make review and revert
+simple. - Never commit secrets; use pre-commit hooks or secret scanners.
+- Use <strong>CODEOWNERS</strong> so security reviews firewall rules and
+the routing team reviews BGP policy. - Tag releases so you know exactly
+what is deployed.</p>
+<div class="accuracy">
+<p><code>git revert</code> of the code does not undo a change already
+pushed to devices. Rolling back means re-running the pipeline with the
+previous version, or a tested device-level rollback.</p>
+</div>
+<h3
+id="q4-how-do-yaml-json-and-jinja2-work-together-for-config-generation">Q4:
+How do YAML, JSON and Jinja2 work together for config generation?</h3>
+<p><strong>Answer:</strong> <strong>YAML</strong> and
+<strong>JSON</strong> hold structured <strong>data</strong> (variables);
+<strong>Jinja2</strong> is the <strong>template</strong> language that
+turns data into text config. Separating the two means engineers change
+data, not logic. YAML is human-friendly (indentation-sensitive, comments
+allowed); JSON is stricter and is what most APIs speak.</p>
+<p><strong>YAML (vars):</strong></p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">hostname</span><span class="kw">:</span><span class="at"> leaf01</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">vlans</span><span class="kw">:</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">id</span><span class="kw">:</span><span class="at"> </span><span class="dv">10</span><span class="kw">,</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> users</span><span class="kw">}</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="kw">{</span><span class="fu">id</span><span class="kw">:</span><span class="at"> </span><span class="dv">20</span><span class="kw">,</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> voice</span><span class="kw">}</span></span></code></pre></div>
+<p><strong>Jinja2 (template):</strong></p>
+<pre class="jinja"><code>hostname {{ hostname }}
+{% for v in vlans %}
+vlan {{ v.id }}
+ name {{ v.name }}
+{% endfor %}</code></pre>
+<p><strong>Python (render):</strong></p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> jinja2 <span class="im">import</span> Environment, FileSystemLoader, StrictUndefined</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> yaml</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>env <span class="op">=</span> Environment(loader<span class="op">=</span>FileSystemLoader(<span class="st">&quot;templates&quot;</span>),</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>                  undefined<span class="op">=</span>StrictUndefined, trim_blocks<span class="op">=</span><span class="va">True</span>, lstrip_blocks<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> yaml.safe_load(<span class="bu">open</span>(<span class="st">&quot;leaf01.yml&quot;</span>))</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(env.get_template(<span class="st">&quot;leaf.j2&quot;</span>).render(<span class="op">**</span>data))</span></code></pre></div>
+<p>Tips: - Use <strong>StrictUndefined</strong> so a missing variable
+fails loudly instead of rendering blank. - Use
+<code>yaml.safe_load</code>, never <code>yaml.load</code> on untrusted
+input. - Keep templates logic-light; compute complex values in Python or
+the SoT. - Validate data against a <strong>JSON Schema</strong> before
+rendering.</p>
+<h3
+id="q5-what-does-idempotency-mean-in-network-automation-and-how-do-you-achieve-it">Q5:
+What does idempotency mean in network automation, and how do you achieve
+it?</h3>
+<p><strong>Answer:</strong> An operation is <strong>idempotent</strong>
+if running it once or many times leaves the system in the same end
+state, with no extra side effects. For networks, that means "ensure VLAN
+10 exists" rather than "append <code>vlan 10</code>" blindly.</p>
+<p>Why it matters: safe re-runs after partial failure, safe scheduled
+enforcement, and meaningful "changed" reporting.</p>
+<p>Ways to achieve it: - <strong>Declarative tools</strong>: Terraform
+and Ansible <strong>resource modules</strong> (for example
+<code>cisco.ios.ios_vlans</code> with <code>state: merged</code>)
+compare desired and current state and act only on differences. -
+<strong>Check before change</strong>: read current state, diff, then
+push only the delta. - <strong>Config replace or merge with
+diff</strong>: NAPALM <code>load_merge_candidate</code> plus
+<code>compare_config</code>; replace operations on platforms that
+support them. - <strong>Idempotent line ordering</strong>: with
+<code>ios_config</code>, specify <code>parents</code> and
+<code>lines</code> so Ansible can match existing config.</p>
+<p><strong>Python (check first):</strong></p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>current <span class="op">=</span> conn.send_command(<span class="st">&quot;show running-config | section ^vlan 10&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="st">&quot;name users&quot;</span> <span class="kw">not</span> <span class="kw">in</span> current:</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    conn.send_config_set([<span class="st">&quot;vlan 10&quot;</span>, <span class="st">&quot;name users&quot;</span>])</span></code></pre></div>
+<div class="accuracy">
+<p>Raw <code>send_config_set</code> is not idempotent by itself. Many
+CLI commands are additive (for example <code>ip route</code>, ACL
+lines), so repeating them can create duplicates or reorder ACLs. Design
+for convergence explicitly.</p>
+</div>
+<h3 id="q6-what-should-you-automate-first-and-how-do-you-decide">Q6:
+What should you automate first, and how do you decide?</h3>
+<p><strong>Answer:</strong> Start with work that is <strong>frequent,
+low risk, well understood and high pain</strong>. Early wins build trust
+and skills before you automate risky changes.</p>
+<p>Good first targets, roughly in order: - <strong>Read-only
+tasks</strong>: inventory collection, backups, <code>show</code> command
+gathering, config and version audits, interface error reports. -
+<strong>Compliance and reporting</strong>: check NTP, syslog, AAA, SNMP,
+banners across all devices. - <strong>Documentation sync</strong>: feed
+the source of truth from discovery. - <strong>Low-risk changes</strong>:
+VLAN add/remove, descriptions, port provisioning, DNS or NTP server
+updates. - <strong>Higher-risk changes</strong> (routing policy,
+firewall rules, upgrades) later, once pre/post checks and rollback
+exist.</p>
+<p>Scoring criteria: frequency, time per run, error rate, blast radius,
+number of vendors, and availability of an API.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Candidate</th>
+<th>Frequency</th>
+<th>Risk</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Nightly config backup</td>
+<td>Daily</td>
+<td>None</td>
+<td>Do first</td>
+</tr>
+<tr class="even">
+<td>NTP compliance audit</td>
+<td>Weekly</td>
+<td>None</td>
+<td>Do first</td>
+</tr>
+<tr class="odd">
+<td>Access port provisioning</td>
+<td>Daily</td>
+<td>Low</td>
+<td>Early</td>
+</tr>
+<tr class="even">
+<td>Core BGP policy change</td>
+<td>Rare</td>
+<td>High</td>
+<td>Later</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Common mistakes:</strong> choosing a glamorous but rare task,
+automating before standardizing configs, and skipping the data-quality
+work that every later step depends on.</p>
+<h3
+id="q7-how-do-you-connect-to-a-device-and-run-commands-with-netmiko">Q7:
+How do you connect to a device and run commands with Netmiko?</h3>
+<p><strong>Answer:</strong> <strong>Netmiko</strong> is a multi-vendor
+SSH library built on <strong>Paramiko</strong> that handles prompts,
+paging and privilege modes. You create a connection with
+<code>ConnectHandler</code>, passing a <code>device_type</code> that
+selects the platform driver.</p>
+<p><strong>Python (Netmiko):</strong></p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netmiko <span class="im">import</span> ConnectHandler</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>device <span class="op">=</span> {</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;device_type&quot;</span>: <span class="st">&quot;cisco_ios&quot;</span>,</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;host&quot;</span>: <span class="st">&quot;10.0.0.1&quot;</span>,</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;username&quot;</span>: os.environ[<span class="st">&quot;NET_USER&quot;</span>],</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;password&quot;</span>: os.environ[<span class="st">&quot;NET_PASS&quot;</span>],</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;secret&quot;</span>: os.environ.get(<span class="st">&quot;NET_ENABLE&quot;</span>, <span class="st">&quot;&quot;</span>),</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> ConnectHandler(<span class="op">**</span>device) <span class="im">as</span> conn:</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>    conn.enable()</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(conn.send_command(<span class="st">&quot;show ip interface brief&quot;</span>))</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> conn.send_config_set([<span class="st">&quot;interface Gi0/1&quot;</span>, <span class="st">&quot;description uplink&quot;</span>])</span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    conn.save_config()</span></code></pre></div>
+<p>Key points: - <code>send_command</code> is for
+<strong>operational</strong> commands; <code>send_config_set</code>
+enters config mode, sends lines and exits. - Use
+<code>use_textfsm=True</code> to get <strong>structured output</strong>
+when a template exists. - <code>save_config()</code> writes the config
+on supported platforms; Junos uses <code>conn.commit()</code> instead. -
+Tune <code>read_timeout</code> for slow commands, and
+<code>expect_string</code> when the prompt is unusual. - The context
+manager closes the session even on exceptions.</p>
+<p><strong>Common mistakes:</strong> hard-coded passwords, assuming
+<code>send_config_set</code> validates success (it does not; you must
+inspect the output for errors), and using <code>time.sleep</code>
+instead of proper timeouts.</p>
+<h3 id="q8-what-is-napalm-and-how-does-it-differ-from-netmiko">Q8: What
+is NAPALM and how does it differ from Netmiko?</h3>
+<p><strong>Answer:</strong> <strong>NAPALM</strong> provides a
+vendor-neutral Python API with <strong>getters</strong> (normalized
+operational data) and <strong>configuration management</strong> (merge
+or replace with diff, commit and rollback). <strong>Netmiko</strong> is
+lower level: it sends CLI text and returns text. NAPALM gives structure
+and a safer config workflow where the driver supports it.</p>
+<p><strong>Python (NAPALM):</strong></p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> napalm <span class="im">import</span> get_network_driver</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>driver <span class="op">=</span> get_network_driver(<span class="st">&quot;ios&quot;</span>)</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>dev <span class="op">=</span> driver(hostname<span class="op">=</span><span class="st">&quot;10.0.0.1&quot;</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>             username<span class="op">=</span>os.environ[<span class="st">&quot;NET_USER&quot;</span>],</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>             password<span class="op">=</span>os.environ[<span class="st">&quot;NET_PASS&quot;</span>])</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>dev.<span class="bu">open</span>()</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(dev.get_facts()[<span class="st">&quot;os_version&quot;</span>])</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>dev.load_merge_candidate(config<span class="op">=</span><span class="st">&quot;ntp server 10.9.9.9&quot;</span>)</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(dev.compare_config())</span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>dev.commit_config()      <span class="co"># or dev.discard_config()</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>dev.close()</span></code></pre></div>
+<p>Key differences: - NAPALM getters such as <code>get_facts</code>,
+<code>get_interfaces</code>, <code>get_bgp_neighbors</code> return
+<strong>normalized dictionaries</strong> across vendors. -
+<code>load_replace_candidate</code> replaces the whole config; support
+and mechanism vary by platform (for example configure replace on IOS,
+rollback on Junos). - Driver coverage is narrower than Netmiko's; IOS,
+IOS-XR, NX-OS, EOS and Junos are the main ones. - Under the hood it
+often uses SSH, NETCONF or an API depending on the driver.</p>
+<p>Use NAPALM for audits and diff-first changes; fall back to Netmiko
+for commands without a getter.</p>
+<h3
+id="q9-how-does-nornir-differ-from-ansible-and-when-would-you-pick-it">Q9:
+How does Nornir differ from Ansible, and when would you pick it?</h3>
+<p><strong>Answer:</strong> <strong>Nornir</strong> is a pure-Python
+automation framework: an <strong>inventory</strong>, a <strong>threaded
+task runner</strong> and <strong>plugins</strong> (Netmiko, NAPALM,
+Jinja2, requests). You write ordinary Python, so you get real control
+flow, testing and debugging. <strong>Ansible</strong> is declarative
+YAML with a huge module ecosystem.</p>
+<p><strong>Python (Nornir):</strong></p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nornir <span class="im">import</span> InitNornir</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nornir_netmiko.tasks <span class="im">import</span> netmiko_send_command</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> nornir_utils.plugins.functions <span class="im">import</span> print_result</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>nr <span class="op">=</span> InitNornir(config_file<span class="op">=</span><span class="st">&quot;config.yaml&quot;</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>leafs <span class="op">=</span> nr.<span class="bu">filter</span>(role<span class="op">=</span><span class="st">&quot;leaf&quot;</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>result <span class="op">=</span> leafs.run(task<span class="op">=</span>netmiko_send_command,</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>                   command_string<span class="op">=</span><span class="st">&quot;show version&quot;</span>)</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>print_result(result)</span></code></pre></div>
+<p>Choose Nornir when: - You need complex logic, loops with
+conditionals, or custom data processing. - The team is Python-strong and
+wants unit tests and IDE tooling. - Performance and fine control over
+threads (<code>num_workers</code>) matter.</p>
+<p>Choose Ansible when: - Operators who do not code need to read and run
+playbooks. - You want ready-made modules, roles, vault and
+AWX/Automation Platform controls.</p>
+<p>Nornir results are objects per host with <code>failed</code> and
+<code>exception</code> fields, so partial failures are easy to handle.
+Many teams use both: Ansible for standard workflows, Python or Nornir
+for the awkward cases.</p>
+<h3
+id="q10-how-do-you-turn-cli-output-into-structured-data-textfsm-ntc-templates-genie">Q10:
+How do you turn CLI output into structured data? (TextFSM,
+ntc-templates, Genie)</h3>
+<p><strong>Answer:</strong> CLI output is unstructured text, so you
+<strong>parse</strong> it into lists and dictionaries. Options: -
+<strong>TextFSM</strong> with <strong>ntc-templates</strong>: a
+community library of regex-state-machine templates, keyed by platform
+and command. Netmiko uses it through <code>use_textfsm=True</code>. -
+<strong>Genie parsers</strong> (Cisco pyATS): hundreds of parsers
+returning rich nested dictionaries, plus a diff engine for before/after
+state. - <strong>TTP</strong>: template-based text parser with a simple
+syntax. - <strong>Regex</strong>: fine for one-off values, brittle for
+tables. - <strong>Better option</strong>: use APIs (RESTCONF, NETCONF,
+gNMI, eAPI) which return structured data natively.</p>
+<p><strong>Python (Netmiko + ntc-templates):</strong></p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> conn.send_command(<span class="st">&quot;show ip interface brief&quot;</span>, use_textfsm<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>down <span class="op">=</span> [r[<span class="st">&quot;interface&quot;</span>] <span class="cf">for</span> r <span class="kw">in</span> rows <span class="cf">if</span> r[<span class="st">&quot;status&quot;</span>] <span class="op">!=</span> <span class="st">&quot;up&quot;</span>]</span></code></pre></div>
+<p>Gotchas: - If no template matches, Netmiko returns the <strong>raw
+string</strong>, not a list; check the type. - Field names differ
+between template versions; pin versions and test. - Software version
+changes can alter output format and break parsers. - Truncated or paged
+output (<code>terminal length 0</code>) corrupts parsing.</p>
+<div class="accuracy">
+<p>Parsing screen output is a fallback. Prefer model-driven interfaces
+where the platform supports them, since structured responses do not
+break when a column width changes.</p>
+</div>
+<h3
+id="q11-how-do-you-handle-errors-retries-and-logging-in-network-scripts">Q11:
+How do you handle errors, retries and logging in network scripts?</h3>
+<p><strong>Answer:</strong> Network scripts fail in predictable ways:
+unreachable hosts, bad credentials, timeouts, and commands the device
+rejects. Handle each explicitly and record results per device.</p>
+<p><strong>Python (error handling):</strong></p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> logging</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netmiko <span class="im">import</span> ConnectHandler</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> netmiko.exceptions <span class="im">import</span> (NetmikoTimeoutException,</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>                                NetmikoAuthenticationException)</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>logging.basicConfig(level<span class="op">=</span>logging.INFO,</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>                    <span class="bu">format</span><span class="op">=</span><span class="st">&quot;</span><span class="sc">%(asctime)s</span><span class="st"> </span><span class="sc">%(levelname)s</span><span class="st"> </span><span class="sc">%(message)s</span><span class="st">&quot;</span>)</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>log <span class="op">=</span> logging.getLogger(<span class="st">&quot;netauto&quot;</span>)</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run(dev):</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> ConnectHandler(<span class="op">**</span>dev) <span class="im">as</span> c:</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>            <span class="cf">return</span> c.send_command(<span class="st">&quot;show clock&quot;</span>)</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> NetmikoTimeoutException:</span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>        log.error(<span class="st">&quot;</span><span class="sc">%s</span><span class="st"> timeout&quot;</span>, dev[<span class="st">&quot;host&quot;</span>])</span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> NetmikoAuthenticationException:</span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        log.error(<span class="st">&quot;</span><span class="sc">%s</span><span class="st"> auth failed&quot;</span>, dev[<span class="st">&quot;host&quot;</span>])</span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span>:</span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>        log.exception(<span class="st">&quot;</span><span class="sc">%s</span><span class="st"> unexpected&quot;</span>, dev[<span class="st">&quot;host&quot;</span>])</span></code></pre></div>
+<p>Principles: - <strong>Do not abort the whole run</strong> on one
+failure; collect successes and failures and produce a summary. -
+<strong>Retry</strong> only transient errors (timeouts) with backoff;
+never retry auth failures repeatedly, because that can lock accounts. -
+Scan command output for markers such as <code>% Invalid input</code> or
+<code>Error</code>, since the CLI session itself succeeds. - Log device,
+action, result and a change ID, but <strong>never log passwords or
+tokens</strong>. - Use non-zero exit codes so a CI job fails when
+devices fail. - Stop a rollout after a configurable failure
+threshold.</p>
+<h3
+id="q12-how-do-you-run-automation-across-many-devices-safely-parallelism-and-rate-limiting">Q12:
+How do you run automation across many devices safely: parallelism and
+rate limiting?</h3>
+<p><strong>Answer:</strong> Parallelism cuts runtime but increases risk
+and load. Devices have limited VTY lines, AAA servers have limits, and
+an API may throttle you. Use <strong>bounded concurrency</strong> and
+<strong>batching</strong>.</p>
+<p><strong>Python (thread pool):</strong></p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> concurrent.futures <span class="im">import</span> ThreadPoolExecutor, as_completed</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> task(dev):</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    ...  <span class="co"># connect, check, change</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> ThreadPoolExecutor(max_workers<span class="op">=</span><span class="dv">10</span>) <span class="im">as</span> pool:</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    futures <span class="op">=</span> {pool.submit(task, d): d[<span class="st">&quot;host&quot;</span>] <span class="cf">for</span> d <span class="kw">in</span> devices}</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> f <span class="kw">in</span> as_completed(futures):</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        host <span class="op">=</span> futures[f]</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">try</span>:</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>            f.result()</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(host, <span class="st">&quot;failed&quot;</span>, e)</span></code></pre></div>
+<p>Guidelines: - Size workers to the weakest dependency: TACACS+/RADIUS
+capacity, jump host, VTY limit, or API rate limit. - For changes, use
+<strong>waves</strong>: one canary device, then a small group, then the
+rest, with a <strong>health check between waves</strong> and a failure
+threshold that halts the run. In Ansible this is <code>serial</code>; in
+Nornir you chunk the host list. - Honour <strong>HTTP 429</strong> and
+<code>Retry-After</code>; add <strong>exponential backoff with
+jitter</strong>. - Never take both members of a redundant pair or an
+entire fabric down in the same wave; order by topology. - Use I/O
+threads for SSH; heavy CPU parsing may need processes.</p>
+<p><strong>Common mistakes:</strong> unbounded threads that exhaust the
+jump host and 100 percent parallel changes with no halt condition.</p>
+<h3
+id="q13-what-are-the-core-ansible-concepts-for-network-automation">Q13:
+What are the core Ansible concepts for network automation?</h3>
+<p><strong>Answer:</strong> Ansible is <strong>agentless</strong> and
+describes desired state in YAML. Core building blocks: -
+<strong>Inventory</strong>: hosts and groups, static or dynamic (for
+example from NetBox). - <strong>Playbook</strong>: ordered
+<strong>plays</strong> that map hosts to <strong>tasks</strong>. -
+<strong>Modules</strong>: units of work such as
+<code>cisco.ios.ios_facts</code> or <code>cisco.ios.ios_config</code>. -
+<strong>Variables</strong>: from <code>group_vars</code>,
+<code>host_vars</code>, the playbook and extra vars, with defined
+precedence. - <strong>Roles</strong>: reusable bundles of tasks,
+templates, defaults and handlers. - <strong>Handlers</strong>: tasks run
+only when notified by a change. - <strong>Collections</strong>: packaged
+modules, plugins and roles installed from Galaxy.</p>
+<p>Network devices usually cannot run Python, so modules execute on the
+<strong>control node</strong> and talk to the device over a
+<strong>connection plugin</strong> such as <code>network_cli</code>,
+<code>httpapi</code> or <code>netconf</code>.</p>
+<p><strong>YAML (playbook):</strong></p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Baseline NTP</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hosts</span><span class="kw">:</span><span class="at"> ios_switches</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">gather_facts</span><span class="kw">:</span><span class="at"> </span><span class="ch">false</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">tasks</span><span class="kw">:</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Ensure NTP server</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">cisco.ios.ios_config</span><span class="kw">:</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">lines</span><span class="kw">:</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="kw">-</span><span class="at"> ntp server 10.9.9.9</span></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">notify</span><span class="kw">:</span><span class="at"> save config</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">handlers</span><span class="kw">:</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> save config</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">cisco.ios.ios_config</span><span class="kw">:</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">save_when</span><span class="kw">:</span><span class="at"> modified</span></span></code></pre></div>
+<p>Set <code>gather_facts: false</code> for network plays and use the
+platform's facts module when needed.</p>
+<h3
+id="q14-how-do-the-network_cli-httpapi-and-netconf-connection-types-differ">Q14:
+How do the network_cli, httpapi and netconf connection types
+differ?</h3>
+<p><strong>Answer:</strong> Each connection plugin defines how Ansible
+reaches the device; you set it with <code>ansible_connection</code> and
+pair it with <code>ansible_network_os</code>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Connection</th>
+<th>Transport</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ansible.netcommon.network_cli</code></td>
+<td>SSH CLI session</td>
+<td>IOS, EOS, NX-OS, Junos CLI modules</td>
+</tr>
+<tr class="even">
+<td><code>ansible.netcommon.httpapi</code></td>
+<td>HTTP(S) API</td>
+<td>NX-API, Arista eAPI, FortiOS</td>
+</tr>
+<tr class="odd">
+<td><code>ansible.netcommon.netconf</code></td>
+<td>NETCONF over SSH (port 830)</td>
+<td>Junos, IOS XE and others with NETCONF</td>
+</tr>
+</tbody>
+</table>
+<p><strong>YAML (inventory group_vars):</strong></p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ios group</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_connection</span><span class="kw">:</span><span class="at"> ansible.netcommon.network_cli</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_network_os</span><span class="kw">:</span><span class="at"> cisco.ios.ios</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_user</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;{{ lookup(&#39;env&#39;, &#39;NET_USER&#39;) }}&quot;</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_password</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;{{ lookup(&#39;env&#39;, &#39;NET_PASS&#39;) }}&quot;</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_become</span><span class="kw">:</span><span class="at"> </span><span class="ch">true</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ansible_become_method</span><span class="kw">:</span><span class="at"> enable</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a><span class="co"># nxos via API</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a><span class="co"># ansible_connection: ansible.netcommon.httpapi</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="co"># ansible_network_os: cisco.nxos.nxos</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a><span class="co"># ansible_httpapi_use_ssl: true</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a><span class="co"># ansible_httpapi_validate_certs: true</span></span></code></pre></div>
+<p>Notes: - <code>ansible_become_method: enable</code> handles
+privileged EXEC. - With <code>httpapi</code>, you validate certificates
+in production; disabling validation is a lab shortcut only. - Some
+collections, such as <code>fortinet.fortios</code> and
+<code>paloaltonetworks.panos</code>, use their own connection or module
+parameters instead.</p>
+<div class="update">
+<p>Collections replace the old monolithic network modules. Always use
+fully qualified names (for example <code>cisco.ios.ios_config</code>)
+and pin collection versions in <code>requirements.yml</code>.</p>
+</div>
+<h3
+id="q15-which-ansible-network-collections-exist-and-what-are-resource-modules">Q15:
+Which Ansible network collections exist and what are resource
+modules?</h3>
+<p><strong>Answer:</strong> Vendor content is shipped as
+<strong>collections</strong>: - <code>cisco.ios</code>,
+<code>cisco.iosxr</code>, <code>cisco.nxos</code> -
+<code>arista.eos</code> - <code>junipernetworks.junos</code> -
+<code>fortinet.fortios</code> - <code>paloaltonetworks.panos</code> -
+<code>ansible.netcommon</code> (shared connection plugins and generic
+modules such as <code>cli_command</code>, <code>cli_config</code>) -
+<code>ansible.utils</code> and <code>ansible.netcommon</code> filters
+for parsing and IP/data manipulation</p>
+<p>Modules come in three styles: - <strong>Command/config
+modules</strong> (<code>ios_command</code>, <code>ios_config</code>):
+text-based, line-oriented, weaker idempotency. - <strong>Facts
+modules</strong> (<code>ios_facts</code>): gather device data. -
+<strong>Resource modules</strong> (<code>ios_vlans</code>,
+<code>ios_interfaces</code>, <code>ios_l3_interfaces</code>,
+<code>ios_bgp_global</code>): structured, declarative, with a
+<code>state</code> parameter.</p>
+<p>Resource module states: <code>merged</code>, <code>replaced</code>,
+<code>overridden</code>, <code>deleted</code>, <code>gathered</code>,
+<code>rendered</code>, <code>parsed</code>.</p>
+<p><strong>YAML:</strong></p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Ensure VLANs</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">cisco.ios.ios_vlans</span><span class="kw">:</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">config</span><span class="kw">:</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">vlan_id</span><span class="kw">:</span><span class="at"> </span><span class="dv">10</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">name</span><span class="kw">:</span><span class="at"> users</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="kw">-</span><span class="at"> </span><span class="fu">vlan_id</span><span class="kw">:</span><span class="at"> </span><span class="dv">20</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">name</span><span class="kw">:</span><span class="at"> voice</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">state</span><span class="kw">:</span><span class="at"> merged</span></span></code></pre></div>
+<ul>
+<li><code>gathered</code> reads current config into structured
+data.</li>
+<li><code>rendered</code> produces CLI offline without touching the
+device, useful in CI.</li>
+<li><code>overridden</code> removes anything not listed; use with great
+care.</li>
+</ul>
+<p>Prefer resource modules for idempotent, reviewable intent.</p>
+<h3
+id="q16-how-do-you-use-ansible-check-mode-diff-and-handlers-safely">Q16:
+How do you use Ansible check mode, diff, and handlers safely?</h3>
+<p><strong>Answer:</strong> <strong>Check mode</strong>
+(<code>--check</code>) asks modules to report what they <em>would</em>
+change without applying it; <strong>diff mode</strong>
+(<code>--diff</code>) shows the config delta. Together they give a dry
+run for review.</p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ansible-playbook</span> <span class="at">-i</span> inventory.yml site.yml <span class="at">--limit</span> leaf01 <span class="at">--check</span> <span class="at">--diff</span></span></code></pre></div>
+<p>Caveats: - Support on network modules varies; text-based modules
+often compute a diff against the running config but not every module is
+accurate in check mode. - Tasks depending on earlier changes may
+mis-predict, since earlier changes were not applied. - Use
+<code>check_mode: false</code> on a read-only task that must always run,
+and <code>check_mode: true</code> to force dry run of a risky task.</p>
+<p><strong>Handlers</strong> run once at the end of a play (or on
+<code>meta: flush_handlers</code>) only if a task reported
+<strong>changed</strong>. Use them for saving config or reloading a
+service:</p>
+<p><strong>YAML:</strong></p>
+<div class="sourceCode" id="cb17"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tasks</span><span class="kw">:</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Set SNMP location</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cisco.ios.ios_config</span><span class="kw">:</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">lines</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">snmp-server location DC1</span><span class="kw">]</span></span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">notify</span><span class="kw">:</span><span class="at"> write memory</span></span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a><span class="fu">handlers</span><span class="kw">:</span></span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> write memory</span></span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">cisco.ios.ios_config</span><span class="kw">:</span></span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">save_when</span><span class="kw">:</span><span class="at"> always</span></span></code></pre></div>
+<p>Other safety tools: - <code>serial: 1</code> or a percentage for
+<strong>rolling</strong> execution, <code>max_fail_percentage</code> to
+halt. - <code>--limit</code> to target canaries. -
+<code>backup: true</code> on config modules to store pre-change
+configs.</p>
+<h3 id="q17-how-do-you-manage-secrets-in-ansible-with-vault">Q17: How do
+you manage secrets in Ansible with Vault?</h3>
+<p><strong>Answer:</strong> <strong>Ansible Vault</strong> encrypts
+variables or whole files with a password or key, so credentials can live
+in Git without being readable. Decryption happens at run time on the
+control node.</p>
+<div class="sourceCode" id="cb18"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Encrypt a single value for use in vars</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ansible-vault</span> encrypt_string <span class="at">--vault-id</span> prod@prompt <span class="st">&#39;S3cretValue&#39;</span> <span class="at">--name</span> <span class="st">&#39;ansible_password&#39;</span></span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Encrypt a whole vars file</span></span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a><span class="ex">ansible-vault</span> encrypt group_vars/all/vault.yml</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Run with the vault password supplied</span></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a><span class="ex">ansible-playbook</span> site.yml <span class="at">--vault-id</span> prod@prompt</span></code></pre></div>
+<p>Good practice: - Keep a <strong>plain vars file</strong> referencing
+a vault variable (for example
+<code>ansible_password: "{{ vault_net_password }}"</code>), so searches
+still find variable names. - Use <strong>multiple vault IDs</strong> for
+separate environments. - Supply the vault password from a CI secret or a
+script that fetches it from a secrets manager, not from a file in the
+repo. - Use <code>no_log: true</code> on tasks that handle secrets so
+they are not printed.</p>
+<p><strong>Architecture perspective:</strong> Vault is fine for small
+teams, but at scale prefer a central secrets manager (HashiCorp Vault,
+AWS Secrets Manager, Azure Key Vault, CyberArk) with <strong>short-lived
+credentials</strong>, rotation and audit logs. Ansible lookups and
+controller credential types integrate with these.</p>
+<h3
+id="q18-a-playbook-shows-changed-on-every-run-or-an-ansible-network-task-fails-with-a-timeout.-how-do-you-troubleshoot">Q18:
+A playbook shows "changed" on every run, or an Ansible network task
+fails with a timeout. How do you troubleshoot?</h3>
+<p><strong>Answer:</strong> Start by increasing verbosity:
+<code>-vvv</code> shows the connection and commands; <code>-vvvv</code>
+includes more SSH detail. Set <code>ANSIBLE_LOG_PATH</code> for a
+record.</p>
+<p><strong>Always "changed" (idempotency problem):</strong> - Text-based
+<code>ios_config</code> lines that the device normalizes differently
+(abbreviations, reordered lines, hidden defaults) never match the
+running config. Write lines exactly as the device displays them, or use
+<code>parents</code>, <code>match</code>, and <code>replace</code>
+options. - Use <strong>resource modules</strong> or a template with
+<code>--diff</code> to see the mismatch. - <code>command</code> or
+<code>shell</code>-style tasks are always changed; set
+<code>changed_when</code>.</p>
+<p><strong>Timeouts and connection failures:</strong> - Check
+<code>ansible_command_timeout</code> and
+<code>ansible_connect_timeout</code> (slow <code>show tech</code> or
+large configs need higher values). - Verify
+<code>ansible_network_os</code> and connection type match; a wrong value
+causes prompt-detection hangs. - Confirm privilege: missing
+<code>ansible_become</code> or enable secret yields prompt confusion. -
+Banner or MOTD text and custom prompts may break prompt matching. -
+Reach test: SSH manually from the control node, check ACLs on VTY, AAA
+reachability, and key exchange algorithm compatibility on old devices. -
+Persistent connection issues: the <code>ansible-connection</code> daemon
+may hold stale sockets; check
+<code>persistent_command_timeout</code>.</p>
+<p><strong>Common mistakes:</strong> raising timeouts without finding
+the real hang, and leaving <code>host_key_checking</code> disabled
+everywhere.</p>
+<h3
+id="q19-how-does-terraform-work-and-why-is-it-used-for-network-infrastructure">Q19:
+How does Terraform work, and why is it used for network
+infrastructure?</h3>
+<p><strong>Answer:</strong> <strong>Terraform</strong> is a declarative
+infrastructure-as-code tool. You describe <strong>resources</strong> in
+HCL; <strong>providers</strong> translate them to API calls. Terraform
+compares desired config with <strong>state</strong> and a refreshed view
+of reality, builds a dependency graph, and executes only the
+differences.</p>
+<p>Core workflow: - <code>terraform init</code>: download providers and
+configure the backend. - <code>terraform plan</code>: show create,
+change and destroy actions. - <code>terraform apply</code>: execute the
+plan. - <code>terraform destroy</code>: remove managed resources.</p>
+<p><strong>HCL (AWS VPC networking):</strong></p>
+<pre class="hcl"><code>resource &quot;aws_vpc&quot; &quot;main&quot; {
+  cidr_block           = &quot;10.20.0.0/16&quot;
+  enable_dns_hostnames = true
+  tags = { Name = &quot;prod-vpc&quot; }
+}
+
+resource &quot;aws_subnet&quot; &quot;app_a&quot; {
+  vpc_id            = aws_vpc.main.id
+  cidr_block        = &quot;10.20.1.0/24&quot;
+  availability_zone = &quot;us-east-1a&quot;
+}</code></pre>
+<p>Why it suits networks: - Cloud networking (VPCs, route tables,
+gateways, security groups, Azure VNets) is API-driven and ideal for IaC.
+- Providers exist for ACI, F5 BIG-IP, PAN-OS, FortiOS and more. - The
+<strong>plan</strong> is a reviewable change preview. - Reuse through
+<strong>modules</strong> gives standard landing zones.</p>
+<p>It is weaker for classic CLI-based devices, where Ansible or NETCONF
+tooling is usually a better fit.</p>
+<h3
+id="q20-what-is-terraform-state-and-how-do-remote-state-and-locking-work">Q20:
+What is Terraform state, and how do remote state and locking work?</h3>
+<p><strong>Answer:</strong> <strong>State</strong> maps your
+configuration to real resources (IDs, attributes) and enables Terraform
+to compute diffs. Losing or corrupting it causes duplicates or orphaned
+resources, so it needs care.</p>
+<p>Rules: - Do not keep state on a laptop for shared infrastructure; use
+a <strong>remote backend</strong> (S3, Azure Blob Storage, GCS,
+Terraform Cloud/HCP, GitLab). - Enable <strong>state locking</strong> so
+two applies cannot run at once. - Enable <strong>encryption and
+versioning</strong> on the bucket; state can contain
+<strong>secrets</strong> in plain text. - Restrict access tightly (least
+privilege IAM).</p>
+<p><strong>HCL (S3 backend):</strong></p>
+<pre class="hcl"><code>terraform {
+  backend &quot;s3&quot; {
+    bucket       = &quot;corp-tf-state&quot;
+    key          = &quot;network/prod/terraform.tfstate&quot;
+    region       = &quot;us-east-1&quot;
+    encrypt      = true
+    use_lockfile = true
+  }
+}</code></pre>
+<div class="update">
+<p>Newer Terraform releases support native S3 locking with
+<code>use_lockfile</code>. Older setups used a DynamoDB table
+(<code>dynamodb_table</code>) for locking; that approach is deprecated
+in newer versions. Check your Terraform version.</p>
+</div>
+<p>Other points: - <strong>Split state</strong> by blast radius (per
+environment, per layer such as network, security, compute) so a bad
+apply affects less. - Use <code>terraform state list</code> and
+<code>terraform state show</code> to inspect; use
+<code>terraform import</code> or <code>import</code> blocks to adopt
+existing resources. - Never edit state by hand unless recovering, and
+back it up first.</p>
+<h3
+id="q21-how-do-modules-workspaces-and-environments-help-structure-network-terraform">Q21:
+How do modules, workspaces and environments help structure network
+Terraform?</h3>
+<p><strong>Answer:</strong> A <strong>module</strong> is a reusable
+group of resources with inputs (variables) and outputs. A network module
+might create a VPC, subnets, route tables, NAT gateways and flow logs
+from a few parameters, enforcing company standards.</p>
+<p><strong>HCL (calling a module):</strong></p>
+<pre class="hcl"><code>module &quot;vpc_prod&quot; {
+  source   = &quot;./modules/vpc&quot;
+  name     = &quot;prod&quot;
+  cidr     = &quot;10.20.0.0/16&quot;
+  az_count = 3
+}</code></pre>
+<p><strong>Environments</strong> can be separated by: -
+<strong>Directories or root modules per environment</strong> (dev, test,
+prod), each with its own backend key. This is explicit and most popular
+for production. - <strong>Workspaces</strong>: multiple state files from
+the same config. Useful for short-lived copies, but they hide which
+environment you are in and share backend credentials, so many teams
+avoid them for prod separation. - <strong>Separate accounts or
+subscriptions</strong> per environment, which gives the strongest
+isolation.</p>
+<p>Best practices: - Version modules (Git tags or a registry) and
+<strong>pin versions</strong>. - Keep modules small and opinionated;
+avoid giant "do everything" modules. - Pin provider versions in
+<code>required_providers</code> and commit
+<code>.terraform.lock.hcl</code>. - Use <code>variable</code> validation
+blocks to reject bad CIDRs. - Keep environment differences in
+<code>.tfvars</code> files, not in code branches.</p>
+<h3
+id="q22-which-terraform-providers-exist-for-aci-f5-firewalls-and-cloud-networking-and-what-are-the-caveats">Q22:
+Which Terraform providers exist for ACI, F5, firewalls and cloud
+networking, and what are the caveats?</h3>
+<p><strong>Answer:</strong> Common providers: - <strong>Cloud</strong>:
+<code>hashicorp/aws</code>, <code>hashicorp/azurerm</code>,
+<code>hashicorp/google</code> for VPC/VNet, routing, firewalls, load
+balancers, VPN and transit. - <strong>Cisco ACI</strong>:
+<code>CiscoDevNet/aci</code> for tenants, VRFs, bridge domains, EPGs and
+contracts via the APIC. - <strong>F5 BIG-IP</strong>:
+<code>F5Networks/bigip</code>, typically combined with Application
+Services (AS3 or Declarative Onboarding) for declarative app config. -
+<strong>Palo Alto</strong>: <code>PaloAltoNetworks/panos</code> for
+rules, objects and zones on firewalls and Panorama. -
+<strong>Fortinet</strong>: <code>fortinetdev/fortios</code>. -
+<strong>Others</strong>: Meraki, Infoblox, NSX, Juniper Apstra and
+more.</p>
+<p><strong>HCL (Azure VNet):</strong></p>
+<pre class="hcl"><code>resource &quot;azurerm_virtual_network&quot; &quot;hub&quot; {
+  name                = &quot;vnet-hub&quot;
+  location            = azurerm_resource_group.net.location
+  resource_group_name = azurerm_resource_group.net.name
+  address_space       = [&quot;10.0.0.0/16&quot;]
+}</code></pre>
+<p>Caveats: - Firewall and controller providers often need a
+<strong>commit</strong> step that is separate from the resource change;
+understand how the provider handles it. - Provider coverage lags vendor
+features; unsupported attributes force workarounds. - <strong>Rule
+ordering</strong> on firewalls can create perpetual diffs. - Mixing
+manual GUI edits with Terraform creates <strong>drift</strong>, so
+decide ownership clearly. - Large rule sets can make plan and apply slow
+because of per-object API calls.</p>
+<h3
+id="q23-what-is-configuration-drift-and-how-do-you-detect-and-handle-it">Q23:
+What is configuration drift, and how do you detect and handle it?</h3>
+<p><strong>Answer:</strong> <strong>Drift</strong> is a difference
+between the declared intent (code, source of truth) and the actual
+running state, usually caused by emergency CLI edits, GUI changes,
+partial failures or out-of-band tools.</p>
+<p><strong>Detection:</strong> - <strong>Terraform</strong>:
+<code>terraform plan</code> (optionally scheduled, with
+<code>-detailed-exitcode</code>) refreshes state and reports
+differences; exit code 2 means changes are pending. -
+<strong>Ansible</strong>: run playbooks in <code>--check --diff</code>
+mode on a schedule and alert when anything would change. -
+<strong>Config backups</strong>: nightly backup then diff against golden
+or rendered config (Git-based tools such as Oxidized or RANCID style
+collectors). - <strong>Compliance tools</strong>: NAPALM
+<code>compliance_report</code>, Batfish, pyATS, or vendor products.</p>
+<p><strong>Shell (scheduled drift check):</strong></p>
+<div class="sourceCode" id="cb23"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="ex">terraform</span> plan <span class="at">-detailed-exitcode</span> <span class="at">-input</span><span class="op">=</span>false <span class="at">-lock</span><span class="op">=</span>false <span class="op">&gt;</span> plan.txt</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="va">rc</span><span class="op">=</span><span class="va">$?</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">[</span> <span class="st">&quot;</span><span class="va">$rc</span><span class="st">&quot;</span> <span class="ot">-eq</span> 2 <span class="bu">]</span><span class="kw">;</span> <span class="cf">then</span> <span class="bu">echo</span> <span class="st">&quot;Drift detected&quot;</span><span class="kw">;</span> <span class="cf">fi</span></span></code></pre></div>
+<p><strong>Handling:</strong> - Decide per finding: was the device
+change correct (update the code) or wrong (reconcile the device)? -
+Auto-remediate only low-risk, well-understood items; route others to a
+ticket. - Use RBAC and break-glass procedures so manual changes are rare
+and reconciled afterwards. - Track drift as a metric; a rising trend
+signals process problems.</p>
+<h3
+id="q24-how-do-you-safely-adopt-existing-network-resources-into-terraform-and-what-happens-if-a-plan-shows-destroy">Q24:
+How do you safely adopt existing network resources into Terraform, and
+what happens if a plan shows destroy?</h3>
+<p><strong>Answer:</strong> <strong>Importing</strong> brings
+already-existing resources under management without recreating them.
+Process: - Write the resource block to match the real resource. - Import
+it, either with <code>terraform import aws_vpc.main vpc-0abc...</code>
+or a declarative <code>import</code> block (newer versions) that also
+supports <code>plan -generate-config-out</code>. - Run <code>plan</code>
+and iterate until the diff is empty, so nothing unexpected changes.</p>
+<p><strong>HCL (import block):</strong></p>
+<pre class="hcl"><code>import {
+  to = aws_vpc.main
+  id = &quot;vpc-0abc1234&quot;
+}</code></pre>
+<p><strong>When a plan shows a destroy or replace:</strong> - Read why:
+attributes marked "forces replacement" (for example a subnet CIDR or AZ
+change) mean destroy then create, which can take down traffic. - Never
+apply blindly; save the plan with
+<code>terraform plan -out=tfplan</code>, review, and apply that exact
+file with <code>terraform apply tfplan</code>. - Protect critical
+resources with <code>lifecycle { prevent_destroy = true }</code> and use
+<code>create_before_destroy</code> where safe. - Use
+<code>ignore_changes</code> sparingly for attributes managed elsewhere.
+- Use <code>terraform state mv</code> or <code>moved</code> blocks when
+refactoring so resources are not recreated.</p>
+<p><strong>Common mistakes:</strong> renaming a resource address without
+<code>moved</code>, causing destroy and recreate, and applying a plan
+generated hours earlier against changed infrastructure.</p>
+<h3 id="q25-what-is-netconf-and-how-do-you-use-it-from-python">Q25: What
+is NETCONF and how do you use it from Python?</h3>
+<p><strong>Answer:</strong> <strong>NETCONF</strong> (RFC 6241) is an
+XML-based management protocol, normally over <strong>SSH on port
+830</strong>. It separates <strong>configuration</strong> from
+<strong>operational</strong> data, supports multiple
+<strong>datastores</strong> (running, candidate, startup),
+<strong>transactional</strong> edits with <strong>commit</strong>, and
+<strong>locking</strong>. Data structure is defined by
+<strong>YANG</strong> models.</p>
+<p><strong>Python (ncclient):</strong></p>
+<div class="sourceCode" id="cb25"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> ncclient <span class="im">import</span> manager</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> manager.<span class="ex">connect</span>(host<span class="op">=</span><span class="st">&quot;10.0.0.1&quot;</span>, port<span class="op">=</span><span class="dv">830</span>,</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>                     username<span class="op">=</span>os.environ[<span class="st">&quot;NET_USER&quot;</span>],</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>                     password<span class="op">=</span>os.environ[<span class="st">&quot;NET_PASS&quot;</span>],</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>                     hostkey_verify<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>                     device_params<span class="op">=</span>{<span class="st">&quot;name&quot;</span>: <span class="st">&quot;default&quot;</span>}) <span class="im">as</span> m:</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    cfg <span class="op">=</span> m.get_config(source<span class="op">=</span><span class="st">&quot;running&quot;</span>)</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(cfg.xml[:<span class="dv">500</span>])</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> cap <span class="kw">in</span> <span class="bu">list</span>(m.server_capabilities)[:<span class="dv">5</span>]:</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(cap)</span></code></pre></div>
+<p>Operations: <code>get</code>, <code>get-config</code>,
+<code>edit-config</code>, <code>lock</code>, <code>unlock</code>,
+<code>commit</code>, <code>discard-changes</code>,
+<code>validate</code>.</p>
+<p>Benefits over CLI scraping: - Structured, schema-checked data. -
+Atomic changes with candidate datastore and <strong>confirmed
+commit</strong>, which auto-reverts if you do not confirm in time. -
+Clear error reporting (<code>rpc-error</code>).</p>
+<p>Gotchas: payloads must use the correct namespace for the model;
+vendors differ in supported datastores; and
+<code>hostkey_verify=False</code> should be limited to labs.</p>
+<h3 id="q26-what-is-restconf-and-how-does-it-compare-with-netconf">Q26:
+What is RESTCONF, and how does it compare with NETCONF?</h3>
+<p><strong>Answer:</strong> <strong>RESTCONF</strong> (RFC 8040) exposes
+<strong>YANG-modelled</strong> data through HTTP methods, using JSON or
+XML. It is easier for developers who already know REST, but offers fewer
+features than NETCONF.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>NETCONF</th>
+<th>RESTCONF</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Transport</td>
+<td>SSH (830)</td>
+<td>HTTPS (443)</td>
+</tr>
+<tr class="even">
+<td>Encoding</td>
+<td>XML</td>
+<td>JSON or XML</td>
+</tr>
+<tr class="odd">
+<td>Datastores</td>
+<td>Running, candidate, startup</td>
+<td>Mainly running (unified)</td>
+</tr>
+<tr class="even">
+<td>Transactions</td>
+<td>Lock, commit, confirmed commit</td>
+<td>Each request is its own operation</td>
+</tr>
+<tr class="odd">
+<td>Style</td>
+<td>RPC</td>
+<td>CRUD via GET, POST, PUT, PATCH, DELETE</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Python (requests):</strong></p>
+<div class="sourceCode" id="cb26"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> requests</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>url <span class="op">=</span> <span class="st">&quot;https://10.0.0.1/restconf/data/ietf-interfaces:interfaces&quot;</span></span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>headers <span class="op">=</span> {<span class="st">&quot;Accept&quot;</span>: <span class="st">&quot;application/yang-data+json&quot;</span>}</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>r <span class="op">=</span> requests.get(url, headers<span class="op">=</span>headers,</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>                 auth<span class="op">=</span>(os.environ[<span class="st">&quot;NET_USER&quot;</span>], os.environ[<span class="st">&quot;NET_PASS&quot;</span>]),</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>                 verify<span class="op">=</span><span class="st">&quot;/etc/ssl/certs/lab-ca.pem&quot;</span>, timeout<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>r.raise_for_status()</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> r.json()[<span class="st">&quot;ietf-interfaces:interfaces&quot;</span>][<span class="st">&quot;interface&quot;</span>]:</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(i[<span class="st">&quot;name&quot;</span>])</span></code></pre></div>
+<p>Notes: - Resource paths follow the YANG tree; list keys appear in the
+URL (<code>interface=GigabitEthernet1</code>). - <code>PUT</code>
+replaces the target resource, <code>PATCH</code> merges,
+<code>POST</code> creates a child. - Always set <code>timeout</code> and
+verify TLS certificates. - Use NETCONF when you need multi-step
+transactional changes.</p>
+<h3
+id="q27-what-are-yang-models-and-what-are-the-differences-between-ietf-openconfig-and-native-models">Q27:
+What are YANG models, and what are the differences between IETF,
+OpenConfig and native models?</h3>
+<p><strong>Answer:</strong> <strong>YANG</strong> (RFC 7950) is a
+data-modelling language that defines the structure, types and
+constraints of configuration and state data. It is the schema behind
+NETCONF, RESTCONF and gNMI: the protocol is the transport; YANG says
+what the data looks like.</p>
+<p>Model families: - <strong>IETF models</strong> (for example
+<code>ietf-interfaces</code>, <code>ietf-ip</code>): standardized but
+often minimal and vendor-extended. - <strong>OpenConfig</strong> (for
+example <code>openconfig-interfaces</code>,
+<code>openconfig-bgp</code>): operator-driven, vendor-neutral, strong on
+telemetry and a common config/state layout. - <strong>Native (vendor)
+models</strong> (for example <code>Cisco-IOS-XE-native</code>): full
+feature coverage, but not portable.</p>
+<p>Practical points: - Real multi-vendor portability is limited because
+platforms implement subsets and <strong>deviations</strong> of
+OpenConfig; test per platform. - Models separate <strong>config</strong>
+(read-write) from <strong>state</strong> (read-only) subtrees. - Tools:
+<code>pyang</code> for validating and viewing trees
+(<code>pyang -f tree</code>), YANG Suite, and <code>ncclient</code>
+capability exchange to see supported models.</p>
+<div class="sourceCode" id="cb27"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pyang</span> <span class="at">-f</span> tree ietf-interfaces.yang <span class="kw">|</span> <span class="fu">head</span> <span class="at">-20</span></span></code></pre></div>
+<p>Architect view: use OpenConfig where mature (telemetry, interfaces,
+BGP), native models for gaps, and abstract differences behind your own
+data model so the rest of automation is not coupled to vendor paths.</p>
+<h3
+id="q28-how-does-gnmi-streaming-telemetry-work-and-how-do-you-use-gnmic">Q28:
+How does gNMI streaming telemetry work, and how do you use gNMIc?</h3>
+<p><strong>Answer:</strong> <strong>gNMI</strong> is a gRPC-based
+protocol with four main RPCs: <strong>Capabilities</strong>,
+<strong>Get</strong>, <strong>Set</strong> and
+<strong>Subscribe</strong>. Data is addressed by <strong>YANG
+paths</strong> and encoded as JSON, JSON_IETF or protobuf. Instead of
+polling with SNMP, the device <strong>streams</strong> data to a
+collector, giving higher resolution and lower overhead.</p>
+<p><strong>Subscription modes:</strong> - <strong>Stream</strong> with
+<code>sample</code> (periodic), <code>on_change</code> (only when a
+value changes) or <code>target_defined</code>. - <strong>Once</strong>
+(one snapshot) and <strong>Poll</strong> (client-triggered).</p>
+<p><strong>gNMIc</strong> is an open-source CLI and collector for
+gNMI.</p>
+<p><strong>Shell (gnmic):</strong></p>
+<div class="sourceCode" id="cb28"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="ex">gnmic</span> <span class="at">-a</span> 10.0.0.1:57400 <span class="at">-u</span> <span class="st">&quot;</span><span class="va">$NET_USER</span><span class="st">&quot;</span> <span class="at">-p</span> <span class="st">&quot;</span><span class="va">$NET_PASS</span><span class="st">&quot;</span> <span class="at">--skip-verify</span> <span class="dt">\</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>  subscribe <span class="at">--path</span> <span class="st">&quot;/interfaces/interface/state/counters&quot;</span> <span class="dt">\</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--mode</span> stream <span class="at">--stream-mode</span> sample <span class="at">--sample-interval</span> 10s</span></code></pre></div>
+<p>Use <code>capabilities</code> first to learn supported models and
+encodings, then <code>get</code> and <code>set</code> for one-off reads
+or changes. gNMIc can export to Prometheus, InfluxDB, Kafka or NATS.</p>
+<p>Design points: - <strong>Dial-in</strong> (collector connects) versus
+<strong>dial-out</strong> (device pushes) depends on firewalls and
+scale. - Use TLS with proper certificates; <code>--skip-verify</code> is
+for labs only. - Pick <code>on_change</code> for state such as BGP
+session status and <code>sample</code> for counters. - Watch collector
+load and cardinality in the time-series database.</p>
+<div class="accuracy">
+<p>Telemetry does not replace alerting logic. It supplies data; you
+still need thresholds, baselines and correlation in the monitoring
+platform.</p>
+</div>
+<h3
+id="q29-what-are-common-rest-api-gotchas-authentication-pagination-rate-limits-and-errors">Q29:
+What are common REST API gotchas: authentication, pagination, rate
+limits, and errors?</h3>
+<p><strong>Answer:</strong> Most controller and SoT integrations use
+REST, and the same issues recur.</p>
+<ul>
+<li><strong>Authentication</strong>: basic auth, API keys, bearer
+tokens, or session cookies. Tokens <strong>expire</strong>; refresh or
+re-authenticate on 401 rather than failing the whole run. Store tokens
+in a secrets manager, never in code.</li>
+<li><strong>Pagination</strong>: results are split into pages using
+<code>limit</code>/<code>offset</code>, cursors, or a <code>next</code>
+link. Forgetting to follow pages silently drops data.</li>
+<li><strong>Rate limits</strong>: expect <strong>HTTP 429</strong>;
+honour <code>Retry-After</code> and use exponential backoff.</li>
+<li><strong>TLS</strong>: verify certificates; supply a CA bundle for
+internal CAs.</li>
+<li><strong>Idempotency</strong>: <code>GET</code>, <code>PUT</code> and
+<code>DELETE</code> should be idempotent; <code>POST</code> usually is
+not, so check existence first.</li>
+<li><strong>Timeouts</strong>: always set them.</li>
+<li><strong>Async operations</strong>: some controllers return a task ID
+that you must poll.</li>
+</ul>
+<p><strong>Python (requests):</strong></p>
+<div class="sourceCode" id="cb29"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> requests</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_all(url, token):</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    s <span class="op">=</span> requests.Session()</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    s.headers[<span class="st">&quot;Authorization&quot;</span>] <span class="op">=</span> <span class="ss">f&quot;Token </span><span class="sc">{</span>token<span class="sc">}</span><span class="ss">&quot;</span></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    results <span class="op">=</span> []</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> url:</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        r <span class="op">=</span> s.get(url, timeout<span class="op">=</span><span class="dv">15</span>)</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        r.raise_for_status()</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        body <span class="op">=</span> r.json()</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        results.extend(body[<span class="st">&quot;results&quot;</span>])</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>        url <span class="op">=</span> body.get(<span class="st">&quot;next&quot;</span>)</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> results</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>devices <span class="op">=</span> get_all(<span class="st">&quot;https://netbox.example.net/api/dcim/devices/&quot;</span>,</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>                  os.environ[<span class="st">&quot;NETBOX_TOKEN&quot;</span>])</span></code></pre></div>
+<p>Use a <code>Session</code> for connection reuse and check
+<code>status_code</code> and error bodies, since some APIs return 200
+with an error payload.</p>
+<h3
+id="q30-how-do-you-decide-between-snmp-cli-netconfrestconf-and-gnmi-for-data-collection-and-change">Q30:
+How do you decide between SNMP, CLI, NETCONF/RESTCONF and gNMI for data
+collection and change?</h3>
+<p><strong>Answer:</strong> Choose per use case and platform
+support.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Interface</th>
+<th>Strengths</th>
+<th>Weaknesses</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>CLI over SSH</strong></td>
+<td>Works everywhere, full feature access</td>
+<td>Unstructured text, fragile parsing, slow</td>
+</tr>
+<tr class="even">
+<td><strong>SNMP</strong></td>
+<td>Universal monitoring, mature</td>
+<td>Poll-based, weak config support, v3 needed for security</td>
+</tr>
+<tr class="odd">
+<td><strong>NETCONF</strong></td>
+<td>Transactions, candidate datastore, models</td>
+<td>XML complexity, uneven vendor support</td>
+</tr>
+<tr class="even">
+<td><strong>RESTCONF</strong></td>
+<td>Simple HTTP/JSON</td>
+<td>No candidate or commit semantics</td>
+</tr>
+<tr class="odd">
+<td><strong>gNMI</strong></td>
+<td>Streaming telemetry, efficient, model-based</td>
+<td>Requires newer software, collector infrastructure</td>
+</tr>
+<tr class="even">
+<td><strong>Vendor REST API</strong></td>
+<td>Rich controller features</td>
+<td>Proprietary, varies widely</td>
+</tr>
+</tbody>
+</table>
+<p>Decision guidance: - <strong>Telemetry at scale</strong>: gNMI
+streaming (with SNMP as fallback for legacy gear). -
+<strong>Transactional config</strong>: NETCONF with confirmed commit, or
+vendor commit/rollback features. - <strong>Legacy or odd
+platforms</strong>: CLI via Netmiko with structured parsing. -
+<strong>Controllers (ACI, Meraki, DNA Center, Panorama)</strong>: use
+their API, because that is the supported control point.</p>
+<p><strong>Design considerations:</strong> a mixed estate is normal.
+Build an abstraction layer so playbooks and workflows call "get
+interfaces" or "set NTP" and the driver underneath varies. Record which
+devices support which interface in the SoT, and plan for lifecycle
+upgrades that unlock better options.</p>
+<h3
+id="q31-what-does-a-cicd-pipeline-for-network-changes-look-like">Q31:
+What does a CI/CD pipeline for network changes look like?</h3>
+<p><strong>Answer:</strong> A <strong>network CI/CD pipeline</strong>
+automatically validates and deploys changes committed to Git, with human
+approval at the right points.</p>
+<p>Typical stages: - <strong>Lint and syntax</strong>:
+<code>yamllint</code>, <code>ansible-lint</code>,
+<code>terraform fmt -check</code>, <code>terraform validate</code>,
+<code>flake8</code>/<code>ruff</code>. - <strong>Unit and render
+tests</strong>: render Jinja2 templates with test data; assert expected
+output; validate data against JSON Schema. - <strong>Static
+analysis</strong>: Batfish-style config analysis for reachability, ACL
+and routing checks without touching devices. - <strong>Plan or dry
+run</strong>: <code>terraform plan</code>, Ansible
+<code>--check --diff</code>; attach the output to the PR. -
+<strong>Approval</strong>: manual gate for production. -
+<strong>Deploy</strong>: staged waves, starting with a canary. -
+<strong>Post-checks</strong>: verify BGP/OSPF neighbours, interface
+state, reachability; fail the pipeline and trigger rollback if they
+fail.</p>
+<p><strong>YAML (GitLab CI):</strong></p>
+<div class="sourceCode" id="cb30"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="fu">stages</span><span class="kw">:</span><span class="at"> </span><span class="kw">[</span><span class="at">lint</span><span class="kw">,</span><span class="at"> test</span><span class="kw">,</span><span class="at"> plan</span><span class="kw">,</span><span class="at"> deploy</span><span class="kw">]</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a><span class="fu">lint</span><span class="kw">:</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> lint</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">script</span><span class="kw">:</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> yamllint .</span></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ansible-lint playbooks/</span></span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a><span class="fu">render</span><span class="kw">:</span></span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> test</span></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">script</span><span class="kw">:</span></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> python tests/render_all.py</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a><span class="fu">deploy_canary</span><span class="kw">:</span></span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">stage</span><span class="kw">:</span><span class="at"> deploy</span></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">script</span><span class="kw">:</span></span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> ansible-playbook site.yml --limit canary</span></span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">when</span><span class="kw">:</span><span class="at"> manual</span></span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">environment</span><span class="kw">:</span><span class="at"> production</span></span></code></pre></div>
+<p>Use protected branches, protected variables for secrets, and a
+dedicated runner with network reachability and tightly scoped
+credentials.</p>
+<h3
+id="q32-how-do-pre-change-and-post-change-checks-work-and-where-do-pyats-and-batfish-fit">Q32:
+How do pre-change and post-change checks work, and where do pyATS and
+Batfish fit?</h3>
+<p><strong>Answer:</strong> <strong>Pre-checks</strong> capture baseline
+state and confirm the network is healthy before change;
+<strong>post-checks</strong> confirm the change worked and did no harm.
+Compare the two snapshots.</p>
+<p>What to check: - Control plane: BGP/OSPF neighbour counts and states,
+route counts, EVPN/VXLAN peers. - Data plane: reachability to key
+prefixes, ping/traceroute probes. - Interfaces: up/down, error counters,
+optics levels. - Platform: CPU, memory, logs since change. -
+Application: synthetic tests to critical services.</p>
+<p><strong>pyATS/Genie</strong>: Cisco's test framework (works
+multi-vendor with parsers) that can learn device features, take
+snapshots and <strong>diff</strong> them. Its CLI can capture and
+compare:</p>
+<div class="sourceCode" id="cb31"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pyats</span> learn ospf <span class="at">--testbed-file</span> testbed.yaml <span class="at">--output</span> pre</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a><span class="co"># make change</span></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a><span class="ex">pyats</span> learn ospf <span class="at">--testbed-file</span> testbed.yaml <span class="at">--output</span> post</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pyats</span> diff pre post</span></code></pre></div>
+<p><strong>Batfish</strong> is an offline <strong>network configuration
+analysis</strong> tool: it ingests device configs, builds a model, and
+answers questions such as "does traffic A reach B", "which ACL lines are
+unreachable", "what changes in forwarding between two snapshots". It
+runs in CI <strong>before</strong> deployment, catching errors in design
+and policy without touching the network. It models configs, so it does
+not see runtime faults like a failing optic.</p>
+<p>Combine them: Batfish for pre-deployment intent verification, pyATS
+or similar for live pre/post validation.</p>
+<h3
+id="q33-how-do-you-implement-rollback-and-canary-deployments-for-network-changes">Q33:
+How do you implement rollback and canary deployments for network
+changes?</h3>
+<p><strong>Answer:</strong> Networks cannot always "undo" cleanly, so
+design rollback before the change.</p>
+<p><strong>Rollback mechanisms:</strong> - <strong>Pre-change
+backup</strong> of running config, plus a tested restore procedure. -
+<strong>Platform features</strong>: Junos <code>commit confirmed</code>,
+IOS XE <code>configure replace ... time</code> or archive rollback,
+NX-OS checkpoints and rollback, NETCONF <strong>confirmed
+commit</strong>. - <strong>Reverse changes</strong>: the pipeline
+re-applies the previous Git version. - <strong>Terraform</strong>: apply
+the previous commit; remember some resource changes are not reversible
+(deleted resources lose data).</p>
+<p><strong>Python (NAPALM, auto-revert on failure):</strong></p>
+<div class="sourceCode" id="cb32"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>dev.load_merge_candidate(filename<span class="op">=</span><span class="st">&quot;change.cfg&quot;</span>)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>diff <span class="op">=</span> dev.compare_config()</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>dev.commit_config()</span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="kw">not</span> post_checks_ok(dev):</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>    dev.rollback()</span></code></pre></div>
+<p><strong>Canary approach:</strong> - Apply to one low-risk device or
+site first. - Soak for a defined time and run <strong>automated health
+checks</strong>. - Expand in waves (for example 1, 10 percent, 50
+percent, rest) with a failure threshold that <strong>halts</strong> the
+rollout. - Ensure redundant pairs are never changed simultaneously.</p>
+<p><strong>Common mistakes:</strong> a rollback path that depends on the
+very device or link just changed (use out-of-band access), untested
+rollback, and treating "config applied" as success without a health
+check.</p>
+<h3
+id="q34-how-do-you-manage-secrets-and-credentials-for-automation">Q34:
+How do you manage secrets and credentials for automation?</h3>
+<p><strong>Answer:</strong> Automation holds powerful credentials, so it
+is a prime target.</p>
+<p>Principles: - <strong>Never</strong> store secrets in Git, playbooks,
+container images or logs. - Use a <strong>secrets manager</strong>
+(HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, CyberArk) and
+fetch at run time. - Prefer <strong>short-lived, dynamically
+issued</strong> credentials or certificates over long-lived passwords. -
+Give automation <strong>dedicated service accounts</strong> with
+<strong>least privilege</strong>; use AAA command authorization to
+restrict what pipelines can run. - Prefer SSH keys, API tokens with
+scopes, or mutual TLS to shared passwords. - <strong>Rotate</strong>
+credentials and revoke on staff or pipeline changes. - Mask variables in
+CI and set <code>no_log: true</code> in Ansible. - Audit access and tie
+device logs back to the pipeline run ID.</p>
+<p><strong>Python (HashiCorp Vault, hvac):</strong></p>
+<div class="sourceCode" id="cb33"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hvac</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> hvac.Client(url<span class="op">=</span>os.environ[<span class="st">&quot;VAULT_ADDR&quot;</span>], token<span class="op">=</span>os.environ[<span class="st">&quot;VAULT_TOKEN&quot;</span>])</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>secret <span class="op">=</span> client.secrets.kv.v2.read_secret_version(path<span class="op">=</span><span class="st">&quot;network/ios&quot;</span>)</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>password <span class="op">=</span> secret[<span class="st">&quot;data&quot;</span>][<span class="st">&quot;data&quot;</span>][<span class="st">&quot;password&quot;</span>]</span></code></pre></div>
+<p>In CI, prefer <strong>workload identity</strong> (OIDC federation to
+the cloud or Vault) so the pipeline needs no stored static secret.</p>
+<div class="accuracy">
+<p>Environment variables are better than hard-coding but are not a
+vault: they can leak through process listings, crash dumps and debug
+logs. Treat them as a delivery mechanism for secrets that came from a
+manager.</p>
+</div>
+<h3 id="q35-what-is-event-driven-automation-and-what-is-ztp">Q35: What
+is event-driven automation, and what is ZTP?</h3>
+<p><strong>Answer:</strong> <strong>Event-driven automation</strong>
+reacts to signals rather than schedules or manual runs. Sources include
+syslog, SNMP traps, streaming telemetry thresholds, monitoring alerts
+and webhooks. A rule engine matches events and triggers an action, such
+as a playbook or script.</p>
+<p>Examples: - Interface flapping alert triggers diagnostic collection
+and opens a ticket with the output attached. - Config change syslog
+triggers a compliance check. - Cloud route table change event triggers
+validation.</p>
+<p>Tools: <strong>Event-Driven Ansible</strong> (rulebooks with sources
+and actions), <strong>StackStorm</strong>, webhook-driven CI jobs, and
+on-box scripting such as <strong>EEM</strong> (Cisco) or event-options
+(Junos).</p>
+<p><strong>YAML (Event-Driven Ansible rulebook):</strong></p>
+<div class="sourceCode" id="cb34"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> React to link down alerts</span></span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">hosts</span><span class="kw">:</span><span class="at"> all</span></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">sources</span><span class="kw">:</span></span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">ansible.eda.webhook</span><span class="kw">:</span></span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">host</span><span class="kw">:</span><span class="at"> </span><span class="fl">0.0.0.0</span></span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">port</span><span class="kw">:</span><span class="at"> </span><span class="dv">5000</span></span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a><span class="at">  </span><span class="fu">rules</span><span class="kw">:</span></span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="kw">-</span><span class="at"> </span><span class="fu">name</span><span class="kw">:</span><span class="at"> Collect diagnostics</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">condition</span><span class="kw">:</span><span class="at"> event.payload.alert == &quot;link_down&quot;</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a><span class="at">      </span><span class="fu">action</span><span class="kw">:</span></span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a><span class="at">        </span><span class="fu">run_playbook</span><span class="kw">:</span></span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a><span class="at">          </span><span class="fu">name</span><span class="kw">:</span><span class="at"> collect_diag.yml</span></span></code></pre></div>
+<p>Guardrails: <strong>rate-limit</strong> and dedupe events, restrict
+auto-remediation to safe actions, and keep a human in the loop for risky
+ones.</p>
+<p><strong>ZTP (zero-touch provisioning)</strong>: a new device boots,
+gets an IP and a pointer (DHCP option 66/67 or similar), downloads a
+script or config plus software image from a server, and joins the
+network without hands-on work. Secure it with serial-number allowlists,
+signed images and a staging VLAN.</p>
+<h3
+id="q36-how-do-you-do-configuration-compliance-checking-and-run-changes-safely-in-change-windows">Q36:
+How do you do configuration compliance checking and run changes safely
+in change windows?</h3>
+<p><strong>Answer:</strong> <strong>Compliance</strong> checks verify
+that devices meet a defined standard (NTP, AAA, logging, SNMPv3,
+banners, disabled services, CIS-style baselines).</p>
+<p>Approaches: - <strong>Golden config</strong>: render the intended
+config from the SoT and diff against the backup. -
+<strong>Rule-based</strong>: assert that certain lines or sections exist
+or are absent. - <strong>NAPALM</strong> <code>compliance_report</code>
+against a YAML validation file. - Vendor and open-source tools such as
+Nautobot golden config, Batfish, or pyATS.</p>
+<p><strong>YAML (NAPALM validation file):</strong></p>
+<div class="sourceCode" id="cb35"><pre
+class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="fu">get_facts</span><span class="kw">:</span></span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">os_version</span><span class="kw">:</span><span class="at"> </span><span class="st">&quot;17.9.4&quot;</span></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="kw">-</span><span class="at"> </span><span class="fu">get_ntp_servers</span><span class="kw">:</span></span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">_mode</span><span class="kw">:</span><span class="at"> strict</span></span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a><span class="at">    </span><span class="fu">10.9.9.9</span><span class="kw">:</span><span class="at"> </span><span class="kw">{}</span></span></code></pre></div>
+<div class="sourceCode" id="cb36"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> dev.compliance_report(<span class="st">&quot;validate.yml&quot;</span>)</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(report[<span class="st">&quot;complies&quot;</span>])</span></code></pre></div>
+<p><strong>Safe change windows:</strong> - Automate
+<strong>pre-checks</strong> and refuse to start if the network is
+unhealthy. - Apply in waves with halt conditions and automated
+<strong>post-checks</strong>. - Use confirmed commit or timed rollback.
+- Keep <strong>out-of-band access</strong> and a freeze calendar. -
+Record the change ID, diff and results automatically for audit. -
+Automation shortens the window but does not remove the need for
+approval, communication and an agreed abort point.</p>
+<h3
+id="q37-design-an-automation-strategy-for-a-large-enterprise-network.-where-do-you-start-and-what-is-the-target-architecture">Q37:
+Design an automation strategy for a large enterprise network. Where do
+you start and what is the target architecture?</h3>
+<p><strong>Scenario:</strong> A company with 2,000 devices across
+campus, WAN and data centres, three vendors and manual CLI changes wants
+to adopt automation.</p>
+<p><strong>Architecture perspective:</strong> Build in layers,
+delivering value at each step. - <strong>Foundation</strong>: a
+<strong>source of truth</strong> (NetBox/Nautobot) with clean data, an
+inventory of devices and owners, standardized naming and config
+baselines. - <strong>Visibility first</strong>: nightly config backups,
+state collection, and compliance reports. Read-only work builds trust
+and exposes data problems. - <strong>Templating</strong>: Jinja2 and
+YAML for repeatable configs (access ports, VLANs, standard device
+roles). - <strong>Pipeline</strong>: Git, code review, linting,
+rendering tests, then deploy via Ansible/Nornir/Terraform with pre/post
+checks. - <strong>Closed loop</strong>: telemetry and drift detection
+feeding tickets or event-driven remediation.</p>
+<p><strong>Design considerations:</strong> - Standardize first:
+automation of 40 snowflake designs multiplies complexity. - Pick tools
+to fit team skills; one primary toolchain beats five. - Use a
+self-service layer (ticketing or portal) for common requests, backed by
+the pipeline. - Define <strong>guardrails</strong>: protected branches,
+scoped credentials, blast-radius limits, approvals for high-risk
+changes. - Measure: change lead time, failure rate, rollback rate, time
+saved, drift count.</p>
+<p><strong>Follow-up questions:</strong> How do you handle brownfield
+devices that do not match templates? Answer: bring them under management
+gradually, import current state, normalize in waves, and exempt
+exceptions explicitly.</p>
+<h3
+id="q38-how-do-you-build-the-business-case-and-drive-adoption-of-network-automation-across-the-organization">Q38:
+How do you build the business case and drive adoption of network
+automation across the organization?</h3>
+<p><strong>Answer:</strong> Frame it as <strong>risk reduction and
+speed</strong>, not tool adoption.</p>
+<p><strong>ROI components:</strong> - <strong>Time saved</strong>: tasks
+per month times minutes saved times loaded cost. - <strong>Error
+reduction</strong>: fewer outages from manual mistakes; estimate using
+past incident costs. - <strong>Lead time</strong>: faster delivery of
+requests (days to minutes) supports business projects. -
+<strong>Compliance and audit</strong>: automated evidence reduces audit
+effort. - <strong>Scale</strong>: growth without proportional
+headcount.</p>
+<p>Be honest about <strong>costs</strong>: training, tooling, platform
+maintenance, data clean-up and the temporary slowdown while teams
+learn.</p>
+<p><strong>Adoption approach:</strong> - Start with a
+<strong>pilot</strong> with visible, safe wins and publish the numbers.
+- Create a small <strong>platform team</strong> or champions who build
+shared roles, modules and templates. - Train engineers in Git, YAML and
+Python basics; pair automation experts with domain experts. - Make the
+automated path the <strong>easiest</strong> path (self-service,
+templates) rather than mandating it. - Involve security, change
+management and operations early; map the pipeline approvals to existing
+change policy. - Address fear: automation removes toil, and engineers
+move to design and reliability work.</p>
+<p><strong>Common mistakes:</strong> a big-bang rewrite, no executive
+sponsor, no ownership of the code after the initial project, and
+measuring activity (scripts written) instead of outcomes.</p>
+<h3
+id="q39-a-scheduled-automation-run-pushed-a-bad-config-to-many-devices.-how-do-you-respond-and-how-do-you-prevent-a-repeat">Q39:
+A scheduled automation run pushed a bad config to many devices. How do
+you respond, and how do you prevent a repeat?</h3>
+<p><strong>Scenario:</strong> A pipeline pushed an incorrect route-map
+to 60 edge routers; BGP sessions dropped on several.</p>
+<p><strong>Troubleshooting and response:</strong> - <strong>Stop the
+blast</strong>: cancel the running job and disable the schedule or
+pipeline trigger. Trigger the kill switch if you have one. -
+<strong>Assess</strong>: use monitoring and the run logs to list which
+devices changed and which are impaired. - <strong>Restore service
+first</strong>: apply the last known-good config by re-running the
+previous Git version, platform rollback or restoring backups; prioritize
+the most critical sites. Use out-of-band access if the production path
+is down. - <strong>Communicate</strong> with incident roles, and record
+the timeline. - <strong>Verify</strong> with post-checks (neighbours,
+routes, reachability).</p>
+<p><strong>Root cause review (blameless):</strong> - Why did review miss
+it? Was there no policy test? - Why were all devices changed at once? No
+canary or wave gate. - Why did the health check not halt it?</p>
+<p><strong>Preventive controls:</strong> - <strong>Canary and
+waves</strong> with automatic halt on failed post-checks. - Batfish or
+similar <strong>pre-deployment analysis</strong> of route policy. -
+<code>--check --diff</code> output attached to PRs and required
+approvals for protected policy files. - <strong>Confirmed commit/timed
+rollback</strong> on risky changes. - Failure threshold in the runner
+(stop after N failures). - Change freeze windows, plus tested rollback
+drills.</p>
+<p><strong>Common mistakes:</strong> fixing devices by hand while the
+pipeline is still running, which creates drift and conflicting
+writes.</p>
+<h3
+id="q40-design-a-multi-vendor-multi-cloud-network-automation-workflow-for-provisioning-a-new-site-or-vpc-with-guardrails.">Q40:
+Design a multi-vendor, multi-cloud network automation workflow for
+provisioning a new site or VPC with guardrails.</h3>
+<p><strong>Scenario:</strong> The business requests a new branch with
+SD-WAN/VPN to AWS and Azure, firewall policy, and IP addressing,
+delivered in a day with full audit.</p>
+<p><strong>Architecture perspective:</strong> One request, one pipeline,
+many targets. - <strong>Intake</strong>: a ticket or portal form creates
+a structured request (site name, size, role, services). Validate it
+against a JSON Schema. - <strong>Allocation</strong>: the pipeline calls
+the <strong>source of truth</strong> API to reserve prefixes, VLANs and
+device records, recording the intent in Git or the SoT. -
+<strong>Cloud</strong>: <strong>Terraform</strong> modules create the
+VPC/VNet, route tables, VPN or transit attachments and security groups;
+remote state with locking, per-environment state files. -
+<strong>On-prem</strong>: Ansible or Nornir renders router and switch
+config from templates; firewall objects and rules go through the
+firewall provider or API, followed by a commit. - <strong>ZTP</strong>:
+the branch device onboards using a serial-number allowlist and fetches
+its rendered config. - <strong>Validation</strong>: Batfish/policy
+checks before deploy; pyATS or probes after (tunnels up, BGP
+established, reachability). - <strong>Evidence</strong>: output, diff
+and approvals attached to the change record automatically.</p>
+<p><strong>Guardrails:</strong> - Policy as code (for example OPA or
+Sentinel rules: no <code>0.0.0.0/0</code> inbound, approved CIDR ranges
+only). - Approval gates for firewall and routing policy; automatic for
+low-risk items. - Scoped, short-lived credentials via a secrets manager
+and OIDC. - Idempotent steps so the pipeline can resume after partial
+failure. - Rollback plan per stage and a defined owner for the resulting
+code.</p>
+<p><strong>Follow-up questions:</strong> What if the cloud API
+rate-limits you? Use backoff and reduce parallelism. What if the
+firewall change fails after the cloud step? Reverse in order, or leave
+the isolated resources unused until the next run converges.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

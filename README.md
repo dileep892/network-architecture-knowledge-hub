@@ -2,7 +2,7 @@
 
 **Enterprise Networking | Security | Cloud | Automation | Architecture**
 
-A static, GitHub-Pages-ready learning portal with **1,415 curated interview questions and answers, 16 topic tabs and 163 diagrams**. No build step, no framework, no server.
+A static, GitHub-Pages-ready learning portal with **1,455 curated interview questions and answers, 17 topic tabs and 163 diagrams**. No build step, no framework, no server.
 
 © 2026 Network Architecture Knowledge Hub. All Rights Reserved. See [RIGHTS-RESERVED.md](RIGHTS-RESERVED.md). This repository is deliberately **not** open source and its content is not licensed for unrestricted redistribution.
 
@@ -10,9 +10,9 @@ A static, GitHub-Pages-ready learning portal with **1,415 curated interview ques
 About/summary tab first, then one tab per topic · global search (Ctrl/Cmd+K) with topic, tag and new-only filters · expand/collapse answers · bookmarks, mastery and private notes · related questions (TF-IDF) · technology tags · right-hand table of contents · copy buttons and syntax highlighting · Leitner spaced-repetition flashcards · timed mock interview with key-term scoring · knowledge map · dark (default) and light theme · responsive · back-to-top · crawlable static copies in `topics/` + `sitemap.xml`.
 
 ## Topics
-Routing & Switching, DNS Deep Dive, OSPF, BGP, Palo Alto, FortiGate, Zscaler & Zero Trust, Cisco ACI, F5 BIG-IP, SD-WAN, Cisco Catalyst SD-WAN (Viptela), Wireless & Multicast, GCP Networking & Security, AWS Networking, Network Lead concepts, Cloud Network & Security Engineer pack.
+Routing & Switching, DNS Deep Dive, OSPF, BGP, Palo Alto, FortiGate, Zscaler & Zero Trust, Cisco ACI, F5 BIG-IP, SD-WAN, Cisco Catalyst SD-WAN (Viptela), Wireless & Multicast, GCP Networking & Security, AWS Networking, Network Automation (Git, Jinja2, Python, Ansible, Terraform, NETCONF/RESTCONF/gNMI, CI/CD), Network Lead concepts, Cloud Network & Security Engineer pack.
 
-**Roadmap (not yet written):** Juniper Junos, Azure networking, network automation (Python/Ansible/Terraform), EIGRP and IS-IS deep dives, Cisco ASA/Firepower, MPLS L3VPN and QoS deep dives, architecture case studies. The site lists these as "Roadmap" rather than showing empty pages.
+**Roadmap (not yet written):** Juniper Junos, Azure networking, EIGRP and IS-IS deep dives, Cisco ASA/Firepower, MPLS L3VPN and QoS deep dives, architecture case studies. The site lists these as "Roadmap" rather than showing empty pages.
 
 ## Structure
 ```

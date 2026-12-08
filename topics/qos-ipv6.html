@@ -1,0 +1,1538 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>QoS &amp; IPv6 Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="DiffServ, MQC, policing/shaping, HQoS, IPv6 addressing, NDP, transition and troubleshooting."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/qos-ipv6.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/qos-ipv6">Open the interactive version</a> · <a href="../">Home</a></p><h1>QoS &amp; IPv6</h1><p>DiffServ, MQC, policing/shaping, HQoS, IPv6 addressing, NDP, transition and troubleshooting.</p>
+<h3 id="q1-why-is-qos-needed-and-how-do-diffserv-and-intserv-differ">Q1:
+Why is QoS needed, and how do DiffServ and IntServ differ?</h3>
+<p><strong>Answer:</strong> Networks drop, delay and jitter traffic when
+links become congested. <strong>QoS</strong> does not create bandwidth.
+It decides <strong>who gets served first and who is dropped</strong>
+when demand exceeds capacity, protecting latency-sensitive traffic like
+voice and video and business-critical applications.</p>
+<p><strong>Three models:</strong></p>
+<ul>
+<li><strong>Best effort</strong>: no differentiation, FIFO. Simple but
+no guarantees.</li>
+<li><strong>IntServ</strong>: per-flow <strong>resource
+reservation</strong> using <strong>RSVP</strong>. Strong guarantees, but
+each router maintains per-flow state, so it <strong>does not
+scale</strong> to large networks. Still used for call admission control
+in voice/video and in some RSVP-TE contexts.</li>
+<li><strong>DiffServ</strong>: traffic is grouped into
+<strong>classes</strong>, marked with a <strong>DSCP</strong>, and every
+hop applies a <strong>Per-Hop Behavior (PHB)</strong> to each class.
+State is per-class, not per-flow, so it scales. This is what almost
+every network uses.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>IntServ</th>
+<th>DiffServ</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Granularity</td>
+<td>Per flow</td>
+<td>Per class</td>
+</tr>
+<tr class="even">
+<td>Signalling</td>
+<td>RSVP</td>
+<td>None (marking)</td>
+</tr>
+<tr class="odd">
+<td>Scalability</td>
+<td>Poor</td>
+<td>Good</td>
+</tr>
+<tr class="even">
+<td>Guarantee</td>
+<td>Hard</td>
+<td>Statistical, relies on provisioning</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Impact of congestion:</strong> only when queues build do QoS
+mechanisms matter; on an idle link markings have no visible effect. QoS
+also needs <strong>end-to-end consistency</strong>: a single hop with
+different policy can undo it.</p>
+<p><strong>Common mistake:</strong> treating QoS as a fix for chronic
+oversubscription; classes still starve if the link is permanently
+undersized.</p>
+<h3
+id="q2-how-are-traffic-classification-and-marking-done-and-what-are-cos-ip-precedence-dscp-and-tc">Q2:
+How are traffic classification and marking done, and what are CoS, IP
+Precedence, DSCP and TC?</h3>
+<p><strong>Answer:</strong> <strong>Classification</strong> identifies
+traffic (ACLs, existing DSCP/CoS, NBAR application recognition, input
+interface, protocol). <strong>Marking</strong> writes a value into a
+header field so downstream devices can classify cheaply.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Layer</th>
+<th>Size</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>CoS / PCP</strong></td>
+<td>L2, 802.1Q tag</td>
+<td>3 bits (0-7)</td>
+<td>Lost when crossing a routed hop or untagged link</td>
+</tr>
+<tr class="even">
+<td><strong>IP Precedence</strong></td>
+<td>L3</td>
+<td>top 3 bits of ToS</td>
+<td>Legacy</td>
+</tr>
+<tr class="odd">
+<td><strong>DSCP</strong></td>
+<td>L3</td>
+<td>6 bits (0-63)</td>
+<td>Replaces ToS; the lower 2 bits of the byte are
+<strong>ECN</strong></td>
+</tr>
+<tr class="even">
+<td><strong>MPLS TC</strong></td>
+<td>MPLS shim</td>
+<td>3 bits</td>
+<td>Formerly EXP</td>
+</tr>
+<tr class="odd">
+<td><strong>802.11 UP/WMM</strong></td>
+<td>Wi-Fi</td>
+<td>3 bits</td>
+<td>Maps to access categories</td>
+</tr>
+</tbody>
+</table>
+<p>The ToS/Traffic Class byte equals DSCP times 4 plus the 2 ECN bits.
+For example <strong>EF (46)</strong> equals ToS byte 184 (0xB8).</p>
+<p><strong>Best practices:</strong></p>
+<ul>
+<li><strong>Mark as close to the source as possible</strong>, at the
+trust boundary, and classify by DSCP everywhere else.</li>
+<li>Use few classes (commonly 4 to 8), so troubleshooting stays
+tractable.</li>
+<li>Map between domains explicitly (for example DSCP to CoS at a switch,
+DSCP to TC at a PE).</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>class-map match-any VOICE
+ match dscp ef
+policy-map MARK-IN
+ class VOICE
+  set dscp ef</code></pre>
+<div class="accuracy">
+<p>In MQC, <code>match dscp</code> matches both IPv4 and IPv6.
+<code>match ip dscp</code> matches IPv4 only, a frequent cause of IPv6
+voice or video falling into class-default.</p>
+</div>
+<h3
+id="q3-what-are-the-standard-phbs-ef-af-cs-and-default-give-the-dscp-values.">Q3:
+What are the standard PHBs: EF, AF, CS and Default? Give the DSCP
+values.</h3>
+<p><strong>Answer:</strong> A <strong>Per-Hop Behavior</strong> defines
+how a router treats a marked class.</p>
+<ul>
+<li><strong>Default (DF/BE)</strong>: DSCP <strong>0</strong>, best
+effort.</li>
+<li><strong>Class Selector (CSx)</strong>: backward compatible with IP
+Precedence; DSCP = x times 8. <strong>CS1=8, CS2=16, CS3=24, CS4=32,
+CS5=40, CS6=48, CS7=56</strong>.</li>
+<li><strong>Expedited Forwarding (EF)</strong>: DSCP
+<strong>46</strong>. Low loss, low latency, low jitter, implemented with
+a <strong>strict priority</strong> queue plus policing. Used for
+voice.</li>
+<li><strong>Assured Forwarding (AFxy)</strong>: four classes (x=1-4)
+with three <strong>drop precedences</strong> (y=1-3). DSCP = 8x +
+2y.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Class</th>
+<th>Low drop (y=1)</th>
+<th>Medium (y=2)</th>
+<th>High (y=3)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>AF1x</td>
+<td>AF11 = 10</td>
+<td>AF12 = 12</td>
+<td>AF13 = 14</td>
+</tr>
+<tr class="even">
+<td>AF2x</td>
+<td>AF21 = 18</td>
+<td>AF22 = 20</td>
+<td>AF23 = 22</td>
+</tr>
+<tr class="odd">
+<td>AF3x</td>
+<td>AF31 = 26</td>
+<td>AF32 = 28</td>
+<td>AF33 = 30</td>
+</tr>
+<tr class="even">
+<td>AF4x</td>
+<td>AF41 = 34</td>
+<td>AF42 = 36</td>
+<td>AF43 = 38</td>
+</tr>
+</tbody>
+</table>
+<p>Within an AF class, higher drop precedence is discarded earlier by
+<strong>WRED</strong> when congestion builds. Higher x classes receive
+higher scheduling priority only if the operator configures it that way;
+AF itself only defines relative forwarding.</p>
+<p><strong>Typical mapping:</strong> voice EF, interactive video AF41
+(or CS4), call signalling CS3 (Cisco practice) or CS5 (RFC 4594),
+network control CS6, transactional data AF21, bulk data AF11, scavenger
+CS1.</p>
+<div class="accuracy">
+<p>Vendor and RFC recommendations differ: Cisco's classic design uses
+CS3 for call signalling and CS5 for broadcast video, while RFC 4594 uses
+CS5 for signalling and CS3 for broadcast video. Pick one scheme and
+apply it consistently.</p>
+</div>
+<h3 id="q4-what-is-a-trust-boundary-and-where-should-it-be-placed">Q4:
+What is a trust boundary and where should it be placed?</h3>
+<p><strong>Answer:</strong> A <strong>trust boundary</strong> is the
+point in the network where received QoS markings are accepted as valid
+instead of being reclassified or re-marked. Users can mark their own
+traffic EF to jump the queue, so markings from untrusted sources must be
+overwritten.</p>
+<p><strong>Placement:</strong></p>
+<ul>
+<li><strong>Ideal</strong>: at the <strong>access switch port</strong>,
+as close to the source as possible.</li>
+<li><strong>Conditional trust</strong>: the port trusts markings only if
+a recognised device (such as a Cisco IP phone, detected by CDP/LLDP) is
+present; otherwise it treats the port as untrusted. The phone then
+re-marks or trusts the PC behind it as policy dictates.</li>
+<li><strong>Untrusted endpoints</strong> (PCs, guest, BYOD): the switch
+classifies and marks by ACL or application.</li>
+<li><strong>Servers/data centre</strong>: marked by the owning team or
+re-marked at the DC access.</li>
+<li><strong>WAN edge</strong>: the CE re-marks to the <strong>provider's
+classes</strong>, because the carrier typically honours only a small set
+of DSCP values and may re-mark everything else to best effort.</li>
+<li><strong>Wi-Fi</strong>: the AP/controller maps WMM UP to DSCP and
+vice versa and may restrict what clients can claim.</li>
+</ul>
+<p><strong>Design points:</strong></p>
+<ul>
+<li>Trust boundaries at routed hops: L2 <strong>CoS is lost</strong>, so
+rely on <strong>DSCP</strong> end-to-end.</li>
+<li>Policing at ingress prevents a trusted-but-misbehaving device from
+starving the real priority queue.</li>
+<li>Document the DSCP-to-queue map per platform; hardware queue counts
+differ (for example 4, 8 or 12 per port).</li>
+</ul>
+<p><strong>Common mistake:</strong> trusting DSCP on all access ports
+for convenience, which allows any user to mark traffic EF.</p>
+<h3
+id="q5-compare-queuing-mechanisms-fifo-priority-queuing-weighted-fair-queuing.">Q5:
+Compare queuing mechanisms: FIFO, priority queuing, weighted fair
+queuing.</h3>
+<p><strong>Answer:</strong> Queuing only matters when an interface is
+<strong>congested</strong>. The scheduler decides which queued packet
+goes next.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mechanism</th>
+<th>How it works</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>FIFO</strong></td>
+<td>Single queue, first in first out. Default on fast interfaces.</td>
+<td>No differentiation; bulk flows hurt voice.</td>
+</tr>
+<tr class="even">
+<td><strong>PQ (Priority Queuing)</strong></td>
+<td>Strict priority tiers; higher queue always served first.</td>
+<td>Lower queues can <strong>starve</strong> if high-priority is
+unbounded.</td>
+</tr>
+<tr class="odd">
+<td><strong>Fair queuing / WFQ</strong></td>
+<td>Each flow gets a share of bandwidth; low-volume flows are served
+promptly, with weights influenced by IP precedence.</td>
+<td>Per-flow state, limited class control, no strict priority
+guarantee.</td>
+</tr>
+<tr class="even">
+<td><strong>CBWFQ</strong></td>
+<td>Admin defines classes and a <strong>minimum bandwidth</strong> for
+each; unused bandwidth is shared.</td>
+<td>No strict priority for voice by itself.</td>
+</tr>
+<tr class="odd">
+<td><strong>LLQ</strong></td>
+<td>CBWFQ plus one (or more) <strong>strict-priority</strong>
+queue(s).</td>
+<td>Priority class must be policed and sized carefully.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Related concepts:</strong></p>
+<ul>
+<li><strong>Hardware vs software queues</strong>: the physical
+<strong>transmit ring</strong> is FIFO, so a large ring adds latency
+ahead of your priority queue; tune it on slow links.</li>
+<li><strong>Tail drop</strong> occurs when a queue fills; it is blunt
+and causes <strong>TCP global synchronisation</strong> (addressed by
+WRED, see the congestion-avoidance question).</li>
+<li><strong>Serialization delay</strong> matters on slow links: 1500
+bytes at 1.544 Mbps takes about 7.8 ms.</li>
+</ul>
+<p><strong>Answer to "what do you use today?"</strong> <strong>CBWFQ
+with LLQ</strong> is the standard WAN-edge model; <strong>WFQ</strong>
+is only the fair-share scheduler inside class-default. Modern platforms
+replace these with hardware schedulers (strict priority, DWRR/WRR) that
+behave similarly.</p>
+<h3
+id="q6-explain-policing-versus-shaping-the-token-bucket-cir-bc-and-be.">Q6:
+Explain policing versus shaping, the token bucket, CIR, Bc and Be.</h3>
+<p><strong>Answer:</strong> Both enforce a rate limit using a
+<strong>token bucket</strong>, but they treat excess traffic
+differently.</p>
+<ul>
+<li><strong>Policing</strong> measures traffic and <strong>drops or
+re-marks</strong> excess immediately. It adds no delay, can be applied
+inbound or outbound, and causes TCP <strong>sawtooth</strong>
+behaviour.</li>
+<li><strong>Shaping</strong> <strong>buffers</strong> excess traffic and
+sends it later, smoothing bursts at the cost of <strong>delay</strong>.
+It is generally applied <strong>outbound</strong>, for example to match
+a provider's contracted rate lower than the physical port speed.</li>
+</ul>
+<p><strong>Token bucket terms:</strong></p>
+<ul>
+<li><strong>CIR</strong>: committed information rate (bits per
+second).</li>
+<li><strong>Bc</strong>: committed burst, bucket depth for conforming
+traffic.</li>
+<li><strong>Be</strong>: excess burst, additional tokens allowed for
+"exceed" traffic.</li>
+<li><strong>Tc</strong> (time interval) = <strong>Bc / CIR</strong>, and
+Bc = CIR x Tc.</li>
+</ul>
+<p>Example: CIR 2 Mbps and Tc 10 ms gives Bc = 20,000 bits (2,500
+bytes).</p>
+<p><strong>Policer flavours:</strong> single-rate two-colour
+(conform/exceed), <strong>single-rate three-colour</strong>
+(conform/exceed/violate using Bc and Be), and <strong>two-rate
+three-colour</strong> (CIR and PIR, as in RFC 2698), allowing markdown
+rather than drop.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>policy-map POLICE-IN
+ class BULK
+  police cir 5000000 conform-action transmit exceed-action drop
+policy-map SHAPE-OUT
+ class class-default
+  shape average 10000000</code></pre>
+<p><strong>Choosing:</strong> shape toward a lower-rate WAN service
+(bursts are buffered rather than dropped), police on ingress to enforce
+a contract or protect a priority class. Excessive shaping buffers add
+latency, so keep voice in a separate priority class.</p>
+<h3 id="q7-how-does-wred-work-and-what-problem-does-it-solve">Q7: How
+does WRED work and what problem does it solve?</h3>
+<p><strong>Answer:</strong> With <strong>tail drop</strong>, a full
+queue discards every new packet. TCP flows lose packets at the same
+time, back off together and ramp up together, causing <strong>global
+synchronisation</strong>: the link oscillates between idle and
+overloaded.</p>
+<p><strong>Random Early Detection (RED)</strong> begins dropping a
+<strong>small random percentage</strong> of packets as the average queue
+depth grows, before the queue is full. Different TCP flows slow down at
+different times, keeping utilisation high and queues short.</p>
+<p><strong>WRED</strong> (weighted RED) uses <strong>different profiles
+per DSCP or precedence</strong>:</p>
+<ul>
+<li><strong>Minimum threshold</strong>: below this average depth no
+packets are dropped.</li>
+<li><strong>Maximum threshold</strong>: at or above this depth all
+packets (of that profile) are dropped.</li>
+<li><strong>Mark probability denominator</strong>: drop probability at
+the maximum threshold is 1/N.</li>
+<li>Lower-priority markings (for example AF13) have lower thresholds and
+so are dropped first.</li>
+</ul>
+<p><strong>Important points:</strong></p>
+<ul>
+<li>WRED works only for <strong>TCP-like responsive traffic</strong>;
+UDP voice does not slow down. Never apply WRED to the <strong>priority
+queue</strong>.</li>
+<li><strong>ECN</strong> lets WRED mark packets (CE) instead of dropping
+them when both endpoints support ECN.</li>
+<li>The average queue depth uses an <strong>exponential weighting
+constant</strong>, so short bursts are tolerated.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>policy-map WAN-OUT
+ class DATA
+  bandwidth remaining percent 30
+  random-detect dscp-based</code></pre>
+<p><strong>Common mistakes:</strong> enabling WRED in classes full of
+non-TCP traffic, thresholds left at defaults on high-BDP links, and
+mixing class DSCPs so profiles do not reflect real priority.</p>
+<h3
+id="q8-show-a-typical-mqc-configuration-for-a-wan-edge-and-explain-each-step.">Q8:
+Show a typical MQC configuration for a WAN edge and explain each
+step.</h3>
+<p><strong>Answer:</strong> The <strong>Modular QoS CLI (MQC)</strong>
+has three building blocks: <strong>class-map</strong> (what),
+<strong>policy-map</strong> (action) and <strong>service-policy</strong>
+(where and direction).</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>class-map match-any VOICE
+ match dscp ef
+class-map match-any VIDEO
+ match dscp af41 cs4
+class-map match-any CRITICAL
+ match dscp af21
+policy-map WAN-EDGE
+ class VOICE
+  priority percent 10
+ class VIDEO
+  bandwidth remaining percent 30
+ class CRITICAL
+  bandwidth remaining percent 30
+ class class-default
+  fair-queue
+  random-detect dscp-based
+interface GigabitEthernet0/0/1
+ service-policy output WAN-EDGE</code></pre>
+<p><strong>How it works:</strong></p>
+<ul>
+<li>Classes are evaluated in order; the first match wins; unmatched
+traffic falls into <strong>class-default</strong>.</li>
+<li><code>priority percent 10</code> creates the <strong>LLQ</strong>.
+It is implicitly <strong>policed</strong> under congestion to 10% of the
+interface/shaper rate.</li>
+<li><code>bandwidth remaining percent</code> divides what is left after
+priority traffic.</li>
+<li>Policies take effect only during <strong>congestion</strong>;
+counters for queue statistics do not increase on an idle link.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Apply <strong>output</strong> policies for queuing/shaping and
+<strong>input</strong> policies for classification, marking or
+policing.</li>
+<li>On a link faster than the provider's contract, use a <strong>parent
+shaper</strong> with this as the child (see hierarchical QoS).</li>
+<li>Match <strong>IPv6 too</strong>: <code>match dscp</code> handles
+both families.</li>
+<li>Verify with
+<code>show policy-map interface GigabitEthernet0/0/1 output</code> after
+generating test traffic.</li>
+</ul>
+<p><strong>Common mistakes:</strong> applying the policy in the wrong
+direction, a class order that lets a broad ACL steal voice traffic, and
+attaching a queuing policy to an interface whose real bottleneck is a
+downstream circuit.</p>
+<h3 id="q9-what-is-hierarchical-qos-hqos-and-when-do-you-need-it">Q9:
+What is hierarchical QoS (HQoS) and when do you need it?</h3>
+<p><strong>Answer:</strong> <strong>Hierarchical QoS</strong> nests
+policies so that a <strong>parent</strong> policy shapes or polices an
+aggregate rate and a <strong>child</strong> policy schedules classes
+inside it.</p>
+<p><strong>Why it is needed:</strong> a CE often has a <strong>1 Gbps
+Ethernet handoff</strong> while the contracted service is 100 Mbps. The
+interface never sees congestion, so ordinary queuing never engages and
+the provider drops excess traffic indiscriminately, including voice. A
+parent <strong>shaper at 100 Mbps</strong> creates artificial congestion
+on the CE, where the child LLQ/CBWFQ policy makes the drop
+decisions.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>policy-map CHILD
+ class VOICE
+  priority percent 10
+ class class-default
+  fair-queue
+policy-map PARENT-100M
+ class class-default
+  shape average 100000000
+  service-policy CHILD
+interface GigabitEthernet0/0/1
+ service-policy output PARENT-100M</code></pre>
+<p><strong>Other hierarchical uses:</strong></p>
+<ul>
+<li><strong>Per-VLAN or per-subinterface</strong> shaping for multiple
+circuits or tenants on one physical port, as on a PE with many customers
+or a hub with many spokes.</li>
+<li>Three or more levels: port, customer/VLAN, class.</li>
+<li><strong>Overhead accounting</strong>: the provider counts Layer 2
+overhead (Ethernet framing, VLAN tag, sometimes more) so set the shaper
+slightly below the contracted rate.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>The priority percentage is relative to the <strong>parent
+shaper</strong>, not the physical port.</li>
+<li>Burst parameters can let short bursts exceed the shaped rate; for
+strict provider policers, test and tune Bc.</li>
+<li>HQoS support and scale vary by platform (hardware queues limit the
+number of shaped entities).</li>
+</ul>
+<h3 id="q10-how-does-qos-work-over-tunnels-dmvpn-and-sd-wan">Q10: How
+does QoS work over tunnels, DMVPN and SD-WAN?</h3>
+<p><strong>Answer:</strong> Encapsulation hides the original packet from
+the physical interface's classifier, so tunnel QoS needs planning.</p>
+<p><strong>GRE/IPsec behaviour:</strong></p>
+<ul>
+<li>By default the outer header <strong>copies the inner
+ToS/DSCP</strong>, so the underlay can still classify by DSCP.</li>
+<li>When the outer policy must classify on <strong>inner fields</strong>
+(ports, addresses, which IPsec has encrypted) use <strong>QoS
+pre-classify</strong> (<code>qos pre-classify</code> on the tunnel or
+crypto map on Cisco), which makes the router classify before
+encapsulating.</li>
+<li><strong>IPsec anti-replay</strong>: LLQ can reorder packets (voice
+jumps ahead of data), so the receiver may see sequence numbers outside
+the replay window and discard packets. Enlarge the <strong>anti-replay
+window</strong> or avoid reordering heavily.</li>
+<li>Tunnel overhead reduces MTU, so adjust MSS to avoid fragmentation,
+which hurts voice.</li>
+</ul>
+<p><strong>DMVPN:</strong> the hub has one physical link and many spokes
+of different speeds. Without <strong>per-tunnel QoS</strong> the hub
+sends at line rate and overruns slow spokes. Cisco supports per-tunnel
+shaping using <strong>NHRP groups</strong>: the spoke announces a group
+name and the hub maps that group to a service policy
+(<code>nhrp map group NAME service-policy output POLICY</code>).</p>
+<p><strong>SD-WAN:</strong> policy is split between <strong>data
+policy/application-aware routing</strong> (path selection by SLA: loss,
+latency, jitter) and <strong>localised QoS</strong> (forwarding classes
+mapped to queues; queue 0 is the low-latency queue in Cisco SD-WAN, with
+shaping and scheduling per interface). DSCP can be preserved or
+re-marked per policy.</p>
+<p><strong>Underlay carrier:</strong> remember the provider's class
+mapping; if the underlay only honours certain DSCPs, re-mark traffic to
+those on egress.</p>
+<p><strong>Design considerations:</strong> check where markings are
+applied (before or after encryption), test with realistic voice calls,
+and monitor per-tunnel drops.</p>
+<h3
+id="q11-explain-the-mpls-qos-tunnelling-models-uniform-pipe-and-short-pipe.">Q11:
+Explain the MPLS QoS tunnelling models: uniform, pipe and
+short-pipe.</h3>
+<p><strong>Answer:</strong> Providers need to apply their own QoS across
+the core without necessarily altering the customer's DSCP. The three
+<strong>DiffServ tunnelling models</strong> (RFC 3270) define how the
+customer's markings interact with the MPLS <strong>TC</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Ingress PE</th>
+<th>Core</th>
+<th>Egress PE</th>
+<th>Customer DSCP at delivery</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Uniform</strong></td>
+<td>Copies/maps DSCP to TC</td>
+<td>Uses TC; may re-mark</td>
+<td><strong>Copies TC back</strong> to DSCP</td>
+<td>Can be <strong>changed</strong> by the provider</td>
+</tr>
+<tr class="even">
+<td><strong>Pipe</strong></td>
+<td>Provider sets TC independently</td>
+<td>Uses TC</td>
+<td>Queues on <strong>TC</strong>, then discards TC</td>
+<td><strong>Unchanged</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Short-pipe</strong></td>
+<td>Provider sets TC independently</td>
+<td>Uses TC</td>
+<td>Queues on the <strong>customer's DSCP</strong></td>
+<td><strong>Unchanged</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>How to choose:</strong></p>
+<ul>
+<li><strong>Uniform</strong>: when the whole path is one DiffServ domain
+(for example an enterprise-owned MPLS core).</li>
+<li><strong>Pipe</strong>: provider-controlled treatment all the way to
+the CE-facing queue; requires the TC to survive to the egress. Because
+PHP removes the top label, the egress must receive it with
+<strong>explicit null</strong>, or the treatment must be applied based
+on information the egress still has.</li>
+<li><strong>Short-pipe</strong>: the most common service-provider
+choice. With PHP the egress PE only sees the IP header (after the VPN
+label pop), so it naturally schedules by the customer's DSCP towards the
+CE.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (ingress marking):</strong></p>
+<pre><code>policy-map PE-INGRESS
+ class VOICE
+  set mpls experimental imposition 5</code></pre>
+<p>The CLI keyword still says <strong>experimental</strong> although the
+field is now the TC.</p>
+<p><strong>Common mistakes:</strong> assuming customer DSCP survives
+automatically, and forgetting that with only 3 TC bits the provider
+supports at most 8 classes (usually 3-6 are sold).</p>
+<h3
+id="q12-what-network-requirements-do-voice-and-video-impose-and-how-are-they-provisioned">Q12:
+What network requirements do voice and video impose, and how are they
+provisioned?</h3>
+<p><strong>Answer:</strong> Real-time media is sensitive to delay,
+jitter and loss. Common guidelines (ITU-T G.114 and Cisco design
+guides):</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Traffic</th>
+<th>One-way delay</th>
+<th>Jitter</th>
+<th>Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Voice</strong></td>
+<td>Up to 150 ms is the target; above 400 ms is generally unacceptable
+(G.114)</td>
+<td>Up to 30 ms</td>
+<td>Up to 1%</td>
+</tr>
+<tr class="even">
+<td><strong>Interactive video</strong></td>
+<td>Up to 150 ms</td>
+<td>Up to 30 ms</td>
+<td>Up to 1%</td>
+</tr>
+<tr class="odd">
+<td><strong>Streaming video</strong></td>
+<td>Several seconds, buffered</td>
+<td>Not critical</td>
+<td>Low</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bandwidth:</strong></p>
+<ul>
+<li>A <strong>G.711</strong> call at 20 ms packetisation carries 160
+bytes of payload plus 40 bytes of IP/UDP/RTP headers: 200 bytes x 50
+packets per second = <strong>80 kbps</strong> at Layer 3 (more with
+Layer 2 overhead). <strong>G.729</strong> is about <strong>24
+kbps</strong> at Layer 3.</li>
+<li>Voice is <strong>constant rate</strong> and small packets; video is
+<strong>bursty</strong> and uses large packets, so video needs a bigger
+burst allowance.</li>
+</ul>
+<p><strong>Provisioning:</strong></p>
+<ul>
+<li>Put voice in an <strong>LLQ (EF)</strong>, video in its own class
+(AF4x) with guaranteed bandwidth, signalling in a separate small
+class.</li>
+<li>A long-standing rule of thumb is to keep <strong>priority traffic
+under about one third</strong> of link capacity, so data is not starved
+and queuing delay remains small.</li>
+<li>On slow links (below roughly 768 kbps) use <strong>fragmentation and
+interleaving</strong> so large packets do not delay voice; serialization
+of 1500 bytes at 1.544 Mbps is about 7.8 ms.</li>
+<li>Add <strong>call admission control</strong> so extra calls do not
+degrade every call.</li>
+</ul>
+<p><strong>Common mistakes:</strong> counting only payload bandwidth,
+ignoring Layer 2 and tunnel overhead, and putting video into the
+strict-priority queue without sizing, which starves other classes.</p>
+<h3
+id="q13-how-is-qos-applied-in-the-data-centre-pfc-ecn-and-lossless-traffic">Q13:
+How is QoS applied in the data centre: PFC, ECN and lossless
+traffic?</h3>
+<p><strong>Answer:</strong> Data-centre traffic mixes
+<strong>latency-sensitive</strong>, <strong>throughput-heavy</strong>
+and <strong>loss-sensitive</strong> flows. Storage (FCoE) and
+<strong>RoCE</strong> (RDMA over Converged Ethernet) need
+near-<strong>lossless</strong> Ethernet because retransmission is
+costly.</p>
+<p><strong>Data Center Bridging (DCB) tools:</strong></p>
+<ul>
+<li><strong>PFC (Priority Flow Control, 802.1Qbb)</strong>: per-priority
+<strong>pause</strong> frames let a congested receiver stop one traffic
+class without halting the entire link.</li>
+<li><strong>ETS (Enhanced Transmission Selection, 802.1Qaz)</strong>:
+bandwidth allocation between traffic classes.</li>
+<li><strong>DCBX</strong>: negotiates DCB capabilities between
+neighbours.</li>
+<li><strong>ECN (RFC 3168)</strong>: switches mark <strong>CE</strong>
+in the IP header when queues pass a threshold instead of dropping, so
+endpoints slow down. RoCEv2 uses it (DCQCN) to reduce PFC use.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Use <strong>ECN first and PFC as a safety net</strong>: pause
+everywhere can cause <strong>head-of-line blocking</strong>, <strong>PFC
+storms</strong> and in worst cases <strong>deadlock</strong> in
+loops.</li>
+<li>In routed (L3) fabrics, VLAN tags are not present on every hop, so
+<strong>DSCP-based PFC</strong> is preferred over CoS-based.</li>
+<li>Need <strong>buffer headroom</strong> that depends on cable length
+and speed, and consistent configuration end-to-end including NICs.</li>
+<li>Microbursts and incast (many senders to one receiver) are the main
+cause of loss; shallow buffers need tuned thresholds and sometimes
+<strong>WRED/ECN</strong> profiles.</li>
+<li>Enable <strong>PFC watchdog</strong> features where available to
+break stuck pause states.</li>
+</ul>
+<p><strong>Troubleshooting:</strong> check per-queue drops, pause frame
+counters, ECN marked counters, and verify that the same priority is
+lossless on all hops.</p>
+<h3
+id="q14-how-do-you-troubleshoot-qos-with-show-policy-map-interface">Q14:
+How do you troubleshoot QoS with show policy-map interface?</h3>
+<p><strong>Answer:</strong> The key command on Cisco IOS-XE is
+<code>show policy-map interface &lt;interface&gt; [input | output]</code>.
+For each class it displays <strong>matched packets/bytes, offered rate,
+drop rate</strong>, and for queuing classes the queue depth, packets
+discarded (<strong>tail drops</strong>), and WRED random/tail drops. The
+priority class also reports its policing counters.</p>
+<p><strong>Troubleshooting steps:</strong></p>
+<ol type="1">
+<li><strong>Is the policy attached</strong> in the correct direction and
+on the right interface or sub-interface
+(<code>show running-config interface</code>)?</li>
+<li><strong>Is traffic matching the class?</strong> If a class shows
+zero matches while traffic is flowing, check the real DSCP on the wire
+(packet capture), classification order, ACLs, <code>match ip dscp</code>
+versus <code>match dscp</code>, and whether encapsulation hides the
+marking.</li>
+<li><strong>Is there congestion?</strong> Queuing statistics only change
+when queues build. Compare offered rate with the shaper/interface
+rate.</li>
+<li><strong>Where are the drops?</strong> Class drops mean your policy
+is working as designed or under-provisioned;
+<code>show interfaces</code> output drops or hardware queue drops mean
+the bottleneck is elsewhere.</li>
+<li><strong>Priority policing drops</strong>: the LLQ is policed during
+congestion, so voice drops here mean the class is under-sized.</li>
+<li><strong>Parent/child</strong>: check the parent shaper's rate and
+queue counters.</li>
+<li><strong>Remarking</strong>: capture on both sides to see whether
+DSCP is changed along the path.</li>
+</ol>
+<p><strong>Common causes of "QoS not working":</strong></p>
+<ul>
+<li>Marking applied after the congested hop.</li>
+<li>Provider ignoring or re-marking your DSCP.</li>
+<li>Bursts exceeding provider policers (add a shaper).</li>
+<li>Wrong <strong>trust</strong> setting on a switch port so values are
+rewritten to 0.</li>
+<li>Software queues are fine but the hardware <strong>transmit
+ring</strong> is large.</li>
+</ul>
+<h3
+id="q15-how-does-llq-work-and-what-are-the-pitfalls-of-cbwfq-and-strict-priority">Q15:
+How does LLQ work, and what are the pitfalls of CBWFQ and strict
+priority?</h3>
+<p><strong>Answer:</strong> <strong>CBWFQ</strong> guarantees each class
+a <strong>minimum share</strong> of bandwidth. <strong>LLQ</strong> adds
+a <strong>strict-priority queue</strong> for delay-sensitive traffic so
+that voice leaves the interface immediately after the packet being
+serialised.</p>
+<p><strong>How LLQ behaves:</strong></p>
+<ul>
+<li>The priority class is served first, <strong>but is policed</strong>
+to its configured rate whenever the interface is congested, preventing
+starvation of other classes. When there is no congestion, it may exceed
+the rate.</li>
+<li><code>priority percent</code> and <code>priority</code> (kbps)
+express the rate. Newer platforms support <strong>multi-level
+priority</strong> (level 1 and level 2) so that, for example, voice
+precedes video.</li>
+<li><code>bandwidth</code> (absolute or percent) guarantees minimums;
+<code>bandwidth remaining percent</code> divides leftover capacity after
+priority traffic.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Keep the total priority share modest, a common rule is no more than
+around a third of the link.</li>
+<li>A class cannot get what the parent shaper does not provide; priority
+percentages are relative to the parent.</li>
+<li>Do not combine <code>priority</code> with WRED in the same class;
+WRED is for TCP-like traffic.</li>
+<li>Large <code>bandwidth</code> guarantees do not limit a class, since
+unused capacity is shared. If you need a <strong>ceiling</strong>, add a
+shaper or policer.</li>
+</ul>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li>Mixing <code>bandwidth percent</code> and
+<code>bandwidth remaining percent</code> in a single policy, which is
+generally not permitted on the same level.</li>
+<li>Putting unmarked or untrusted traffic into the priority class so
+anyone can steal it.</li>
+<li>Forgetting the Layer 2 overhead in rate calculations.</li>
+<li>Ignoring the <strong>transmit ring</strong> and hardware queue that
+delay the LLQ on slow links.</li>
+</ul>
+<p><strong>Follow-up:</strong> how would you protect the priority queue
+from an attacker sending EF-marked traffic? (Police EF at ingress, and
+re-mark on untrusted ports.)</p>
+<h3
+id="q16-describe-the-main-ipv6-address-types-and-special-prefixes.">Q16:
+Describe the main IPv6 address types and special prefixes.</h3>
+<p><strong>Answer:</strong> IPv6 has <strong>unicast, multicast and
+anycast</strong>. There is <strong>no broadcast</strong>; multicast
+replaces it.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Prefix</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Global unicast (GUA)</strong></td>
+<td>2000::/3</td>
+<td>Internet routable</td>
+</tr>
+<tr class="even">
+<td><strong>Link-local</strong></td>
+<td>fe80::/10 (in practice fe80::/64)</td>
+<td>Required on every interface; used by NDP and routing protocol next
+hops</td>
+</tr>
+<tr class="odd">
+<td><strong>Unique local (ULA)</strong></td>
+<td>fc00::/7, in practice <strong>fd00::/8</strong></td>
+<td>Private addressing with a random 40-bit global ID (RFC 4193)</td>
+</tr>
+<tr class="even">
+<td><strong>Multicast</strong></td>
+<td>ff00::/8</td>
+<td>Includes scope bits (link-local ff02, site, global)</td>
+</tr>
+<tr class="odd">
+<td><strong>Loopback</strong></td>
+<td>::1/128</td>
+<td>Local host</td>
+</tr>
+<tr class="even">
+<td><strong>Unspecified</strong></td>
+<td>::/128</td>
+<td>Source used during DAD</td>
+</tr>
+<tr class="odd">
+<td><strong>Documentation</strong></td>
+<td>2001:db8::/32</td>
+<td>Examples only</td>
+</tr>
+<tr class="even">
+<td><strong>IPv4-mapped</strong></td>
+<td>::ffff:0:0/96</td>
+<td>Representation in dual-stack sockets</td>
+</tr>
+<tr class="odd">
+<td><strong>NAT64 well-known</strong></td>
+<td>64:ff9b::/96</td>
+<td>Translation prefix</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Important multicast addresses:</strong>
+<strong>ff02::1</strong> all nodes, <strong>ff02::2</strong> all
+routers, <strong>ff02::5/6</strong> OSPFv3 routers and DRs,
+<strong>ff02::a</strong> EIGRP, <strong>ff02::1:2</strong> DHCPv6 relay
+agents and servers, and the <strong>solicited-node</strong> multicast
+<strong>ff02::1:ffXX:XXXX</strong> (formed from the last 24 bits of the
+unicast address) used for neighbour discovery.</p>
+<p><strong>Anycast:</strong> same address on multiple nodes, the nearest
+one answers (for example DNS roots, anycast RPs). It is syntactically a
+unicast address.</p>
+<p><strong>Key points:</strong> an interface typically has multiple
+addresses (link-local plus one or more global/ULA), and <strong>source
+address selection</strong> (RFC 6724) decides which one is used.
+Link-local addresses need an <strong>outgoing interface</strong>
+specified when pinging or routing, since fe80:: repeats on every
+link.</p>
+<h3
+id="q17-explain-the-ipv6-address-and-header-structure-and-how-eui-64-and-privacy-addresses-work.">Q17:
+Explain the IPv6 address and header structure, and how EUI-64 and
+privacy addresses work.</h3>
+<p><strong>Answer:</strong> An IPv6 address is <strong>128
+bits</strong>, written as eight groups of 16 bits in hex. Rules: drop
+<strong>leading zeros</strong> in a group, and replace one run of
+all-zero groups with <strong>::</strong> (only once per address).
+Typically the first <strong>64 bits</strong> are the <strong>network
+prefix</strong> and the last <strong>64 bits</strong> the
+<strong>interface identifier (IID)</strong>.</p>
+<p><strong>EUI-64:</strong> the IID can be derived from the MAC by
+inserting <strong>FFFE</strong> in the middle and <strong>flipping the
+U/L bit</strong> (the 7th bit of the first byte). Example: MAC
+00:1A:2B:3C:4D:5E gives IID <strong>021A:2BFF:FE3C:4D5E</strong>. It
+exposes the hardware address, so hosts use <strong>privacy</strong>
+methods:</p>
+<ul>
+<li><strong>Temporary addresses (RFC 4941)</strong>: random IIDs that
+rotate, used for outbound connections.</li>
+<li><strong>Stable opaque IIDs (RFC 7217)</strong>: stable per prefix
+but not derived from the MAC.</li>
+</ul>
+<p><strong>Header structure:</strong> a fixed <strong>40-byte</strong>
+header:</p>
+<ul>
+<li>Version, <strong>Traffic Class</strong> (DSCP + ECN), <strong>Flow
+Label</strong> (20 bits), Payload Length, <strong>Next Header</strong>,
+<strong>Hop Limit</strong>, source and destination (16 bytes each).</li>
+</ul>
+<p>Versus IPv4:</p>
+<ul>
+<li><strong>No header checksum</strong> (relies on L2 and L4), faster
+processing.</li>
+<li><strong>No fragmentation by routers</strong>; only the source
+fragments (using an extension header).</li>
+<li>Options moved into <strong>extension headers</strong>.</li>
+<li>Hop Limit replaces TTL.</li>
+</ul>
+<p><strong>Design considerations:</strong> IPv6 has a minimum link MTU
+of <strong>1280 bytes</strong>, and lower layers must support that. The
+/64 boundary is assumed by SLAAC, so do not use longer prefixes on host
+subnets.</p>
+<h3
+id="q18-how-do-slaac-dhcpv6-and-router-advertisements-work-together">Q18:
+How do SLAAC, DHCPv6 and Router Advertisements work together?</h3>
+<p><strong>Answer:</strong> <strong>Router Advertisements (RA)</strong>
+are the control channel for host configuration. Routers send RAs
+periodically to <strong>ff02::1</strong> (Cisco default max interval is
+200 seconds) and answer <strong>Router Solicitations</strong>.</p>
+<p>An RA carries:</p>
+<ul>
+<li>The <strong>default router</strong> (with router lifetime, 1800
+seconds by default on Cisco).</li>
+<li><strong>Prefix Information Option (PIO)</strong> with the prefix,
+valid/preferred lifetimes (Cisco defaults 30 days and 7 days), the
+<strong>L flag</strong> (on-link) and <strong>A flag</strong>
+(autonomous, allows SLAAC).</li>
+<li><strong>M flag</strong> (managed: use DHCPv6 for addresses) and
+<strong>O flag</strong> (other: use DHCPv6 for options such as
+DNS).</li>
+<li>Optional <strong>RDNSS/DNSSL</strong> (RFC 8106) to deliver DNS
+without DHCPv6.</li>
+<li>MTU and router preference options.</li>
+</ul>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Flags</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>SLAAC</strong></td>
+<td>A=1, M=0, O=0</td>
+<td>Host builds its own address; DNS via RDNSS</td>
+</tr>
+<tr class="even">
+<td><strong>SLAAC + stateless DHCPv6</strong></td>
+<td>A=1, O=1</td>
+<td>Address from SLAAC; DNS from DHCPv6</td>
+</tr>
+<tr class="odd">
+<td><strong>Stateful DHCPv6</strong></td>
+<td>M=1 (and A=0 if no SLAAC)</td>
+<td>Server assigns address and tracks leases</td>
+</tr>
+</tbody>
+</table>
+<p>DHCPv6 uses <strong>UDP 546 (client) and 547 (server/relay)</strong>
+with Solicit/Advertise/Request/Reply, and it supports <strong>prefix
+delegation (IA_PD)</strong>. DHCPv6 does <strong>not</strong> supply the
+default gateway; that always comes from the RA.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>ipv6 unicast-routing
+interface GigabitEthernet0/0
+ ipv6 address 2001:db8:10:1::1/64
+ ipv6 nd other-config-flag</code></pre>
+<p><strong>Common mistakes:</strong> forgetting
+<code>ipv6 unicast-routing</code> (router does not send RAs), expecting
+Android devices to use DHCPv6 (they do not), and rogue RAs from end
+devices.</p>
+<h3
+id="q19-describe-the-neighbor-discovery-protocol-including-nsna-rsra-and-dad.">Q19:
+Describe the Neighbor Discovery Protocol, including NS/NA, RS/RA and
+DAD.</h3>
+<p><strong>Answer:</strong> <strong>NDP</strong> (RFC 4861) replaces
+ARP, ICMP router discovery and redirect, using <strong>ICMPv6</strong>
+messages:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Message</th>
+<th>ICMPv6 type</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Router Solicitation (RS)</strong></td>
+<td>133</td>
+<td>Host asks for RAs</td>
+</tr>
+<tr class="even">
+<td><strong>Router Advertisement (RA)</strong></td>
+<td>134</td>
+<td>Prefixes, default router, flags</td>
+</tr>
+<tr class="odd">
+<td><strong>Neighbor Solicitation (NS)</strong></td>
+<td>135</td>
+<td>Resolve L2 address, DAD, reachability check</td>
+</tr>
+<tr class="even">
+<td><strong>Neighbor Advertisement (NA)</strong></td>
+<td>136</td>
+<td>Reply with the L2 address</td>
+</tr>
+<tr class="odd">
+<td><strong>Redirect</strong></td>
+<td>137</td>
+<td>Better first hop</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Address resolution:</strong> the host sends an NS to the
+<strong>solicited-node multicast</strong> address of the target,
+carrying its own source link-layer address option. The target replies
+with a unicast NA. The result is stored in the <strong>neighbor
+cache</strong>.</p>
+<p><strong>Neighbor cache states:</strong> <strong>INCOMPLETE,
+REACHABLE, STALE, DELAY, PROBE</strong>. After a period without
+confirmation (base reachable time of about 30 seconds), the entry goes
+STALE and is re-verified when used, a process called <strong>Neighbor
+Unreachability Detection (NUD)</strong>.</p>
+<p><strong>Duplicate Address Detection (DAD):</strong> before using any
+unicast address, a host sends an NS with the <strong>unspecified source
+(::)</strong> to the solicited-node address of the tentative address. If
+any NA arrives, the address is a duplicate and is not used.</p>
+<p><strong>Security note:</strong> NDP messages must have <strong>hop
+limit 255</strong>, proving they came from the local link. Routers drop
+NDP packets with lower values.</p>
+<p><strong>Verification (Cisco IOS-XE):</strong>
+<code>show ipv6 neighbors</code>,
+<code>show ipv6 interface GigabitEthernet0/0</code>. Entries stuck in
+INCOMPLETE indicate no NA is returned.</p>
+<h3
+id="q20-what-are-ipv6-extension-headers-and-why-do-they-matter-operationally">Q20:
+What are IPv6 extension headers and why do they matter
+operationally?</h3>
+<p><strong>Answer:</strong> The base header has a <strong>Next
+Header</strong> field. Optional information is carried in
+<strong>extension headers</strong> chained between the base header and
+the upper-layer header.</p>
+<p>Common values:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Next Header</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td><strong>Hop-by-Hop Options</strong></td>
+</tr>
+<tr class="even">
+<td>43</td>
+<td><strong>Routing</strong> header</td>
+</tr>
+<tr class="odd">
+<td>44</td>
+<td><strong>Fragment</strong> header</td>
+</tr>
+<tr class="even">
+<td>50 / 51</td>
+<td>ESP / AH (IPsec)</td>
+</tr>
+<tr class="odd">
+<td>60</td>
+<td><strong>Destination Options</strong></td>
+</tr>
+<tr class="even">
+<td>58</td>
+<td>ICMPv6</td>
+</tr>
+<tr class="odd">
+<td>6 / 17</td>
+<td>TCP / UDP</td>
+</tr>
+<tr class="even">
+<td>59</td>
+<td>No next header</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Operational points:</strong></p>
+<ul>
+<li>Only <strong>end hosts</strong> process most extension headers;
+routers normally look only at the base header. The exception is
+<strong>Hop-by-Hop</strong>, which every router may have to inspect, so
+it is often handled in the slow path and dropped or rate-limited by
+operators.</li>
+<li><strong>Fragmentation</strong> is done only by the source with the
+Fragment header. Firewalls and ACLs must reassemble or track fragments;
+<strong>RFC 7112</strong> requires the first fragment to contain the
+entire header chain including the upper-layer header, so devices can
+filter.</li>
+<li>The <strong>Type 0 Routing header (RH0)</strong> was deprecated (RFC
+5095) because of amplification attacks. <strong>Segment Routing
+Header</strong> (routing type 4) is used for SRv6.</li>
+<li>Long header chains can hide Layer 4 information from hardware,
+defeating ACLs and <strong>RA Guard</strong>.</li>
+</ul>
+<p><strong>Security guidance:</strong> drop unneeded extension headers
+and unknown types at the edge, rate-limit hop-by-hop, and test that
+firewalls handle fragments.</p>
+<p><strong>Troubleshooting:</strong> if traffic with extension headers
+(for example fragments) is dropped by middleboxes, TCP or DNS may fail
+only for large responses.</p>
+<h3
+id="q21-how-do-you-design-an-ipv6-addressing-plan-48-56-64-and-ula">Q21:
+How do you design an IPv6 addressing plan: /48, /56, /64 and ULA?</h3>
+<p><strong>Answer:</strong> IPv6 space is abundant, so plan for
+<strong>clarity and summarisation</strong>, not conservation.</p>
+<p><strong>Typical hierarchy:</strong></p>
+<ul>
+<li>ISPs/LIRs receive at least a <strong>/32</strong> from a
+registry.</li>
+<li><strong>End sites</strong> commonly receive a <strong>/48</strong>
+(65,536 /64 subnets); home or small sites often receive a
+<strong>/56</strong> (256 subnets).</li>
+<li>Every LAN gets a <strong>/64</strong>, because SLAAC and many
+features require it.</li>
+<li><strong>Point-to-point links</strong>: <strong>/127</strong> (RFC
+6164) is recommended on routed links; alternatively reserve a /64 per
+link but configure /127 to reduce ND exhaustion and ping-pong
+issues.</li>
+<li><strong>Loopbacks</strong>: /128.</li>
+</ul>
+<p><strong>Practical plan for a /48:</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>Bits</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>48-52 (one nibble)</td>
+<td>Site, function or region (16 groups)</td>
+</tr>
+<tr class="even">
+<td>52-64</td>
+<td>VLAN or subnet ID, for example VLAN 120 as ...:0120::/64</td>
+</tr>
+</tbody>
+</table>
+<p>Align boundaries on <strong>nibbles</strong> (multiples of 4 bits)
+for readability and easy reverse DNS delegation, and reserve growth room
+in each block.</p>
+<p><strong>ULA (fd00::/8):</strong> randomly generated /48 (use a proper
+random 40-bit global ID, not fd00::/48). Good for internal-only systems
+and as a stable internal addressing layer. They are <strong>not a
+substitute</strong> for global addressing for hosts that need Internet
+access, and using NAT66 is discouraged.</p>
+<p><strong>Provider-independent vs provider-assigned:</strong> PA space
+changes if you switch ISPs; <strong>PI</strong> space (for example a /48
+from the RIR) stays with you and allows multihoming with BGP.</p>
+<p><strong>Common mistakes:</strong> using prefixes longer than /64 on
+host VLANs, for example /120 (breaks SLAAC and other features),
+allocating contiguous blocks too tightly, and failing to document a
+consistent scheme across sites and DCs.</p>
+<h3
+id="q22-what-are-the-main-ipv6-first-hop-security-threats-and-mitigations-including-ra-guard">Q22:
+What are the main IPv6 first-hop security threats and mitigations,
+including RA Guard?</h3>
+<p><strong>Answer:</strong> NDP is <strong>unauthenticated by
+default</strong>, so the first hop is exposed to attacks similar to IPv4
+ARP/DHCP abuse, and more.</p>
+<p><strong>Threats:</strong></p>
+<ul>
+<li><strong>Rogue RA</strong>: a host (or a Windows machine with
+Internet Connection Sharing) advertises itself as a router, enabling
+man-in-the-middle or denial of service.</li>
+<li><strong>Neighbor cache poisoning / NA spoofing</strong>: forged NAs
+redirect traffic.</li>
+<li><strong>ND cache exhaustion</strong>: scanning a /64 forces a router
+to create thousands of INCOMPLETE entries.</li>
+<li><strong>DAD denial of service</strong>: an attacker answers every
+DAD probe so hosts cannot configure addresses.</li>
+<li><strong>Rogue DHCPv6 servers</strong> and unauthorised prefix
+delegation.</li>
+</ul>
+<p><strong>Mitigations:</strong></p>
+<ul>
+<li><strong>RA Guard (RFC 6105)</strong> on access switch ports: blocks
+RAs from non-router ports.</li>
+<li><strong>DHCPv6 Guard</strong> and <strong>ND inspection</strong> /
+<strong>IPv6 Source Guard</strong> based on a <strong>binding
+table</strong> built by snooping.</li>
+<li><strong>ND cache limits</strong> and rate limiting on routers; do
+not leave huge empty /64s with unbounded ND.</li>
+<li><strong>SEND</strong> (cryptographic) exists but is rarely
+deployed.</li>
+<li>Layer 2 controls such as <strong>private VLANs</strong> and port
+ACLs.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (switch):</strong></p>
+<pre><code>ipv6 nd raguard policy HOST-POLICY
+ device-role host
+interface GigabitEthernet1/0/5
+ ipv6 nd raguard attach-policy HOST-POLICY</code></pre>
+<p><strong>Evasion:</strong> attackers use <strong>fragmentation and
+extension headers</strong> to hide the ICMPv6 type from simple filters
+(see RFC 6980 and RFC 7113). Deploy platforms that parse the full header
+chain and drop fragmented NDP.</p>
+<p><strong>Operations:</strong> run guard features on all access ports,
+define trusted router ports, and test with a rogue-RA tool before
+production.</p>
+<h3
+id="q23-explain-ipv6-transition-mechanisms-dual-stack-tunnelling-nat64-and-dns64.">Q23:
+Explain IPv6 transition mechanisms: dual stack, tunnelling, NAT64 and
+DNS64.</h3>
+<p><strong>Answer:</strong> Three families of mechanisms exist.</p>
+<p><strong>1. Dual stack:</strong> hosts and routers run IPv4 and IPv6
+in parallel. It is the <strong>preferred</strong> approach. Clients use
+<strong>Happy Eyeballs (RFC 8305)</strong> to race both families and
+fall back quickly. Costs: two policies, two routing tables and double
+the troubleshooting.</p>
+<p><strong>2. Tunnelling:</strong> carries one protocol inside another
+when part of the path lacks support.</p>
+<ul>
+<li><strong>6in4/GRE/6rd</strong> (IPv6 over IPv4), and
+<strong>DS-Lite/MAP</strong> (IPv4 over IPv6) for carriers.</li>
+<li><strong>6to4, ISATAP and Teredo</strong> are deprecated or
+obsolete.</li>
+<li><strong>6PE/6VPE</strong>: IPv6 across an IPv4-only MPLS core, using
+MP-BGP to exchange IPv6 prefixes with labels (6VPE adds VRFs).</li>
+</ul>
+<p><strong>3. Translation:</strong></p>
+<ul>
+<li><strong>NAT64</strong> (RFC 6146) translates IPv6 clients to IPv4
+servers, normally with the <strong>well-known prefix
+64:ff9b::/96</strong>.</li>
+<li><strong>DNS64</strong> (RFC 6147) synthesises <strong>AAAA</strong>
+records from A records by embedding the IPv4 address inside the NAT64
+prefix, so IPv6-only clients reach IPv4-only servers transparently.</li>
+<li><strong>464XLAT</strong>: a client-side translator (CLAT) for apps
+that use IPv4 literals plus provider NAT64 (PLAT), common in mobile
+networks.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>IPv6-only access with NAT64/DNS64 shrinks operational overhead and
+works for most traffic, but it <strong>breaks hard-coded IPv4
+literals</strong> and breaks with DNSSEC-validating clients (they cannot
+validate synthesised answers, unless the resolver is on the host).</li>
+<li>Dual-stack first for servers and edge services, then retire IPv4
+internally over time.</li>
+<li>Never rely on tunnelling mechanisms that are difficult to monitor;
+keep security policies equivalent for both families.</li>
+</ul>
+<h3
+id="q24-why-do-ipv6-mtu-and-pmtud-matter-and-which-icmpv6-messages-must-not-be-blocked">Q24:
+Why do IPv6 MTU and PMTUD matter, and which ICMPv6 messages must not be
+blocked?</h3>
+<p><strong>Answer:</strong> In IPv6 <strong>routers never
+fragment</strong>. If a packet exceeds the next link's MTU, the router
+drops it and returns <strong>ICMPv6 Packet Too Big (type 2)</strong>,
+and the sender reduces its <strong>path MTU</strong> (PMTUD, RFC 8201).
+The minimum link MTU is <strong>1280 bytes</strong>. If an ACL or
+firewall blocks type 2, large packets disappear silently: small packets
+(ping, TCP handshake) work but larger transfers hang, a classic
+<strong>PMTUD black hole</strong>.</p>
+<p><strong>ICMPv6 that must be permitted (RFC 4890):</strong></p>
+<ul>
+<li><strong>Type 1</strong> Destination Unreachable, <strong>Type
+2</strong> Packet Too Big, <strong>Type 3</strong> Time Exceeded,
+<strong>Type 4</strong> Parameter Problem.</li>
+<li><strong>NDP</strong>: types 133-137 on the local link (hop limit
+255).</li>
+<li><strong>MLD</strong> types 130-132 and 143 for multicast, which NDP
+depends on (solicited-node groups).</li>
+<li>Echo request/reply (128/129) as policy allows, at least for
+diagnostics.</li>
+</ul>
+<div class="accuracy">
+<p>Do not copy the IPv4 habit of dropping "all ICMP". In IPv6 ICMPv6 is
+part of the control plane (address resolution, PMTUD, RA). Filter by
+type and scope, not wholesale.</p>
+</div>
+<p><strong>Tunnels and overlays:</strong> each encapsulation reduces MTU
+(for example an IPv6-in-IPv4 tunnel typically 1480). Use <strong>MSS
+clamping</strong> (<code>ipv6 tcp adjust-mss</code> on Cisco IOS-XE
+interfaces) and consistent MTUs. <strong>UDP applications</strong> such
+as DNS also avoid fragmentation: many resolvers advertise an EDNS buffer
+of 1232 bytes for this reason.</p>
+<p><strong>Troubleshooting:</strong> ping with increasing sizes
+(<code>ping ipv6 ... size 1400</code>), check for Packet Too Big
+messages in a capture, and verify that firewalls and load balancers pass
+ICMPv6 type 2.</p>
+<p><strong>Common mistakes:</strong> fragmenting at the source with no
+handling by firewalls and assuming IPv4-style DF-bit behaviour.</p>
+<h3
+id="q25-compare-ipv6-routing-protocols-ospfv3-mp-bgp-and-is-is.">Q25:
+Compare IPv6 routing protocols: OSPFv3, MP-BGP and IS-IS.</h3>
+<p><strong>Answer:</strong> Each major protocol has an IPv6
+implementation.</p>
+<p><strong>OSPFv3 (RFC 5340):</strong></p>
+<ul>
+<li>Runs <strong>per link</strong> rather than per subnet; adjacencies
+use <strong>link-local</strong> addresses. The router-ID remains a
+32-bit value, so IPv6-only routers still need one configured.</li>
+<li>Uses multicast <strong>ff02::5</strong> (all OSPF routers) and
+<strong>ff02::6</strong> (DRs).</li>
+<li>New LSAs: <strong>Link LSA (type 8)</strong> and
+<strong>Intra-Area-Prefix LSA (type 9)</strong>; prefixes are separated
+from topology LSAs.</li>
+<li>Authentication through IPsec or the <strong>authentication
+trailer</strong> (RFC 7166). <strong>Address families (RFC
+5838)</strong> allow OSPFv3 to carry IPv4 too.</li>
+</ul>
+<p><strong>MP-BGP:</strong> uses <strong>AFI 2</strong> (IPv6 unicast).
+The next hop can be a global address plus a link-local one for directly
+connected peers. A BGP router-ID is still IPv4-formatted and must be set
+explicitly on IPv6-only devices.</p>
+<p><strong>IS-IS:</strong> IPv6 support adds <strong>TLV 236</strong>
+(IPv6 reachability) and <strong>TLV 232</strong> (IPv6 interface
+address) with NLPID 0x8E. It runs either <strong>single
+topology</strong> (IPv4 and IPv6 share one SPF and must have identical
+adjacency topology) or <strong>multi-topology</strong> (separate SPFs,
+allowing different topologies).</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router ospfv3 1
+ router-id 1.1.1.1
+ address-family ipv6 unicast
+interface GigabitEthernet0/0
+ ospfv3 1 ipv6 area 0</code></pre>
+<pre><code>router bgp 65001
+ bgp router-id 1.1.1.1
+ neighbor 2001:db8:ffff::2 remote-as 65002
+ address-family ipv6 unicast
+  neighbor 2001:db8:ffff::2 activate
+  network 2001:db8:10::/48</code></pre>
+<p><strong>Design considerations:</strong> use <strong>/127</strong> on
+links, summarise at region boundaries, and for static routes via
+link-local next hops specify the outgoing interface. Prefer the protocol
+you already operate (OSPFv3 or IS-IS) for the IGP and BGP for external
+routing.</p>
+<h3 id="q26-how-do-you-troubleshoot-ipv6-connectivity-problems">Q26: How
+do you troubleshoot IPv6 connectivity problems?</h3>
+<p><strong>Answer:</strong> Work through <strong>host, first hop,
+routing, path, and application</strong> layers.</p>
+<p><strong>Troubleshooting steps:</strong></p>
+<ol type="1">
+<li><strong>Host</strong>: does it have a link-local, a global address
+and a default route? Was the address marked duplicate (DAD failure) or
+deprecated? Is the <strong>RA</strong> reaching the host (is
+<code>ipv6 unicast-routing</code> enabled, is <strong>RA Guard</strong>
+dropping it)?</li>
+<li><strong>Neighbour resolution</strong>:
+<code>show ipv6 neighbors</code> on the router; INCOMPLETE entries mean
+NS got no NA. Check VLAN, MLD snooping and any ACL blocking ND.</li>
+<li><strong>Routing</strong>: <code>show ipv6 route</code>,
+<code>show ipv6 ospf neighbor</code> (or
+<code>show ospfv3 neighbor</code>), BGP summary for the IPv6 family.
+Missing routes often mean the neighbour is not activated in the IPv6
+address family.</li>
+<li><strong>Path</strong>: <code>ping ipv6</code> and
+<code>traceroute ipv6</code>. Pinging link-local requires specifying the
+<strong>interface</strong>.</li>
+<li><strong>MTU</strong>: look for PMTUD black holes (small pings work,
+large transfers hang).</li>
+<li><strong>DNS/application</strong>: broken AAAA records or unreachable
+IPv6 can cause slow app startup before <strong>Happy Eyeballs</strong>
+falls back.</li>
+</ol>
+<p><strong>Pitfalls to remember:</strong></p>
+<div class="accuracy">
+<p>On Cisco IOS an IPv6 access list has implicit entries permitting
+<strong>neighbor discovery</strong> (nd-ns and nd-na) before the final
+implicit deny. If you add an explicit <code>deny ipv6 any any</code> at
+the end, you also block ND and the interface stops resolving neighbours.
+Permit ND explicitly first.</p>
+</div>
+<ul>
+<li>Firewall policy often exists for IPv4 but not for IPv6 (or the
+reverse), so rules must match.</li>
+<li>Asymmetric routing and <strong>source address selection</strong>
+(RFC 6724) may choose a temporary or ULA source that the destination
+cannot return to.</li>
+<li>A different interface address after privacy rotation can confuse
+logs and ACLs.</li>
+</ul>
+<p><strong>Follow-up:</strong> compare with the IPv4 workflow; the main
+differences are NDP instead of ARP, RA-driven configuration, and ICMPv6
+dependence.</p>
+<h3
+id="q27-design-an-enterprise-wan-over-a-provider-mpls-l3vpn-with-voice-video-and-shared-services.">Q27:
+Design an enterprise WAN over a provider MPLS L3VPN with voice, video
+and shared services.</h3>
+<p><strong>Scenario:</strong> An enterprise has 200 branches, two data
+centres and a headquarters. It buys an MPLS L3VPN from a carrier and
+also has Internet circuits. It needs segmentation (corporate, guest,
+payment), voice and video, access to shared services, and fast
+failover.</p>
+<p><strong>Answer:</strong> Design in layers.</p>
+<p><strong>Architecture perspective:</strong></p>
+<ul>
+<li><strong>Segmentation</strong>: three VRFs (CORP, PAYMENT, GUEST).
+The carrier provides one VPN per segment or VRF-lite/sub-interface
+handoff per VRF; PAYMENT is isolated with separate RTs.</li>
+<li><strong>PE-CE routing</strong>: <strong>eBGP</strong> with a unique
+private ASN per site (or the same ASN per region with
+<strong>as-override</strong> at the PE). Branch CEs advertise their
+LANs; DC CEs advertise aggregates and a default route if centralised
+Internet is used.</li>
+<li><strong>Shared services</strong>: an <strong>extranet</strong> with
+an RT exported by the services VRF and imported by CORP. Overlapping
+prefixes avoided; firewall between segments.</li>
+<li><strong>Resilience</strong>: dual DC attachments with different
+local preference by BGP community or <strong>MED</strong>;
+<strong>BFD</strong> for subsecond failure detection; backup branch path
+via <strong>DMVPN/IPsec over Internet</strong> with higher
+administrative cost.</li>
+</ul>
+<p><strong>QoS design:</strong></p>
+<ul>
+<li>Agree a class model with the carrier (for example 4 to 6 classes:
+voice, video, critical data, default). Verify the DSCP-to-carrier-class
+mapping and the <strong>MPLS model</strong> (usually short-pipe).</li>
+<li>On each CE, apply <strong>hierarchical QoS</strong>: parent shaper
+at the contracted rate, child LLQ for voice (EF), bandwidth for video
+(AF41) and critical applications, WRED in default.</li>
+<li>Mark at the access trust boundary, re-mark on the CE for the carrier
+classes.</li>
+<li>Police priority traffic and size it to roughly one third of access
+bandwidth.</li>
+</ul>
+<p><strong>Common mistakes:</strong> same ASN loops without as-override,
+using the carrier's best-effort class for video, MTU ignored for IPsec
+backup paths, and no SLA monitoring.</p>
+<p><strong>Follow-up questions:</strong> how would you add IPv6, and how
+would you validate the carrier's SLA?</p>
+<h3
+id="q28-plan-an-enterprise-ipv6-migration-with-dual-stack-security-and-an-mpls-core.">Q28:
+Plan an enterprise IPv6 migration with dual stack, security and an MPLS
+core.</h3>
+<p><strong>Scenario:</strong> A company with campuses, data centres, a
+cloud presence and an MPLS WAN wants IPv6 within 18 months, with no
+disruption and the same security posture as IPv4.</p>
+<p><strong>Answer:</strong> Run it as a phased programme.</p>
+<p><strong>Phase 1: assess and design</strong></p>
+<ul>
+<li>Inventory hardware, OS, applications and security tools for IPv6
+support; identify those that fail.</li>
+<li>Obtain address space (a /48 per site cluster or PI /48 plus a ULA
+/48 for internal-only systems). Build a <strong>hierarchical
+plan</strong>: nibble-aligned regions, /64 per VLAN, /127 on
+point-to-point links, /128 loopbacks.</li>
+<li>Define policy for <strong>SLAAC vs DHCPv6</strong>, and DNS (AAAA,
+reverse zones).</li>
+</ul>
+<p><strong>Phase 2: core and edge</strong></p>
+<ul>
+<li>Enable <strong>dual stack</strong> in the IGP (OSPFv3 address
+families or IS-IS multi-topology) and BGP IPv6 address families.</li>
+<li>If the WAN is a provider L3VPN, ask for dual-stack handoffs or
+VPNv6; inside your own MPLS core use <strong>6PE/6VPE</strong> or
+SR-MPLS so IPv6 works without upgrading P routers.</li>
+<li>Internet edge: IPv6 BGP with a PI prefix, firewall and DDoS
+controls.</li>
+</ul>
+<p><strong>Phase 3: access and services</strong></p>
+<ul>
+<li>Dual stack the data centre and public-facing services first
+(internet-facing, easiest benefit), then campus/Wi-Fi.</li>
+<li>Apply <strong>first-hop security</strong> (RA Guard, DHCPv6 Guard,
+ND inspection, ND cache limits).</li>
+<li>Use <strong>NAT64/DNS64</strong> for IPv6-only segments (for example
+guest or IoT) if IPv4 is to be removed.</li>
+</ul>
+<p><strong>Phase 4: operations</strong></p>
+<ul>
+<li>Match firewall rules, IPS signatures, logging, monitoring and IPAM
+for IPv6.</li>
+<li>Test <strong>PMTUD</strong> and ICMPv6 policy end to end.</li>
+<li>Measure traffic share per family; retire IPv4 where it is no longer
+needed.</li>
+</ul>
+<p><strong>Common mistakes:</strong> treating IPv6 as an afterthought
+for security (shadow IPv6 on hosts), blocking all ICMPv6, subnetting
+smaller than /64, and no training for NOC staff.</p>
+<p><strong>Follow-up questions:</strong> how do you validate that IPv6
+policy matches IPv4? What would you do about applications with
+hard-coded IPv4 addresses?</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

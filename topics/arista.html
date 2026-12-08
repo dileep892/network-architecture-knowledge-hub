@@ -1,0 +1,1672 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Arista EOS &amp; CloudVision Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="EOS, MLAG, BGP/EVPN-VXLAN leaf-spine, eAPI/AVD automation, telemetry and CloudVision."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/arista.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/arista">Open the interactive version</a> · <a href="../">Home</a></p><h1>Arista EOS &amp; CloudVision</h1><p>EOS, MLAG, BGP/EVPN-VXLAN leaf-spine, eAPI/AVD automation, telemetry and CloudVision.</p>
+<h3
+id="q1-what-is-arista-eos-and-what-makes-its-architecture-different-from-a-traditional-network-operating-system">Q1:
+What is Arista EOS and what makes its architecture different from a
+traditional network operating system?</h3>
+<p><strong>Answer:</strong> <strong>Arista EOS (Extensible Operating
+System)</strong> is the network operating system that runs on Arista
+switches. It is built on top of a standard <strong>Linux</strong>
+kernel, so standard Linux tooling, processes and a real shell are
+available on the box.</p>
+<p>Key architectural ideas: - <strong>Sysdb</strong>: a central,
+in-memory, state-oriented database. Every feature stores its
+configuration and operational state there. - <strong>Agents
+(processes)</strong>: each protocol or feature (for example the BGP,
+spanning tree or LACP agents) is a separate Linux process that reads and
+writes state through Sysdb instead of calling other agents directly. -
+<strong>Fault isolation</strong>: because agents are independent
+processes, one agent can crash and restart without taking down the whole
+switch, and the rest of the state stays in Sysdb. - <strong>Single
+binary image</strong>: one EOS image per release (a
+<strong>SWI</strong>, with variants such as 32-bit and 64-bit builds)
+runs across Arista's hardware families, so feature behaviour and the CLI
+are consistent between a small leaf and a large modular chassis. -
+<strong>Extensibility</strong>: <strong>bash</strong>,
+<strong>Python</strong>, <strong>eAPI</strong>, the <strong>EOS
+SDK</strong> and event handlers all sit on the same state model.</p>
+<p>The design contrasts with monolithic images where one process owns
+many features and state is passed through private interfaces. A
+state-oriented model makes streaming telemetry natural, because anything
+in Sysdb can be observed and exported.</p>
+<div class="accuracy">
+<p>EOS is not a "custom Linux fork with a Cisco-like CLI bolted on". The
+CLI is one client of Sysdb, the same as eAPI or a streaming agent.</p>
+</div>
+<p><strong>Common mistakes:</strong> assuming that dropping to bash is
+the normal way to configure the switch. Bash is for troubleshooting and
+tooling; configuration belongs in the EOS CLI or APIs.</p>
+<h3
+id="q2-what-are-the-main-ways-to-extend-and-automate-an-eos-switch">Q2:
+What are the main ways to extend and automate an EOS switch?</h3>
+<p><strong>Answer:</strong> EOS offers several extensibility layers,
+from simple to deep.</p>
+<ul>
+<li><strong>CLI scripting and aliases</strong>: command aliases and
+simple scripts for repeated tasks.</li>
+<li><strong>bash</strong>: the <code>bash</code> command opens a Linux
+shell, where you can run standard tools, cron-like jobs or your own
+scripts.</li>
+<li><strong>Python on-box</strong>: Python is available on the switch,
+and scripts can call the local <strong>eAPI</strong>.</li>
+<li><strong>eAPI</strong>: a <strong>JSON-RPC</strong> interface over
+HTTP(S) that runs CLI commands and returns structured JSON. It is the
+most common automation path off-box.</li>
+<li><strong>Event handler</strong> (<code>event-handler</code>): runs a
+configured action when a trigger occurs, such as a log message, an
+interface state change or a timer. Good for small self-healing or
+notification tasks.</li>
+<li><strong>EOS SDK</strong>: a C++/Python/Go style API that lets you
+write a native agent that subscribes to Sysdb state and reacts to
+changes. It is the right tool when you need event-driven, low-latency
+logic.</li>
+<li><strong>Streaming telemetry</strong>:
+<strong>gNMI/OpenConfig</strong> and the <strong>TerminAttr</strong>
+agent export state off the box.</li>
+<li><strong>Third-party packages</strong>: <strong>extensions</strong>
+(<code>.swix</code> files) can add software to the switch.</li>
+</ul>
+<p>Choose the lightest option that solves the problem. A scheduled
+report belongs off-box with eAPI, a "bounce this port when X is logged"
+job fits an event handler, and a custom protocol agent needs the
+SDK.</p>
+<p><strong>Common mistakes:</strong> putting heavy business logic on the
+switch, which makes it hard to version, test and audit.</p>
+<h3
+id="q3-how-does-the-eos-cli-differ-from-cisco-ios-in-everyday-use">Q3:
+How does the EOS CLI differ from Cisco IOS in everyday use?</h3>
+<p><strong>Answer:</strong> The EOS CLI is deliberately familiar to
+anyone who has used IOS, but several habits differ.</p>
+<ul>
+<li><strong>Configuration sessions</strong>:
+<code>configure session NAME</code> opens a private, uncommitted
+candidate configuration. You can review it with
+<code>show session-config diffs</code> and apply it with
+<code>commit</code>, or throw it away with <code>abort</code>.</li>
+<li><strong>Commit timer</strong>: <code>commit timer 00:10:00</code>
+applies the session but automatically rolls back unless you confirm,
+which protects against locking yourself out.</li>
+<li><strong>Diffs</strong>: <code>show running-config diffs</code>
+compares the running configuration with the startup configuration. In a
+session, <code>show active</code> shows the current session
+content.</li>
+<li><strong>Structured output</strong>: appending <code>| json</code> to
+many show commands gives machine-readable output.</li>
+<li><strong>Filters</strong>: <code>| grep</code>,
+<code>| include</code>, <code>| section</code>, <code>| begin</code> and
+<code>| nz</code> (non-zero) work on output; <code>grep</code> is a real
+Linux grep.</li>
+<li><strong>Linux access</strong>: <code>bash</code> drops to a shell,
+and the file system is standard Linux (flash is mounted as a
+directory).</li>
+<li><strong>Diagnostics</strong>: <code>show tech-support</code>
+collects a large bundle for support cases.</li>
+<li><strong>Default behaviour</strong>: interfaces are routed or
+switched depending on <code>switchport</code> or
+<code>no switchport</code>; many ports are <code>no shutdown</code> by
+default on a clean config.</li>
+</ul>
+<p><strong>Cisco IOS equivalent:</strong> IOS has
+<code>configure replace</code> and <code>archive</code> rollback, but
+the session model in EOS is built in and applies per-user.</p>
+<p><strong>Common mistakes:</strong> editing the running config directly
+on a production device when a session with a commit timer would have
+given a safety net.</p>
+<h3
+id="q4-show-an-example-of-using-configuration-sessions-with-a-commit-timer-and-why-use-them">Q4:
+Show an example of using configuration sessions with a commit timer, and
+why use them?</h3>
+<p><strong>Answer:</strong> A <strong>configuration session</strong> is
+a staging area. Changes are not active until you commit, and several
+people can have separate sessions at once. With a <strong>commit
+timer</strong> the change reverts on its own if you do not confirm it,
+which is the EOS answer to "reload in 10" on IOS.</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>switch# configure session MGMT-CHANGE
+switch(config-s-MGMT-CHANGE)# interface Ethernet10
+switch(config-s-MGMT-CHANGE-if-Et10)# description uplink-to-spine2
+switch(config-s-MGMT-CHANGE-if-Et10)# exit
+switch(config-s-MGMT-CHANGE)# show session-config diffs
+switch(config-s-MGMT-CHANGE)# commit timer 00:05:00</code></pre>
+<p>After the commit the change is live. If you can still reach the
+switch and the result is correct, confirm it from the session with
+<code>commit</code> (check your EOS version's help for the exact confirm
+syntax); if not, the timer expires and the previous state returns.</p>
+<p>Why use sessions: - <strong>Safety</strong>: remote-access mistakes
+self-heal. - <strong>Review</strong>: you can read the diff before it
+takes effect. - <strong>Atomicity</strong>: the session applies as one
+unit rather than line by line. - <strong>Automation</strong>: tools such
+as the Ansible <code>arista.eos</code> collection and eAPI can push a
+session and use the timer as a guard.</p>
+<p><code>abort</code> discards a session, and
+<code>show configuration sessions</code> lists the existing ones.</p>
+<p><strong>Common mistakes:</strong> setting a timer that is too short
+for the change to converge, for example a routing change that needs BGP
+to re-establish, so the rollback fires before you can verify.</p>
+<h3
+id="q5-which-arista-platform-families-should-an-engineer-know-and-how-are-they-positioned">Q5:
+Which Arista platform families should an engineer know, and how are they
+positioned?</h3>
+<p><strong>Answer:</strong> At a concept level, Arista hardware falls
+into a few families. Always check current datasheets for port speeds,
+buffers and table sizes, as these change with each generation.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Family</th>
+<th>Typical role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>7000 series fixed-form-factor</strong> such as 7050, 7060,
+7280</td>
+<td>Top-of-rack <strong>leaf</strong>, border leaf, and in smaller
+fabrics also spine. The 7280 class is known for deeper buffers and
+larger routing tables, so it is common at the edge and in WAN or peering
+roles.</td>
+</tr>
+<tr class="even">
+<td><strong>7500 and 7800 series modular</strong></td>
+<td>Large <strong>spine</strong> or core chassis with many high-speed
+line cards and fabric modules. The 7800 series is the newer generation
+of the modular line.</td>
+</tr>
+<tr class="odd">
+<td><strong>Campus families</strong></td>
+<td>Access and aggregation switching running EOS, with Arista's Wi-Fi
+access points managed alongside them (check current documentation for
+the management model).</td>
+</tr>
+</tbody>
+</table>
+<p>Why it matters in design: - <strong>Same EOS everywhere</strong>: one
+image and CLI model across families reduces the operational tax of
+mixing roles. - <strong>Buffers</strong>: shallow-buffer platforms suit
+east-west data centre traffic, while deep-buffer platforms help with
+speed mismatches, incast and WAN edges. - <strong>Silicon</strong>:
+differences in forwarding silicon affect features (for example, certain
+EVPN or VXLAN routing capabilities), so verify feature support per
+platform in the release notes.</p>
+<div class="accuracy">
+<p>"Same image" does not mean "same feature set on every box". EOS is
+one binary, but each hardware platform enables only what its ASIC
+supports.</p>
+</div>
+<p><strong>Common mistakes:</strong> choosing a spine chassis for a
+small fabric because it is "bigger", or selecting a leaf without
+checking its VXLAN routing support.</p>
+<h3
+id="q6-what-does-show-tech-support-collect-and-what-other-eos-tools-help-in-diagnostics">Q6:
+What does <code>show tech-support</code> collect, and what other EOS
+tools help in diagnostics?</h3>
+<p><strong>Answer:</strong> <code>show tech-support</code> runs a long
+list of show commands and writes the combined output, covering hardware,
+interfaces, protocols, logs, processes and the running configuration. It
+is the standard bundle you attach to an Arista TAC case. Redirecting it
+to a file, for example
+<code>show tech-support | gzip &gt; flash:tech.gz</code>, keeps it
+manageable; check the exact syntax for your version.</p>
+<p>Other diagnostic tools: - <code>show logging</code> and
+<code>show logging last N minutes</code> for events. -
+<code>show processes</code> and <code>show agent</code> style commands
+(check available forms in your release) to see which agents are running,
+their CPU use, and restarts. - <code>show version</code> for the model,
+EOS version, uptime and memory. - <code>show environment</code> for
+power, cooling and temperature. - <strong>Core and crash files</strong>
+under flash and <code>/var/core</code>; agent crashes leave evidence
+there. - <code>bash</code> for Linux tools such as <code>top</code>,
+<code>tcpdump</code> on management interfaces, and log files under
+<code>/var/log</code>. - <code>show daemon</code> for configured daemons
+such as <strong>TerminAttr</strong>. - <strong>LANZ</strong>,
+<code>sflow</code> and <strong>mirroring</strong>
+(<code>monitor session</code>) for traffic-level analysis.</p>
+<p>Process: - Capture the tech-support <strong>before</strong> you
+reload or clear counters, since state is lost afterwards. - Compare
+against a healthy peer using <code>show running-config diffs</code> and
+consistent show commands.</p>
+<p><strong>Common mistakes:</strong> reloading a misbehaving switch
+first and then opening a case with no evidence.</p>
+<h3 id="q7-explain-vlans-trunks-and-spanning-tree-options-on-eos.">Q7:
+Explain VLANs, trunks and spanning tree options on EOS.</h3>
+<p><strong>Answer:</strong> <strong>VLANs</strong> are created with
+<code>vlan 10</code>, with <code>name</code> as an optional label. Ports
+are access (<code>switchport mode access</code>,
+<code>switchport access vlan 10</code>) or <strong>trunk</strong>
+(<code>switchport mode trunk</code>, with
+<code>switchport trunk allowed vlan</code> and optionally a native
+VLAN).</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>vlan 10
+   name SERVERS
+interface Ethernet5
+   switchport mode access
+   switchport access vlan 10
+interface Ethernet49
+   switchport mode trunk
+   switchport trunk allowed vlan 10,20</code></pre>
+<p><strong>Spanning tree</strong> modes on EOS include
+<strong>MSTP</strong> (the default on many releases),
+<strong>RSTP</strong>, <strong>rapid-PVST</strong> and a
+<strong>none</strong> option. Choose with
+<code>spanning-tree mode mstp</code> (or <code>rapid-pvst</code>).
+Concepts: - <strong>Root placement</strong>: set priority deliberately
+(<code>spanning-tree priority</code> or per-VLAN for rapid-PVST). -
+<strong>Edge ports</strong>: <code>spanning-tree portfast</code> on host
+ports and <strong>BPDU guard</strong> to protect them. - <strong>MLAG
+peers</strong> act as one logical STP bridge, and the peer-link VLAN is
+typically excluded from STP.</p>
+<p>In a modern <strong>L3 leaf-spine</strong> fabric most or all L2
+domains are limited to a rack or an MLAG pair, which shrinks the
+spanning tree problem and removes blocked links from the uplinks.</p>
+<div class="accuracy">
+<p>The EOS default is not always the same as the IOS default. Verify
+with <code>show spanning-tree</code> instead of assuming PVST+ behaviour
+when interoperating with Cisco.</p>
+</div>
+<p><strong>Common mistakes:</strong> mixing MSTP and rapid-PVST without
+understanding the boundary behaviour toward a Cisco switch, which can
+lead to unexpected root election.</p>
+<h3
+id="q8-what-is-mlag-on-arista-and-what-are-the-roles-of-the-peer-link-and-the-heartbeat">Q8:
+What is MLAG on Arista, and what are the roles of the peer-link and the
+heartbeat?</h3>
+<p><strong>Answer:</strong> <strong>MLAG (Multi-Chassis Link
+Aggregation)</strong> lets two switches present themselves as one
+logical device to a downstream host or switch using a single
+<strong>LACP port-channel</strong>. The downstream device sees one
+partner and gets active-active forwarding with no blocked links.</p>
+<p>Components: - <strong>Peer-link</strong>: a port-channel between the
+two MLAG peers. It carries MLAG control traffic, state sync (MAC
+addresses, ARP, and so on) and data for hosts that are single-attached
+or when traffic must cross between the peers. - <strong>Local interface
+and peer address</strong>: an SVI (commonly VLAN 4094) in its own VLAN
+and IP subnet, used for the <strong>MLAG session</strong> between peers.
+- <strong>Domain ID</strong>: identifies the pair. -
+<strong>Heartbeat</strong>: an optional additional
+<code>peer-address heartbeat</code> over a different path (often the
+management network) so a peer-link failure can be told apart from a peer
+failure. It is used to avoid split-brain and is available on newer EOS
+versions. - <strong>MLAG system ID</strong>: the shared LACP system ID
+the pair presents downstream.</p>
+<p>Behaviour on failure: - If the <strong>peer-link</strong> fails but
+the peer is alive, the secondary peer shuts its MLAG member ports to
+avoid duplicate forwarding. - If a peer fails completely, the survivor
+carries all traffic.</p>
+<p><strong>Common mistakes:</strong> using the peer-link as a thin link,
+putting it in an STP-forwarded path with the MLAG VLAN allowed on trunks
+elsewhere, or using a single-link peer-link with no redundancy.</p>
+<h3
+id="q9-show-a-basic-mlag-configuration-with-the-key-verification-commands.">Q9:
+Show a basic MLAG configuration with the key verification commands.</h3>
+<p><strong>Answer:</strong> The pattern is a dedicated VLAN and SVI, a
+port-channel peer-link, and the <code>mlag configuration</code> block.
+Each member port-channel on the two peers gets the same
+<code>mlag</code> ID.</p>
+<p><strong>Arista EOS configuration (peer A):</strong></p>
+<pre><code>vlan 4094
+   trunk group MLAG-PEER
+no spanning-tree vlan-id 4094
+interface Port-Channel1
+   description MLAG-PEER-LINK
+   switchport mode trunk
+   switchport trunk group MLAG-PEER
+interface Vlan4094
+   ip address 10.255.255.1/30
+mlag configuration
+   domain-id POD1
+   local-interface Vlan4094
+   peer-address 10.255.255.2
+   peer-link Port-Channel1
+interface Port-Channel10
+   switchport mode trunk
+   mlag 10</code></pre>
+<p>Peer B mirrors this with the addresses swapped
+(<code>10.255.255.2/30</code>, <code>peer-address 10.255.255.1</code>).
+Member interfaces of Port-Channel1 use
+<code>channel-group 1 mode active</code>.</p>
+<p>Verification: - <code>show mlag</code> for the state (should show
+state Active, peer-link Up and negotiation status Connected). -
+<code>show mlag detail</code> for timers and session details, and
+<code>show mlag config-sanity</code> for configuration mismatches
+between peers. - <code>show mlag interfaces</code> for each member
+port-channel's status (active-full is the healthy state). -
+<code>show port-channel</code> and <code>show lacp</code> outputs for
+LACP.</p>
+<p>A <code>reload-delay mlag</code> setting controls how long after boot
+the MLAG ports wait before coming up, which avoids black-holing traffic
+while the peer is still converging.</p>
+<p><strong>Common mistakes:</strong> inconsistent VLAN lists or STP mode
+between peers, which MLAG flags as a configuration mismatch.</p>
+<h3
+id="q10-how-do-varp-and-vrrp-differ-for-first-hop-redundancy-on-arista">Q10:
+How do VARP and VRRP differ for first-hop redundancy on Arista?</h3>
+<p><strong>Answer:</strong> Both provide a default gateway that survives
+a switch failure, but they work differently.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>VRRP</strong></th>
+<th><strong>VARP (Virtual ARP)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Model</td>
+<td>Active/standby: one master answers ARP and routes</td>
+<td><strong>Active-active</strong>: both MLAG peers route</td>
+</tr>
+<tr class="even">
+<td>Virtual MAC</td>
+<td>Protocol-defined</td>
+<td>One shared MAC configured globally</td>
+</tr>
+<tr class="odd">
+<td>Protocol traffic</td>
+<td>VRRP hellos and election</td>
+<td>None between peers; relies on MLAG</td>
+</tr>
+<tr class="even">
+<td>Scope</td>
+<td>Any pair of routers</td>
+<td>Designed for MLAG pairs</td>
+</tr>
+</tbody>
+</table>
+<p><strong>VARP</strong> uses a global virtual MAC and a virtual IP on
+each SVI, while the real SVI addresses differ per peer.</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>ip virtual-router mac-address 00:1c:73:00:00:99
+interface Vlan10
+   ip address 10.10.10.2/24
+   ip address virtual 10.10.10.1/24</code></pre>
+<p>The second peer uses a different real address (for example
+<code>10.10.10.3/24</code>) with the same virtual address. Hosts use
+<code>10.10.10.1</code> as the gateway, and either switch forwards the
+traffic locally, so no hairpin over the peer-link is needed.</p>
+<p>In an <strong>EVPN-VXLAN</strong> fabric the same idea is generalised
+as an <strong>anycast gateway</strong>, where every leaf holds the same
+virtual IP and MAC.</p>
+<p><strong>Common mistakes:</strong> using the virtual IP as a source
+for routing protocols or management (it is not a real interface
+address), or forgetting the global virtual MAC statement.</p>
+<h3
+id="q11-how-are-ospf-and-bgp-used-on-eos-and-when-would-you-choose-one-over-the-other">Q11:
+How are OSPF and BGP used on EOS, and when would you choose one over the
+other?</h3>
+<p><strong>Answer:</strong> EOS supports <strong>OSPF</strong>,
+<strong>IS-IS</strong> and <strong>BGP</strong> with multi-agent routing
+in which each protocol runs as its own process. In modern data centres
+<strong>BGP</strong> is the dominant choice for the fabric, while
+<strong>OSPF</strong> still appears in smaller networks, campus cores
+and management.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Factor</th>
+<th><strong>OSPF</strong></th>
+<th><strong>BGP</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Convergence scope</td>
+<td>Area-based; whole fabric shares a link-state DB</td>
+<td>Per-prefix, policy-driven, easy to limit blast radius</td>
+</tr>
+<tr class="even">
+<td>Policy</td>
+<td>Limited</td>
+<td>Rich: route-maps, communities, prefix-lists</td>
+</tr>
+<tr class="odd">
+<td>Scale</td>
+<td>Tuning needed in large fabrics</td>
+<td>Scales well with careful design</td>
+</tr>
+<tr class="even">
+<td>Overlay</td>
+<td>Not for EVPN</td>
+<td>Carries <strong>EVPN</strong> and IPv4/IPv6</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Arista EOS configuration (eBGP leaf):</strong></p>
+<pre><code>router bgp 65101
+   router-id 10.0.255.11
+   maximum-paths 4 ecmp 4
+   neighbor 10.0.1.0 remote-as 65000
+   neighbor 10.0.2.0 remote-as 65000
+   redistribute connected</code></pre>
+<p>Points: - <code>maximum-paths</code> enables <strong>ECMP</strong>
+over the equal-cost spine links. - <code>redistribute connected</code>
+is commonly restricted with a <strong>route-map</strong> so only
+loopbacks and chosen subnets are advertised. - Use
+<strong>prefix-lists</strong> and route-maps for filtering, and
+<code>bfd</code> for fast failure detection.</p>
+<p>If you only need a simple, small network with automatic adjacency,
+OSPF is acceptable; if you want one protocol for underlay and overlay,
+choose BGP.</p>
+<p><strong>Common mistakes:</strong> unfiltered
+<code>redistribute connected</code>, which leaks management or link
+subnets into the fabric.</p>
+<h3
+id="q12-what-is-bgp-unnumbered-or-rfc-5549-extended-next-hop-and-why-is-it-attractive-in-a-leaf-spine-fabric">Q12:
+What is BGP unnumbered or RFC 5549 extended next-hop, and why is it
+attractive in a leaf-spine fabric?</h3>
+<p><strong>Answer:</strong> Traditional eBGP underlays need an IPv4
+address on every point-to-point link, which is a lot of subnets to plan
+and track. <strong>BGP unnumbered</strong> removes that: the BGP session
+runs over the interface's <strong>IPv6 link-local address</strong>, and
+<strong>RFC 5549 (extended next-hop encoding)</strong> lets the session
+carry <strong>IPv4 prefixes with an IPv6 next hop</strong>.</p>
+<p>Benefits: - <strong>No point-to-point IPv4 addressing</strong>: fewer
+addresses to allocate, less documentation, fewer typos. - <strong>Easier
+automation</strong>: each link is identical in structure. -
+<strong>Cleaner failure behaviour</strong>: the next hop is the
+neighbour on the link, not a routed address that may remain reachable by
+another path.</p>
+<p>How it is used on EOS: - The interface enables IPv6 and the router
+enables IPv6 interface routing. - The BGP neighbour is configured by
+interface name rather than by address, and the IPv4 address family is
+allowed to use IPv6 next hops. - The exact commands and defaults vary
+between EOS releases and platforms, so read the current configuration
+guide before deploying.</p>
+<p>Constraints: - Troubleshooting is slightly harder because tools and
+monitoring tend to be IPv4-centric. - All devices in the fabric must
+support the feature at the chosen release. - Some operations teams still
+prefer numbered links for traceroute readability.</p>
+<div class="update">
+<p>Support for the extended next-hop approach has expanded across EOS
+releases and platforms. Verify support for your exact hardware and
+release before standardising on it.</p>
+</div>
+<p><strong>Common mistakes:</strong> forgetting that loopbacks still
+need IPv4 addresses, because VTEP and router-id addresses are not
+unnumbered.</p>
+<h3
+id="q13-how-do-route-maps-prefix-lists-and-bfd-fit-together-in-a-typical-eos-bgp-deployment">Q13:
+How do route maps, prefix lists and BFD fit together in a typical EOS
+BGP deployment?</h3>
+<p><strong>Answer:</strong> They solve three separate problems.</p>
+<ul>
+<li><strong>Prefix-lists</strong> match IP prefixes (and optionally
+lengths). They are the building block for "which routes".</li>
+<li><strong>Route-maps</strong> apply logic and actions to matching
+routes: permit or deny, set local preference, MED, communities, AS-path
+prepends, next hop. They are attached to a neighbour inbound or
+outbound, or to <code>redistribute</code>.</li>
+<li><strong>BFD (Bidirectional Forwarding Detection)</strong> detects
+forwarding-path failures in sub-second time, so BGP does not wait for
+hold timers to expire.</li>
+</ul>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>ip prefix-list LOOPBACKS seq 10 permit 10.0.255.0/24 eq 32
+route-map RM-CONNECTED permit 10
+   match ip address prefix-list LOOPBACKS
+router bgp 65101
+   neighbor 10.0.1.0 remote-as 65000
+   neighbor 10.0.1.0 bfd
+   redistribute connected route-map RM-CONNECTED</code></pre>
+<p>Design notes: - BFD intervals trade speed against false positives;
+test on your hardware and keep them consistent on both ends. - Every
+route-map ends with an implicit deny, so add a final permit when you
+want "everything else". - Use <strong>peer groups</strong> to avoid
+repeating policy. - Verify with <code>show ip bgp summary</code>,
+<code>show bfd peers</code> and
+<code>show ip bgp neighbors ... advertised-routes</code>.</p>
+<p><strong>Common mistakes:</strong> attaching a route-map that matches
+nothing, which silently blocks all redistribution.</p>
+<h3
+id="q14-explain-lacp-port-channels-on-eos-and-the-difference-between-static-active-and-passive-modes.">Q14:
+Explain LACP port-channels on EOS and the difference between static,
+active and passive modes.</h3>
+<p><strong>Answer:</strong> A <strong>port-channel</strong> bundles
+several physical links into one logical interface, giving more bandwidth
+and redundancy. Members join with
+<code>channel-group N mode ...</code>.</p>
+<ul>
+<li><strong>active</strong>: the switch sends LACP PDUs and negotiates;
+this is the recommended mode.</li>
+<li><strong>passive</strong>: it only replies to LACP PDUs from the
+other side. Two passive sides never form a bundle.</li>
+<li><strong>on</strong>: static bundling with no protocol. Mistakes are
+not detected, so it is best avoided except where required.</li>
+</ul>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>interface Ethernet1
+   channel-group 10 mode active
+interface Ethernet2
+   channel-group 10 mode active
+interface Port-Channel10
+   switchport mode trunk</code></pre>
+<p>Concepts: - <strong>Hashing</strong>: traffic is distributed per flow
+using header fields, so a single flow stays on one link. - <strong>LACP
+timers</strong>: a fast rate gives quicker failure detection at the cost
+of more PDUs. - <strong>Minimum links</strong>:
+<code>port-channel min-links</code> takes the bundle down if too few
+members remain. - <strong>LACP fallback</strong>: lets a member act as a
+normal port when no PDU is received, useful for ZTP and PXE boot of
+servers.</p>
+<p>Verification: <code>show port-channel summary</code> (or
+<code>show port-channel</code>), <code>show lacp neighbor</code>,
+<code>show interfaces status</code>.</p>
+<p><strong>Common mistakes:</strong> mismatched speeds or VLAN settings
+between members, and using the "on" mode where a miscabled link then
+silently joins the bundle.</p>
+<h3
+id="q15-describe-a-layer-3-leaf-spine-design-with-an-ebgp-underlay-and-how-it-scales.">Q15:
+Describe a layer-3 leaf-spine design with an eBGP underlay and how it
+scales.</h3>
+<p><strong>Answer:</strong> In a <strong>leaf-spine</strong> fabric
+every leaf connects to every spine, and servers connect only to leaves.
+All inter-switch links are <strong>routed</strong>, so there is no
+spanning tree between tiers and traffic spreads over many equal-cost
+paths with <strong>ECMP</strong>.</p>
+<p><strong>Underlay with eBGP</strong>: - Each link is a point-to-point
+eBGP session. - Leaves advertise their loopbacks (router-ID and
+<strong>VTEP</strong> address) and connected networks as required. -
+Spines simply re-advertise, offering ECMP to every other leaf.</p>
+<p><strong>ASN design options:</strong> | Option | Notes | |---|---| |
+<strong>Shared spine ASN, unique ASN per leaf (or per rack/MLAG
+pair)</strong> | Simple loop prevention, with the spine seeing each leaf
+as a different AS. Very common in AVD-style designs. | | <strong>Unique
+ASN per spine and per leaf (or per MLAG pair)</strong> | Avoids any
+shared-ASN loop-prevention issues, at the cost of more ASNs to manage. |
+| <strong>iBGP with route reflectors</strong> | Possible, but eBGP is
+simpler to reason about and gives per-path policy. |</p>
+<p>Scaling: - <strong>Horizontal</strong>: add leaves for ports and
+spines for bandwidth. - <strong>Oversubscription</strong>: leaf downlink
+to uplink capacity ratio, for example 3:1 for general-purpose and closer
+to 1:1 for storage or AI, is a design choice. -
+<strong>Super-spine</strong> layers (5-stage Clos) extend the design
+across pods.</p>
+<p>Using <strong>maximum-paths</strong> and consistent policy keeps
+behaviour predictable.</p>
+<p><strong>Common mistakes:</strong> giving all leaves the same ASN
+without <code>allowas-in</code>-style workarounds, which breaks loop
+prevention rules and causes missing routes.</p>
+<h3
+id="q16-what-problem-does-vxlan-solve-and-what-are-the-vtep-and-vni">Q16:
+What problem does VXLAN solve, and what are the VTEP and VNI?</h3>
+<p><strong>Answer:</strong> <strong>VXLAN</strong> is a tunnel that
+carries Layer 2 frames inside UDP/IP packets, so a VLAN can be stretched
+across a routed underlay. It addresses the limit of 4094 VLANs (the VNI
+is 24 bits) and removes the need for spanning tree between racks.</p>
+<p>Terms: - <strong>VTEP (VXLAN Tunnel Endpoint)</strong>: the device
+that encapsulates and decapsulates. On Arista it is typically the leaf,
+using a loopback as its source address. - <strong>VNI (VXLAN Network
+Identifier)</strong>: the 24-bit segment ID. A <strong>L2 VNI</strong>
+maps to a VLAN and a <strong>L3 VNI</strong> maps to a VRF. -
+<strong>Encapsulation</strong>: the original Ethernet frame gets a VXLAN
+header, then UDP (destination port 4789) and an outer IP header.</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+   vxlan vlan 10 vni 10010</code></pre>
+<p>Remote VTEP discovery can be static (head-end replication lists) or,
+preferably, dynamic through <strong>BGP EVPN</strong>.</p>
+<p>Because VXLAN adds around 50 bytes of overhead, the underlay
+<strong>MTU</strong> must be larger than the host MTU, commonly with
+jumbo frames of 9000 or more in the fabric.</p>
+<p><strong>Common mistakes:</strong> forgetting the MTU increase, so
+large packets are dropped or fragmented, and using non-routable or
+duplicate VTEP loopbacks.</p>
+<h3
+id="q17-how-does-bgp-evpn-work-as-the-vxlan-control-plane-and-what-are-the-route-types-2-3-and-5">Q17:
+How does BGP EVPN work as the VXLAN control plane, and what are the
+route types 2, 3 and 5?</h3>
+<p><strong>Answer:</strong> <strong>EVPN</strong> is an address family
+in MP-BGP that distributes MAC, IP and VTEP information, replacing
+flood-and-learn with a control plane. Leaves learn local MACs, advertise
+them over BGP, and other leaves install them as remote entries.</p>
+<p>Key route types: - <strong>Type 2 (MAC/IP advertisement)</strong>: a
+host MAC, optionally with its IP. This enables unicast forwarding, ARP
+suppression and mobility. - <strong>Type 3 (inclusive
+multicast)</strong>: each VTEP announces which VNIs it participates in,
+building the head-end replication list for BUM traffic. - <strong>Type 5
+(IP prefix)</strong>: advertises routed prefixes in a VRF, used to
+inject external or summarised networks. - <strong>Type 1 and 4</strong>:
+Ethernet auto-discovery and Ethernet segment routes, used for
+<strong>multihoming</strong>.</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>router bgp 65101
+   neighbor SPINE-EVPN peer group
+   neighbor SPINE-EVPN ebgp-multihop 3
+   neighbor SPINE-EVPN send-community extended
+   address-family evpn
+      neighbor SPINE-EVPN activate
+   vlan 10
+      rd 10.0.255.11:10010
+      route-target both 10010:10010
+      redistribute learned</code></pre>
+<p>Each <strong>MAC-VRF</strong> (per VLAN) and <strong>IP-VRF</strong>
+(per tenant) has a <strong>route distinguisher</strong> and
+<strong>route targets</strong> that control import and export.</p>
+<p>Typical topology: EVPN sessions run between leaf loopbacks and spine
+(or route-server) loopbacks, often multihop eBGP, separate from the
+underlay sessions.</p>
+<p><strong>Common mistakes:</strong> not activating the neighbour under
+<code>address-family evpn</code>, or mismatched route targets, which
+make routes appear in the BGP table but never in the VXLAN tables.</p>
+<h3
+id="q18-explain-symmetric-irb-and-the-anycast-gateway-in-an-evpn-fabric.">Q18:
+Explain symmetric IRB and the anycast gateway in an EVPN fabric.</h3>
+<p><strong>Answer:</strong> <strong>IRB (Integrated Routing and
+Bridging)</strong> means a leaf both bridges within a VLAN and routes
+between VLANs and VRFs.</p>
+<ul>
+<li><strong>Anycast gateway</strong>: every leaf serving a VLAN has the
+same gateway IP and virtual MAC on its SVI, so a host's default gateway
+is always local, and a moving VM keeps the same gateway.</li>
+<li><strong>Asymmetric IRB</strong>: the ingress leaf routes and
+bridges, and the egress leaf only bridges. Every leaf needs every VLAN
+and VNI, which does not scale well.</li>
+<li><strong>Symmetric IRB</strong>: both ingress and egress leaves
+route. Traffic between subnets uses a shared <strong>L3 VNI</strong> per
+VRF, so a leaf only needs the VLANs it hosts locally plus the VRF's L3
+VNI. This is the standard on Arista.</li>
+</ul>
+<p><strong>Arista EOS configuration (excerpt):</strong></p>
+<pre><code>ip virtual-router mac-address 00:1c:73:00:00:99
+interface Vlan10
+   vrf TENANT-A
+   ip address virtual 10.10.10.1/24
+interface Vxlan1
+   vxlan vrf TENANT-A vni 50001</code></pre>
+<p>Flow: host A in VLAN 10 sends to its local gateway, the ingress leaf
+routes into the VRF and encapsulates with the L3 VNI toward the egress
+VTEP, which routes into VLAN 20 and delivers. Type 2 routes with IP info
+and Type 5 routes provide the reachability.</p>
+<p><strong>Common mistakes:</strong> inconsistent virtual MAC or gateway
+IP between leaves, or missing the VRF L3 VNI mapping so inter-subnet
+traffic is dropped.</p>
+<h3
+id="q19-how-do-mlag-and-vxlan-work-together-and-what-is-the-shared-vtep">Q19:
+How do MLAG and VXLAN work together, and what is the shared VTEP?</h3>
+<p><strong>Answer:</strong> Servers dual-attached to an
+<strong>MLAG</strong> pair need both peers to forward for them. In
+VXLAN, remote VTEPs need one address to tunnel to for those hosts. The
+solution is a <strong>shared (virtual) VTEP IP</strong>: both MLAG peers
+use the same secondary loopback address as the VXLAN source, so the pair
+looks like a single VTEP to the rest of the fabric.</p>
+<p><strong>Concept:</strong> - Each peer has a unique loopback for BGP
+and management. - A second loopback (the VTEP address) is the same on
+both peers and is the <strong>vxlan source-interface</strong>. - The
+underlay advertises that address from both peers, so remote leaves ECMP
+towards both. - Both peers advertise EVPN routes with the same VTEP as
+next hop, and MLAG syncs MAC state between them.</p>
+<p><strong>Arista EOS configuration (excerpt):</strong></p>
+<pre><code>interface Loopback1
+   description VTEP-SHARED
+   ip address 10.0.250.11/32
+interface Vxlan1
+   vxlan source-interface Loopback1</code></pre>
+<p>Both peers carry the same <code>10.0.250.11/32</code> on
+Loopback1.</p>
+<p>Design considerations: - The peer-link carries traffic when a host is
+reachable only through one peer. - If you do not need MLAG in your
+design, <strong>EVPN multihoming with ESI</strong> (an Ethernet Segment
+Identifier) can give active-active attachment using standards-based
+routes instead of a proprietary peer-link. Platform and release support
+varies, so verify it. - Keep MLAG health in the monitoring plan, because
+MLAG faults can look like VXLAN problems.</p>
+<p><strong>Common mistakes:</strong> using different VTEP addresses on
+the two peers, which breaks Type 2 next-hop consistency.</p>
+<h3
+id="q20-what-is-evpn-multihoming-with-esi-and-how-does-it-compare-with-mlag">Q20:
+What is EVPN multihoming with ESI, and how does it compare with
+MLAG?</h3>
+<p><strong>Answer:</strong> <strong>EVPN multihoming</strong> allows a
+host or switch to connect to two or more leaves with a LAG, using EVPN
+routes instead of a dedicated peer-link between the leaves.</p>
+<p>Concepts: - <strong>ESI (Ethernet Segment Identifier)</strong>: a
+10-byte identifier shared by all links that attach the same customer
+device. Leaves that share an ESI form an <strong>Ethernet
+segment</strong>. - <strong>LACP system ID</strong>: all leaves in the
+segment present the same one so the device sees one partner. -
+<strong>Designated forwarder (DF) election</strong>: Type 4 routes
+choose which leaf forwards BUM traffic into the segment, avoiding
+duplicates. - <strong>Split horizon and aliasing</strong>: Type 1 routes
+allow remote leaves to load-balance to every leaf in the segment even
+before they learn the MAC from each one.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>MLAG</strong></th>
+<th><strong>EVPN ESI multihoming</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Pairing</td>
+<td>Exactly two peers</td>
+<td>More than two leaves possible in principle</td>
+</tr>
+<tr class="even">
+<td>Peer-link</td>
+<td>Required</td>
+<td>None</td>
+</tr>
+<tr class="odd">
+<td>Sync mechanism</td>
+<td>Proprietary MLAG protocol</td>
+<td>Standard BGP EVPN</td>
+</tr>
+<tr class="even">
+<td>Maturity and support</td>
+<td>Long-established</td>
+<td>Newer; platform and release dependent</td>
+</tr>
+</tbody>
+</table>
+<p>Both are valid. MLAG is simpler to explain and troubleshoot and is
+the most common deployment, while ESI suits designs that want a pure
+standards-based control plane.</p>
+<div class="update">
+<p>EVPN multihoming support and exact configuration differ by platform
+and EOS release. Check the current feature matrix before committing to
+it.</p>
+</div>
+<p><strong>Common mistakes:</strong> mixing MLAG and ESI on the same
+server pair, or deploying ESI on platforms that do not support it.</p>
+<h3
+id="q21-what-is-the-role-of-the-spine-and-border-leaf-in-an-evpn-fabric-and-how-do-you-connect-to-external-networks">Q21:
+What is the role of the spine and border leaf in an EVPN fabric, and how
+do you connect to external networks?</h3>
+<p><strong>Answer:</strong> In a standard design the
+<strong>spine</strong> is a pure transit layer. It provides IP
+connectivity between leaf loopbacks and often acts as the <strong>EVPN
+route server</strong>, passing EVPN routes between leaves without being
+a VTEP itself.</p>
+<p><strong>Border leaf</strong> (or service leaf) roles: - Connects the
+fabric to firewalls, WAN routers, Internet or other data centres. -
+Peers with external routers over a VRF-aware routing protocol (typically
+eBGP per VRF). - Injects external prefixes into the fabric as
+<strong>EVPN Type 5</strong> routes and advertises tenant prefixes
+outward.</p>
+<p>Typical patterns: - <strong>VRF-lite handoff</strong>: one
+subinterface and BGP session per VRF towards the external device. -
+<strong>Firewall insertion</strong>: traffic between VRFs is steered
+through a firewall on the border leaf. - <strong>Data-centre
+interconnect (DCI)</strong>: separate fabrics are connected by EVPN
+gateways or by stitching at the border. - <strong>Default
+route</strong>: the border leaf advertises a default into the tenant
+VRFs.</p>
+<p><strong>Arista EOS configuration (excerpt):</strong></p>
+<pre><code>router bgp 65101
+   vrf TENANT-A
+      rd 10.0.255.21:50001
+      route-target import evpn 50001:50001
+      route-target export evpn 50001:50001
+      neighbor 192.0.2.2 remote-as 65200</code></pre>
+<p>Design considerations: use dedicated border leaves for resilience,
+filter what is advertised, and size border links for north-south
+load.</p>
+<p><strong>Common mistakes:</strong> placing external connectivity on
+regular leaves, which makes policy and capacity management
+difficult.</p>
+<h3
+id="q22-how-would-you-calculate-and-tune-oversubscription-in-a-leaf-spine-fabric">Q22:
+How would you calculate and tune oversubscription in a leaf-spine
+fabric?</h3>
+<p><strong>Answer:</strong> <strong>Oversubscription</strong> is the
+ratio of leaf downlink (server-facing) bandwidth to leaf uplink
+(spine-facing) bandwidth.</p>
+<p><strong>Worked example (illustrative numbers):</strong> a leaf with
+48 server ports at 25G and 6 uplinks at 100G has 1200G down and 600G up,
+which is <strong>2:1</strong>. With 4 uplinks it is 3:1.</p>
+<p>Factors: - <strong>Number of spines</strong> equals the uplinks per
+leaf in a simple fabric, so more spines lowers the ratio and raises
+resilience. - <strong>Workload</strong>: general virtualisation
+tolerates 3:1 or more, storage and big data prefer closer to 1:1 or 2:1,
+and AI training fabrics often target non-blocking. - <strong>Failure
+behaviour</strong>: losing one spine in a four-spine fabric reduces
+uplink capacity by 25 percent, so size for the degraded state. -
+<strong>Port speed mix</strong>: faster uplinks than downlinks avoid
+flow-level collisions on a single link. - <strong>Hashing</strong>: ECMP
+is per flow, so a few large flows can still hit one link; look at flow
+sizes and entropy.</p>
+<p>Design guidance: - Start from application requirements and traffic
+matrix, then size. - Leave <strong>spine port headroom</strong> for
+growth, because adding a spine or pod is easier than re-cabling. -
+Monitor with <strong>LANZ</strong>, interface counters and streaming
+telemetry rather than guessing. - Buffers matter too: shallow buffers
+cope with east-west bursts less well when many senders target one
+receiver (incast).</p>
+<p><strong>Common mistakes:</strong> quoting one ratio for the whole
+network when the border leaf and storage leaf need different ratios.</p>
+<h3 id="q23-how-does-eapi-work-and-how-do-you-enable-it">Q23: How does
+eAPI work, and how do you enable it?</h3>
+<p><strong>Answer:</strong> <strong>eAPI</strong> is an HTTP(S) JSON-RPC
+interface that executes EOS CLI commands and returns results, optionally
+as JSON. Clients POST to the <code>/command-api</code> endpoint with a
+request that lists commands and the desired output format
+(<code>json</code> or <code>text</code>).</p>
+<p><strong>Arista EOS configuration:</strong></p>
+<pre><code>management api http-commands
+   protocol https
+   no shutdown</code></pre>
+<p>Notes: - Use <strong>HTTPS</strong> with a proper certificate in
+production; the HTTP option is for labs. - Access is controlled by the
+switch's normal <strong>AAA</strong> and can be limited to a management
+VRF. - The same commands you type are the ones you send, which makes it
+easy to prototype in the CLI first. - Configuration changes can be sent
+as a list that begins with <code>enable</code> and
+<code>configure</code>, and may use <strong>configuration
+sessions</strong> for safe commits. - Output from show commands comes as
+structured JSON, avoiding screen scraping.</p>
+<p>A request looks like a JSON body with fields such as
+<code>jsonrpc</code>, <code>method: runCmds</code>, <code>params</code>
+containing <code>version</code>, <code>cmds</code> and
+<code>format</code>, and an <code>id</code>.</p>
+<p>Strengths: structured data, no SSH parsing, and wide library support.
+Limitations: the JSON schema of a command can change between EOS
+releases, so tests should pin the version.</p>
+<p><strong>Common mistakes:</strong> leaving eAPI on HTTP or exposed on
+a non-management VRF without an access list.</p>
+<h3
+id="q24-compare-pyeapi-netmiko-and-the-ansible-arista.eos-collection-for-eos-automation.">Q24:
+Compare pyeapi, Netmiko and the Ansible arista.eos collection for EOS
+automation.</h3>
+<p><strong>Answer:</strong> All three can configure and query EOS, but
+they sit at different levels.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>Transport</th>
+<th>Strength</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>pyeapi</strong></td>
+<td>eAPI over HTTP(S)</td>
+<td>Python client with structured responses and helper APIs for common
+objects (VLANs, interfaces)</td>
+<td>Custom scripts, validation tooling</td>
+</tr>
+<tr class="even">
+<td><strong>Netmiko</strong>
+(<code>device_type="arista_eos"</code>)</td>
+<td>SSH</td>
+<td>Works anywhere SSH works, simple screen-based workflows</td>
+<td>Quick tasks, mixed-vendor scripts</td>
+</tr>
+<tr class="odd">
+<td><strong>Ansible <code>arista.eos</code></strong></td>
+<td><code>network_cli</code> (SSH) or <code>httpapi</code> (eAPI)</td>
+<td>Idempotent modules, inventories, roles, and check mode</td>
+<td>Repeatable configuration management</td>
+</tr>
+</tbody>
+</table>
+<p>Points: - <strong>eAPI</strong> based tools get JSON back; SSH tools
+parse text. - Ansible modules such as <code>eos_config</code> push
+configuration lines, and <code>eos_facts</code> gather device
+information. Using the <code>httpapi</code> connection with
+<code>ansible_network_os=arista.eos.eos</code> takes advantage of eAPI
+and sessions. - For larger designs, avoid hand-writing per-device
+configs. Generate them from a data model (see <strong>AVD</strong>) and
+use the above tools only as the delivery mechanism. - Add
+<strong>pre-checks and post-checks</strong> so a playbook validates BGP,
+MLAG and EVPN state after a change.</p>
+<p><strong>Common mistakes:</strong> treating Netmiko screen scraping as
+a source of truth, or running Ansible against the running config with no
+check mode and no backups.</p>
+<h3
+id="q25-what-is-arista-validated-designs-avd-and-how-does-the-workflow-operate">Q25:
+What is Arista Validated Designs (AVD) and how does the workflow
+operate?</h3>
+<p><strong>Answer:</strong> <strong>AVD (Arista Validated
+Designs)</strong> is an open-source <strong>Ansible collection</strong>
+(<code>arista.avd</code>) that turns a structured, high-level
+description of a network into device configuration and documentation,
+following Arista-tested design patterns.</p>
+<p>Workflow: - <strong>Inventory and variables</strong>: you describe
+the fabric in YAML, for example node types (spine, leaf), ASNs, IP
+pools, VLANs, VRFs and tenant networks. -
+<strong><code>eos_designs</code> role</strong>: converts this high-level
+input into a per-device structured configuration model. -
+<strong><code>eos_cli_config_gen</code> role</strong>: renders that
+model into EOS CLI text and generates Markdown documentation. -
+<strong>Deployment</strong>: either push with an eAPI-based role to the
+switches, or upload to <strong>CloudVision</strong> through its AVD
+roles so changes pass through Change Control. -
+<strong>Validation</strong>: roles such as
+<code>eos_validate_state</code> check the resulting network (for example
+BGP and MLAG state) after deployment.</p>
+<p>Benefits: - <strong>Consistency</strong>: every leaf is built from
+the same logic. - <strong>Version control</strong>: the intent lives in
+Git, so changes have reviews and history. - <strong>Speed</strong>:
+adding a leaf or a VLAN is a few lines of data. -
+<strong>Testing</strong>: AVD can be used with virtual labs to validate
+before production.</p>
+<p>The exact role names and variables change between AVD releases, so
+follow the current documentation and pin versions.</p>
+<p><strong>Common mistakes:</strong> hand-editing generated configs,
+which creates drift from the data model.</p>
+<h3
+id="q26-explain-streaming-telemetry-on-eos-with-terminattr-gnmi-and-openconfig.">Q26:
+Explain streaming telemetry on EOS with TerminAttr, gNMI and
+OpenConfig.</h3>
+<p><strong>Answer:</strong> Instead of polling counters with
+<strong>SNMP</strong>, EOS can <strong>stream</strong> state changes.
+Because all state lives in <strong>Sysdb</strong>, a streaming agent can
+subscribe and send only changes.</p>
+<ul>
+<li><strong>TerminAttr</strong>: Arista's streaming agent. It sends the
+switch's state to <strong>CloudVision</strong> (and can also send to
+other collectors) over <strong>gRPC</strong>.</li>
+<li><strong>gNMI</strong>: a standard gRPC-based interface for
+subscribing to and setting data. EOS can expose a gNMI server for
+external collectors.</li>
+<li><strong>OpenConfig</strong>: vendor-neutral YANG models used as the
+data schema, supported alongside Arista's native paths.</li>
+<li><strong>Subscription modes</strong>: <strong>stream</strong> (on
+change or sampled) or <strong>once/poll</strong>.</li>
+</ul>
+<p><strong>Arista EOS configuration (outline for a gNMI
+server):</strong></p>
+<pre><code>management api gnmi
+   transport grpc default</code></pre>
+<p>Check the current EOS documentation for the transport options, the
+required certificates, and the OpenConfig agent settings.</p>
+<p>Benefits: - <strong>Timeliness</strong>: event-driven, with
+per-second or faster visibility. - <strong>Efficiency</strong>:
+change-only updates cost less than periodic full polls. - <strong>Rich
+data</strong>: includes interface counters, BGP state, hardware tables
+and environment. - <strong>Pipeline</strong>: collectors such as
+Telegraf, Prometheus exporters or Kafka can sit between the switch and a
+time-series database.</p>
+<p><strong>Common mistakes:</strong> streaming every path at high
+frequency, which burdens both the switch and the collector.</p>
+<h3
+id="q27-what-are-sflow-and-lanz-and-how-do-they-complement-streaming-telemetry">Q27:
+What are sFlow and LANZ, and how do they complement streaming
+telemetry?</h3>
+<p><strong>Answer:</strong> They give visibility that counters alone
+cannot.</p>
+<ul>
+<li><strong>sFlow</strong>: a sampling technology. The switch samples
+one in N packets and exports headers and interface counters to a
+collector. It reveals who talks to whom (top talkers, application mix)
+without per-flow state. It is configured with a source, collector
+destination and sample rate, and then enabled with
+<code>sflow run</code>.</li>
+<li><strong>LANZ (Latency Analyzer)</strong>: Arista's feature that
+reports <strong>queue depth</strong> and congestion events in near real
+time, so you can catch <strong>microbursts</strong> that average
+interface counters hide. A link that shows 20 percent utilisation over a
+minute may still drop packets during a 2-millisecond burst. LANZ records
+when a queue crosses configured thresholds, and can stream records to a
+collector.</li>
+<li><strong>Streaming telemetry</strong>: provides state and counters
+over time via <strong>TerminAttr</strong> or gNMI.</li>
+</ul>
+<p>How they fit: - Use <strong>telemetry</strong> for baselines and
+alerts (interface errors, BGP state, utilisation). - Use
+<strong>sFlow</strong> to explain traffic composition. - Use
+<strong>LANZ</strong> when applications complain about latency or drops
+yet utilisation looks fine.</p>
+<p>Support for LANZ and its thresholds is platform-specific, so confirm
+on the target hardware.</p>
+<p><strong>Common mistakes:</strong> setting a very low sFlow sample
+rate on high-speed links, which loads the CPU, or ignoring queue drops
+because link utilisation looks low.</p>
+<h3
+id="q28-what-is-zero-touch-provisioning-on-eos-and-how-does-the-process-flow">Q28:
+What is Zero Touch Provisioning on EOS, and how does the process
+flow?</h3>
+<p><strong>Answer:</strong> <strong>ZTP (Zero Touch
+Provisioning)</strong> lets a new or factory-reset switch configure
+itself on first boot without a console session.</p>
+<p>Typical flow: - <strong>Boot</strong>: the switch has no startup
+configuration and enters ZTP mode. - <strong>DHCP</strong>: it requests
+an address on the management interface. The DHCP response carries an
+option pointing to a <strong>bootstrap</strong> script or URL (the exact
+option is documented in the EOS guide). - <strong>Bootstrap</strong>:
+the switch downloads and runs the script. In a
+<strong>CloudVision</strong> deployment the script is served by
+CloudVision. It sets up the management settings and the
+<strong>TerminAttr</strong> agent with an onboarding token, so the
+device registers. - <strong>Registration</strong>: the device appears in
+CloudVision inventory, and is assigned its configuration and image
+through the configured workflow. - <strong>Configuration and
+upgrade</strong>: CloudVision pushes the configuration and, if required,
+a different EOS image, often within a change. - <strong>Done</strong>:
+the switch leaves ZTP mode and continues streaming.</p>
+<p>Without CloudVision, a DHCP and HTTP/TFTP server can supply a
+configuration or script directly, which is useful for labs and for
+building a custom flow with Ansible.</p>
+<p>Requirements and caveats: - The management network, DHCP relay and
+DNS must be reachable. - Plan for secure bootstrap, because tokens are
+credentials. - <code>zerotouch cancel</code> leaves ZTP mode, and
+<code>zerotouch</code> commands can reset it on a device; verify syntax
+in your release.</p>
+<p><strong>Common mistakes:</strong> a DHCP scope without the right
+option, or a device that cannot reach CloudVision because of firewall
+rules or a missing proxy setting.</p>
+<h3
+id="q29-what-is-cloudvision-and-how-do-the-on-premises-cvp-and-cvaas-options-differ">Q29:
+What is CloudVision, and how do the on-premises CVP and CVaaS options
+differ?</h3>
+<p><strong>Answer:</strong> <strong>CloudVision</strong> is Arista's
+network management, automation and telemetry platform. It provides
+inventory, configuration management, change control, image management,
+historical state and analytics for Arista devices.</p>
+<p><strong>Delivery models:</strong> | Model | Description | |---|---| |
+<strong>CVP (on-premises)</strong> | Runs as a virtual machine or
+appliance cluster in your own data centre. You control upgrades,
+storage, retention and network placement. | | <strong>CVaaS (CloudVision
+as-a-Service)</strong> | Arista-hosted SaaS. Devices stream to the cloud
+endpoint, and Arista operates the platform. |</p>
+<p>Trade-offs: - <strong>Control and compliance</strong>: on-prem suits
+air-gapped or strictly regulated sites. CVaaS requires outbound
+connectivity from devices to the service. - <strong>Operations</strong>:
+CVaaS removes patching, capacity planning and backups of the platform.
+On-prem needs sizing for the device count and state retention. -
+<strong>Features</strong>: new features commonly arrive on CVaaS first,
+with on-prem following through releases. -
+<strong>Connectivity</strong>: devices connect outbound over
+<strong>gRPC</strong> (TLS), and CVaaS uses token-based onboarding.</p>
+<p>Both use the same core ideas: a streaming agent on the switch, a
+central <strong>NetDB</strong> state store, and an API surface.</p>
+<p>Licensing, scale limits and the feature set differ by release, so
+verify against current Arista documentation.</p>
+<p><strong>Common mistakes:</strong> choosing on-prem and under-sizing
+the cluster, or choosing CVaaS without checking that management VRFs can
+reach the cloud endpoints.</p>
+<h3
+id="q30-explain-cloudvisions-architecture-terminattr-netdb-and-the-streaming-model.">Q30:
+Explain CloudVision's architecture: TerminAttr, NetDB and the streaming
+model.</h3>
+<p><strong>Answer:</strong> CloudVision is built around <strong>state
+streaming</strong> instead of polling.</p>
+<ul>
+<li><strong>TerminAttr</strong> is an agent on each EOS device. It
+subscribes to the device's <strong>Sysdb</strong> state and streams
+changes over a secure <strong>gRPC</strong> connection to
+CloudVision.</li>
+<li><strong>NetDB</strong> is the CloudVision database. It stores the
+streamed state as a <strong>time-series</strong>, so each change is
+recorded with a timestamp, creating a complete history of the
+network.</li>
+<li><strong>No polling</strong>: updates are pushed when state changes,
+so CloudVision does not need to repeatedly query devices. This lowers
+load and increases accuracy.</li>
+<li><strong>Applications on top</strong>: dashboards,
+<strong>Events</strong>, <strong>Change Control</strong>, compliance and
+analytics all read the same data store.</li>
+<li><strong>APIs</strong>: the same data is accessible through the
+<strong>resource APIs</strong>, which clients can query or subscribe
+to.</li>
+</ul>
+<p><strong>Benefits:</strong> - <strong>Time-travel</strong>: you can
+view what the network looked like at a past moment, for example before
+an outage. - <strong>Scale</strong>: the model avoids per-device polling
+cycles. - <strong>Single source of state</strong>: both the user
+interface and external tools use the same data.</p>
+<p><strong>Arista EOS configuration (TerminAttr,
+placeholders):</strong></p>
+<pre><code>daemon TerminAttr
+   exec /usr/bin/TerminAttr -cvaddr=cv.example.com:443 -cvauth=token,/tmp/token -cvvrf=MGMT -taillogs
+   no shutdown</code></pre>
+<p>The accepted flags and endpoints differ between on-prem and CVaaS and
+between versions, so use the onboarding instructions that your
+CloudVision instance generates.</p>
+<p><strong>Common mistakes:</strong> thinking CloudVision polls devices
+with SNMP, which makes troubleshooting look in the wrong places.</p>
+<h3
+id="q31-what-is-time-travel-historical-state-in-cloudvision-and-how-is-it-used">Q31:
+What is time-travel (historical state) in CloudVision, and how is it
+used?</h3>
+<p><strong>Answer:</strong> Because <strong>NetDB</strong> stores state
+as a time-series of changes, CloudVision can reconstruct how a device or
+the network looked at an earlier point in time. This is often called
+<strong>time-travel</strong> or a <strong>timeline</strong> view.</p>
+<p>What it enables: - <strong>Post-incident analysis</strong>: look at
+the interface state, BGP neighbours, routing table entries,
+configuration and logs at the moment of an outage, even after the
+problem cleared. - <strong>Change correlation</strong>: line up a
+configuration change, a software upgrade or a link flap with the
+symptom. - <strong>Audit</strong>: show what the configuration and state
+were during a compliance window. - <strong>Configuration diff</strong>:
+compare the running configuration at two points in time. -
+<strong>Capacity trends</strong>: view interface and resource usage over
+the retention period.</p>
+<p>How you would use it in practice: - A user reports a 10-minute
+application failure yesterday. Open the timeline for the relevant leaf,
+scroll to that period, and check events, interface errors and routing
+changes. - Compare the state before and after a Change Control execution
+to verify the intended result.</p>
+<p>Limits: - History depth depends on the <strong>retention</strong> and
+storage allocated (on-prem) or on service settings (CVaaS), so check the
+current documentation. - It only has data for devices that were
+streaming at the time, so a device with a broken TerminAttr agent has a
+gap.</p>
+<p><strong>Common mistakes:</strong> assuming history exists for all
+data types and unlimited periods, or forgetting clock synchronisation,
+which makes timestamps misleading when you compare logs.</p>
+<h3
+id="q32-what-are-configlets-containers-and-tags-and-how-do-studios-and-workspaces-change-that-model">Q32:
+What are configlets, containers and tags, and how do Studios and
+Workspaces change that model?</h3>
+<p><strong>Answer:</strong> <strong>Legacy provisioning model (Network
+Provisioning):</strong> - <strong>Configlet</strong>: a snippet of
+configuration (static text), or a <strong>Configlet Builder</strong> (a
+script that generates configuration from inputs). - <strong>Container
+hierarchy</strong>: devices sit in a tree of containers (for example
+region, site, role). Configlets attached to a container apply to every
+device below it, and device-level configlets add specifics. -
+<strong>Task</strong>: when assignments change, CloudVision creates
+tasks that you review and execute, normally through Change Control. -
+<strong>Tags</strong>: labels used for grouping and search.</p>
+<p><strong>Newer model: Studios and Workspaces:</strong> -
+<strong>Studios</strong> are structured, input-driven workflows: you
+enter data in forms or through an API, and the studio generates
+configuration for the devices in scope. Examples include inventory and
+topology, a L3 leaf-spine design, and campus-oriented studios. -
+<strong>Workspaces</strong> are isolated change areas. You make studio
+edits in a workspace, review the proposed configuration and the diff,
+and then submit it as a <strong>Change Control</strong>. This behaves
+like a branch and merge. - <strong>Tags</strong> drive scoping and
+assignment in the newer model.</p>
+<div class="update">
+<p>Arista has been moving from the container and configlet workflow to
+Studios and Workspaces. Menu names, which model is the default, and
+whether the older workflow is still present depend on the CloudVision
+release. Check current Arista documentation instead of relying on this
+summary for exact paths.</p>
+</div>
+<p><strong>Common mistakes:</strong> mixing both models on the same
+devices without a plan, which leads to confusion over which system owns
+the configuration.</p>
+<h3 id="q33-how-do-you-onboard-a-device-into-cloudvision">Q33: How do
+you onboard a device into CloudVision?</h3>
+<p><strong>Answer:</strong> Onboarding means getting a switch to
+register with CloudVision so it appears in inventory and starts
+streaming.</p>
+<p>Common paths: - <strong>Zero Touch Provisioning</strong>: a new
+switch boots, gets DHCP, downloads the bootstrap from CloudVision, and
+registers automatically. This is the standard approach for new
+equipment. - <strong>Token-based onboarding for existing
+devices</strong>: generate an <strong>enrolment token</strong> in
+CloudVision, copy it to the switch, and configure the
+<strong>TerminAttr</strong> daemon to use it. This is the approach for
+brownfield switches, or for CVaaS. - <strong>Automation</strong>: AVD or
+scripts can render the same TerminAttr settings and tokens into the
+configuration.</p>
+<p><strong>Arista EOS configuration (placeholders only):</strong></p>
+<pre><code>daemon TerminAttr
+   exec /usr/bin/TerminAttr -cvaddr=apiserver.cv.example.com:443 -cvauth=token,/tmp/token -cvvrf=MGMT -taillogs
+   no shutdown</code></pre>
+<p>Steps in order: - Confirm <strong>management connectivity</strong>,
+DNS, NTP and the right VRF on the switch. - Allow outbound traffic from
+the switch to CloudVision on the documented port (for example HTTPS 443
+for CVaaS; on-prem ports vary by release). - Apply the token and daemon
+configuration. - Accept or approve the device in CloudVision if the
+workflow requires it, and assign it to the right container or studio
+inventory.</p>
+<p>Tokens are short-lived credentials, so treat them as secrets and
+never commit them to Git.</p>
+<p><strong>Common mistakes:</strong> an expired token, the wrong VRF in
+<code>-cvvrf</code>, or a clock that is far off, which fails TLS
+validation.</p>
+<h3 id="q34-how-does-change-control-work-in-cloudvision">Q34: How does
+Change Control work in CloudVision?</h3>
+<p><strong>Answer:</strong> <strong>Change Control</strong> is
+CloudVision's mechanism for applying changes to the network in an
+organised, auditable way.</p>
+<p>Core ideas: - <strong>Change</strong>: a set of actions, such as
+pushing configuration, upgrading an image, or running a script, ordered
+into stages and steps. Changes come from provisioning tasks, from a
+Workspace submission, or are created manually. -
+<strong>Review</strong>: someone inspects the proposed configuration
+diff and the affected devices before execution. -
+<strong>Approval</strong>: a separate approver can be required, so the
+author does not approve their own change. This depends on role and
+configuration. - <strong>Scheduling and execution</strong>: run
+immediately or at a set time. Steps can execute in series or in
+parallel, and actions can be placed in a sequence, for example upgrading
+one MLAG peer, waiting, then the other. - <strong>Pre- and post-change
+checks</strong>: snapshots of state (for example BGP neighbours or
+interface status) can be captured before and after, so you can compare.
+- <strong>Rollback</strong>: when a change fails or the result is wrong,
+you can revert the change, depending on the type of action. Not every
+action is simple to reverse, for example a software upgrade needs a
+planned reversion. - <strong>Audit</strong>: who approved and executed
+what, and when.</p>
+<p>Why it matters: it replaces ad hoc SSH changes with a documented
+pipeline and works well with <strong>AVD</strong> or Studios because
+those tools produce a reviewable diff.</p>
+<p>Exact capabilities and names depend on the release.</p>
+<p><strong>Common mistakes:</strong> approving changes without reading
+the diff, or building one huge change with no staging, so a failure
+affects the whole fabric.</p>
+<h3
+id="q35-how-do-compliance-configuration-drift-and-image-management-work-in-cloudvision">Q35:
+How do compliance, configuration drift and image management work in
+CloudVision?</h3>
+<p><strong>Answer:</strong> CloudVision continuously compares what the
+devices run with what it expects.</p>
+<p><strong>Compliance and drift:</strong> - CloudVision knows each
+device's <strong>designed configuration</strong> (from configlets or
+studios) and sees the <strong>running configuration</strong> through
+streaming. - If someone changes the device directly through the CLI, the
+two diverge, and CloudVision flags the device as <strong>out of
+compliance</strong> and shows a diff. - You can then reconcile by
+reverting the device to the designed configuration, or by accepting the
+change into the design.</p>
+<p><strong>Image management:</strong> - Software images (the
+<strong>SWI</strong> files) are uploaded to CloudVision and assigned to
+devices or groups. - Upgrades are executed through <strong>Change
+Control</strong>, so they can be staged, scheduled and approved. -
+CloudVision tracks the running version against the assigned target, and
+can flag devices on a non-compliant version. - Related items such as
+TerminAttr and EOS extensions can also be managed.</p>
+<p><strong>Operational tips:</strong> - Upgrade <strong>MLAG
+pairs</strong> one peer at a time and verify MLAG and BGP health between
+them, using change stages with checks. - Use
+<strong>maintenance</strong> practices such as draining traffic (for
+example with BGP graceful shutdown or maintenance mode features, where
+supported) before reload. - Keep a tested rollback image on the
+switch.</p>
+<div class="accuracy">
+<p>EOS upgrade approaches vary. Some platforms and features offer an
+accelerated or hitless process, but "ISSU" claims need careful
+verification for the specific platform, feature set and release. Assume
+a reload with a traffic drain unless the documentation says otherwise
+for your design.</p>
+</div>
+<p><strong>Common mistakes:</strong> upgrading both MLAG peers in the
+same step.</p>
+<h3
+id="q36-what-are-cloudvision-events-and-analytics-and-how-do-they-support-operations">Q36:
+What are CloudVision Events and analytics, and how do they support
+operations?</h3>
+<p><strong>Answer:</strong> Because CloudVision receives continuous
+state, it can generate <strong>events</strong> and analytics without
+extra polling.</p>
+<ul>
+<li><strong>Events</strong>: notable conditions such as an interface
+going down, a BGP neighbour flap, an MLAG state change, high CPU, a
+configuration change, or a device that has stopped streaming. Events
+carry severity and context, and can be acknowledged and filtered.</li>
+<li><strong>Notifications</strong>: events can be forwarded to e-mail,
+webhooks or incident tools, depending on release.</li>
+<li><strong>Dashboards and topology</strong>: overview of device health,
+fabric topology and interface utilisation.</li>
+<li><strong>Historical view</strong>: through time-travel you open an
+event and see the surrounding state.</li>
+<li><strong>Fabric-level insights</strong>: network-wide views such as
+traffic, latency and flows, available in specific analytics features and
+licences. Check the current product documentation for the exact names
+and capabilities.</li>
+<li><strong>Compliance views</strong>: show devices out of configuration
+or software compliance.</li>
+</ul>
+<p>Operational workflow: - Use events as the <strong>first
+signal</strong>, then jump to device or interface detail, then to the
+timeline. - Tune event rules to reduce noise, and route critical ones to
+the on-call system. - Combine with <strong>Change Control</strong>
+records, so an event can be matched to a recent change.</p>
+<p><strong>Common mistakes:</strong> leaving all events at default
+thresholds, which causes alert fatigue, or not monitoring "device not
+streaming", which hides gaps in visibility.</p>
+<h3
+id="q37-how-do-you-secure-cloudvision-access-with-rbac-aaa-and-the-apis">Q37:
+How do you secure CloudVision access with RBAC, AAA and the APIs?</h3>
+<p><strong>Answer:</strong> CloudVision provides several layers of
+access control.</p>
+<ul>
+<li><strong>RBAC (role-based access control)</strong>: users get roles
+that limit what they can view or do, for example read-only, operator,
+network admin, or change approver. Roles can be scoped, so a team sees
+only its devices where the release supports scoping.</li>
+<li><strong>External authentication</strong>: integrate with
+<strong>TACACS+</strong>, <strong>RADIUS</strong>, <strong>LDAP</strong>
+or <strong>SAML</strong> single sign-on, so identities come from the
+corporate directory and <strong>MFA</strong> applies. Local accounts are
+kept as break-glass.</li>
+<li><strong>Separation of duties</strong>: author and approver roles in
+<strong>Change Control</strong> can be separate.</li>
+<li><strong>Audit</strong>: user actions and changes are logged.</li>
+<li><strong>API access</strong>: automation uses <strong>service
+accounts</strong> with <strong>tokens</strong>, and tokens should have
+the minimum role, an expiry and rotation. Never put them in source
+control.</li>
+<li><strong>Device side</strong>: CloudVision connects through the
+<strong>TerminAttr</strong> session, and device management access (SSH,
+eAPI) should still use local <strong>AAA</strong> with TACACS+ or
+RADIUS.</li>
+<li><strong>Network exposure</strong>: limit who can reach CloudVision
+with firewall rules, and use TLS everywhere.</li>
+</ul>
+<p>On the <strong>CVP cluster</strong> side (on-prem), also protect the
+VMs, use NTP, and secure backups, because they contain configuration and
+credentials.</p>
+<p>The exact role names and identity provider options vary by release,
+so confirm with the current documentation.</p>
+<p><strong>Common mistakes:</strong> sharing one admin account across
+teams, or generating long-lived API tokens with admin rights for a
+read-only script.</p>
+<h3
+id="q38-a-switch-is-not-appearing-in-cloudvision-or-shows-as-not-streaming.-how-do-you-troubleshoot">Q38:
+A switch is not appearing in CloudVision or shows as not streaming. How
+do you troubleshoot?</h3>
+<p><strong>Answer:</strong> <strong>Approach:</strong> work from the
+switch outwards.</p>
+<p><strong>1. Check the agent:</strong> -
+<code>show daemon TerminAttr</code> confirms the daemon is running, and
+shows its command line. -
+<code>show running-config section TerminAttr</code> verifies the
+configuration (address, token path, VRF). - Look at the log with
+<code>show logging | grep -i terminattr</code> or the daemon's log
+options such as <code>-taillogs</code>.</p>
+<p><strong>2. Check reachability:</strong> - Ping the CloudVision
+address from the right VRF (<code>ping vrf MGMT ...</code>); for HTTPS
+tests from bash, run the tool inside the VRF's network namespace. -
+Confirm DNS resolution, route to the cloud or cluster, and firewall
+rules for the required ports.</p>
+<p><strong>3. Check credentials:</strong> - Is the
+<strong>token</strong> file present, valid and not expired? Was it
+generated for this tenant or cluster? - Does the <code>-cvvrf</code>
+setting match the management VRF?</p>
+<p><strong>4. Check basics:</strong> - <strong>NTP</strong>: a wrong
+clock breaks TLS. - A proxy or inspection device that breaks the TLS
+session. - The <code>no shutdown</code> state of the daemon.</p>
+<p><strong>5. Check CloudVision side:</strong> - Is the device in a
+pending or unapproved state? - Is it a duplicate (same serial or system
+MAC, for example a cloned virtual switch)? - Is the cluster healthy,
+with enough capacity?</p>
+<p><strong>Arista EOS commands:</strong></p>
+<pre><code>show daemon TerminAttr
+show running-config section TerminAttr
+ping vrf MGMT cv.example.com
+show clock</code></pre>
+<p><strong>Common mistakes:</strong> regenerating tokens repeatedly
+without looking at the logs, which almost always say why the connection
+fails.</p>
+<h3
+id="q39-an-mlag-pair-is-unhealthy.-which-commands-do-you-use-and-what-do-you-look-for">Q39:
+An MLAG pair is unhealthy. Which commands do you use and what do you
+look for?</h3>
+<p><strong>Answer:</strong> Start with <code>show mlag</code>, which
+gives the state, the peer-link status, the local and peer addresses and
+the negotiation result.</p>
+<p><strong>Healthy:</strong> the state is Active, the peer-link is Up,
+and the negotiation status is Connected.</p>
+<p>Typical findings: - <strong>Disabled or inactive</strong>: the
+<code>mlag configuration</code> is incomplete (domain ID, local
+interface, peer address or peer-link missing). -
+<strong>Connecting</strong>: the peers cannot reach each other on the
+MLAG SVI. Check the VLAN 4094 trunk-group, the peer-link port-channel,
+whether the VLAN is allowed, and whether
+<code>no spanning-tree vlan-id 4094</code> is set. Ping the peer
+address. - <strong>Peer-link down</strong>: check member interfaces with
+<code>show interfaces status</code> and
+<code>show port-channel summary</code>, and optics and cabling. -
+<strong>Config mismatches</strong>: <code>show mlag config-sanity</code>
+lists inconsistent settings between peers such as STP mode, VLANs or the
+system ID. - <strong>Domain ID mismatch</strong>: both peers must use
+the same domain ID. - <strong>Reload delay</strong>: after a reboot,
+ports stay down during the <strong>reload-delay</strong> timer, which
+looks like a failure but is expected.</p>
+<p><strong>Member port-channels:</strong> -
+<code>show mlag interfaces</code> shows each MLAG ID and its state, such
+as active-full, active-partial (one side missing) or disabled. -
+<code>show lacp neighbor</code> and <code>show port-channel</code>
+verify the downstream device.</p>
+<p><strong>Arista EOS commands:</strong></p>
+<pre><code>show mlag
+show mlag detail
+show mlag interfaces
+show port-channel summary
+show interfaces status</code></pre>
+<p><strong>Common mistakes:</strong> changing STP or VLAN settings on
+one peer only, and not checking logs, which clearly name the
+inconsistency.</p>
+<h3
+id="q40-vms-behind-one-leaf-cannot-reach-vms-behind-another-in-an-evpn-vxlan-fabric.-what-is-your-troubleshooting-sequence">Q40:
+VMs behind one leaf cannot reach VMs behind another in an EVPN-VXLAN
+fabric. What is your troubleshooting sequence?</h3>
+<p><strong>Answer:</strong> Work bottom-up: underlay, then overlay
+control plane, then data plane.</p>
+<p><strong>1. Underlay</strong> - Can the VTEP loopbacks reach each
+other? Ping from loopback to loopback
+(<code>ping &lt;remote VTEP&gt; source Loopback1</code>). -
+<code>show ip bgp summary</code> for underlay sessions, and
+<code>show ip route</code> for the remote VTEP /32 with ECMP. - Check
+<strong>MTU</strong>: VXLAN needs extra headroom, so test with larger
+packets and the don't-fragment bit.</p>
+<p><strong>2. EVPN control plane</strong> -
+<code>show bgp evpn summary</code> should show established sessions with
+prefixes received. - <code>show bgp evpn route-type mac-ip</code> to see
+Type 2 routes for the hosts, and
+<code>show bgp evpn route-type imet</code> for Type 3. - Check
+<strong>route targets</strong> and <strong>RDs</strong> match across the
+leaves.</p>
+<p><strong>3. VXLAN data plane</strong> -
+<code>show interface Vxlan1</code> for the source interface, VLAN-VNI
+mappings and status. - <code>show vxlan vtep</code> lists remote VTEPs
+learned, so a missing leaf indicates a Type 3 or underlay problem. -
+<code>show vxlan address-table</code> lists remote MACs against the
+VTEP, confirming the control plane programmed the forwarding table. -
+<code>show vxlan vni</code> to compare VNI mappings.</p>
+<p><strong>4. Edge</strong> - Is the VLAN present and the access port up
+(<code>show interfaces status</code>)? - For inter-subnet traffic,
+verify the VRF, the SVI and virtual router MAC, and the L3 VNI mapping,
+then <code>show ip route vrf TENANT-A</code>. - With MLAG, check
+<code>show mlag</code> and that both peers use the same VTEP
+address.</p>
+<p><strong>Common mistakes:</strong> diving into the host before
+verifying the underlay MTU and loopback reachability.</p>
+<h3
+id="q41-how-do-you-troubleshoot-port-channel-link-and-interface-problems-quickly">Q41:
+How do you troubleshoot port-channel, link and interface problems
+quickly?</h3>
+<p><strong>Answer:</strong> Use a layered check from the physical link
+upwards.</p>
+<p><strong>Physical and link layer</strong> -
+<code>show interfaces status</code> gives a one-page view of every port:
+status, VLAN or mode, duplex, speed and type. -
+<code>show interfaces Ethernet1</code> for detailed counters, including
+input errors, CRC errors, drops and flaps. -
+<code>show interfaces Ethernet1 transceiver</code> (or the equivalent)
+for optical power levels, to detect dirty or failing optics. -
+<code>show logging</code> for link flaps and error-disable events, and
+<code>show interfaces status errdisabled</code> to find ports shut by
+protection features.</p>
+<p><strong>Port-channels</strong> -
+<code>show port-channel summary</code> (or
+<code>show port-channel</code>) for member state. -
+<code>show lacp neighbor</code> and <code>show lacp counters</code> to
+see whether PDUs are exchanged. - Common causes of a member being down:
+mismatched speed, a different partner system ID on one link
+(miscabling), LACP mode mismatch, or a VLAN or mode difference.</p>
+<p><strong>Layer 2</strong> - <code>show spanning-tree</code> and
+<code>show mac address-table</code> to find blocking ports, topology
+changes and MAC flapping.</p>
+<p><strong>Layer 3</strong> - <code>show ip interface brief</code>,
+<code>show ip route</code>, and <code>show arp</code>.</p>
+<p><strong>Arista EOS commands:</strong></p>
+<pre><code>show interfaces status
+show interfaces Ethernet1 counters errors
+show port-channel summary
+show lacp neighbor</code></pre>
+<p><strong>Common mistakes:</strong> replacing hardware before checking
+counters and optics, or ignoring the error-disable cause.</p>
+<h3
+id="q42-design-and-roll-out-a-new-leaf-spine-data-centre-fabric-with-avd-and-cloudvision.-what-is-your-plan">Q42:
+Design and roll out a new leaf-spine data-centre fabric with AVD and
+CloudVision. What is your plan?</h3>
+<p><strong>Scenario:</strong> A company builds a new data centre with 2
+spines, 8 racks (each a pair of MLAG leaves) and a border leaf pair.
+They want repeatable, reviewed changes.</p>
+<p><strong>Design considerations</strong> - <strong>Topology</strong>:
+L3 leaf-spine, eBGP underlay, EVPN-VXLAN overlay with symmetric IRB and
+anycast gateway. Define ASNs (shared spine ASN, one ASN per MLAG pair),
+loopback pools, and an MTU of 9214 or whatever the platforms support in
+the fabric. - <strong>Tenancy</strong>: VRFs per environment, VLAN to
+VNI mapping convention, and a border design for external connectivity. -
+<strong>Capacity</strong>: oversubscription target and spare spine
+ports.</p>
+<p><strong>Rollout plan</strong> - <strong>Data model</strong>: describe
+the fabric in <strong>AVD</strong> YAML in Git (topology, pools, VLANs,
+VRFs). - <strong>Lab first</strong>: validate with virtual EOS or a
+small physical pod and run state validation. -
+<strong>Onboarding</strong>: use <strong>ZTP</strong> with CloudVision
+so devices register and take their initial configuration. -
+<strong>Deployment</strong>: the pipeline generates configurations and
+delivers them to CloudVision as a <strong>Workspace</strong> or
+configlets, producing a <strong>Change Control</strong> that reviewers
+approve. - <strong>Validation</strong>: post-change checks for BGP,
+MLAG, EVPN, VTEPs and ping tests between hosts. -
+<strong>Operations</strong>: enable streaming telemetry, events and
+compliance, and write runbooks.</p>
+<p><strong>Common mistakes:</strong> hand-edited exceptions that bypass
+the data model, no MTU validation, and building the whole fabric in one
+change instead of staged pods.</p>
+<p><strong>Follow-up questions:</strong> how would you add a rack, and
+how would you roll back?</p>
+<h3
+id="q43-describe-how-you-would-migrate-a-cisco-based-data-centre-to-arista-with-minimal-disruption.">Q43:
+Describe how you would migrate a Cisco-based data centre to Arista with
+minimal disruption.</h3>
+<p><strong>Scenario:</strong> An aging Cisco three-tier or vPC-based
+network is being replaced by Arista leaf-spine with EVPN-VXLAN, while
+applications stay online.</p>
+<p><strong>Approach</strong> - <strong>Discovery</strong>: inventory
+VLANs, VRFs, routing, ACLs, QoS, STP topology, vPC domains, FHRP,
+multicast and special features. Identify what has no direct Arista
+equivalent. - <strong>Target design</strong>: define the new fabric and
+the <strong>interconnect</strong> between old and new. -
+<strong>Interconnect</strong>: connect the new border or a transit pair
+to the old core using trunks and routed links. Extend VLANs temporarily
+with L2 trunks and run OSPF or BGP between old and new for L3. -
+<strong>Stage the move</strong>: migrate <strong>rack by rack</strong>
+or application by application. Move the default gateway for a VLAN last,
+once hosts are on the new fabric. Use a consistent gateway cut-over plan
+(change from HSRP to the <strong>anycast gateway</strong>). -
+<strong>Spanning tree care</strong>: control the root and keep the
+migration boundary limited to avoid loops, because the old side is
+likely PVST+ and the new side MLAG or EVPN. - <strong>Equivalent
+features</strong>: map vPC to <strong>MLAG</strong> (similar concepts,
+different commands), HSRP to <strong>VARP</strong> or anycast gateway,
+and ACL and QoS syntax to EOS. - <strong>Testing and fallback</strong>:
+pre-built rollback for each stage, maintenance windows, and verification
+scripts. - <strong>Operations</strong>: train the team, and use
+<strong>CloudVision</strong> for visibility and compliance from day
+one.</p>
+<div class="accuracy">
+<p>MLAG and vPC look similar but are not compatible with each other. You
+cannot form a mixed pair, so migrate in whole pairs.</p>
+</div>
+<p><strong>Common mistakes:</strong> extending L2 for too long,
+forgetting dependencies such as DHCP relay, firewall rules and
+monitoring, and migrating all VLANs in one window.</p>
+<h3
+id="q44-describe-a-safe-change-control-workflow-for-a-risky-change-such-as-a-fabric-wide-bgp-policy-update.">Q44:
+Describe a safe change-control workflow for a risky change, such as a
+fabric-wide BGP policy update.</h3>
+<p><strong>Scenario:</strong> You must update an outbound route-map on
+all leaves and a mistake could withdraw routes fabric-wide.</p>
+<p><strong>Process</strong> - <strong>Intent in Git</strong>: change the
+data model (AVD variables or a studio input), open a pull request, and
+have it reviewed. Automated checks lint the data and render configs. -
+<strong>Lab test</strong>: apply to a virtual fabric or a test pod and
+run validation (BGP sessions, advertised and received prefixes,
+reachability). - <strong>Workspace and diff</strong>: build the change
+in a CloudVision <strong>Workspace</strong>, or generate configlets, and
+inspect the per-device configuration diff. - <strong>Change
+Control</strong>: create a change with <strong>stages</strong>: one
+canary leaf pair first, then one rack at a time, then the rest. Add
+<strong>pre-change</strong> snapshots and <strong>post-change
+checks</strong> (BGP summary, route counts, MLAG state) and stop the
+change on failure. - <strong>Approval</strong>: an independent approver
+reviews the diff and the plan. - <strong>Safeguards</strong>: on EOS use
+a <strong>configuration session</strong> with a <strong>commit
+timer</strong> on the canary so a loss of connectivity rolls back
+automatically. Schedule inside an agreed window. - <strong>Execute and
+monitor</strong>: watch <strong>Events</strong>, telemetry and
+application health during the run. - <strong>Rollback plan</strong>:
+documented, tested and fast (revert the change or push the previous
+version). - <strong>Close-out</strong>: confirm compliance, archive the
+evidence and record lessons.</p>
+<p><strong>Common mistakes:</strong> no canary, checks that only test
+control-plane state and not real traffic, and a rollback plan that is
+untested.</p>
+<p><strong>Follow-up questions:</strong> how would you handle a change
+that requires a reload of each leaf?</p>
+<h3
+id="q45-why-would-you-choose-arista-and-what-are-the-trade-offs-compared-with-other-vendors">Q45:
+Why would you choose Arista, and what are the trade-offs compared with
+other vendors?</h3>
+<p><strong>Answer:</strong> The decision depends on requirements rather
+than brand, so frame it as strengths, costs and risks.</p>
+<p><strong>Strengths commonly cited</strong> - <strong>Single EOS
+image</strong> across platforms, with a consistent CLI and feature
+behaviour. - <strong>State-oriented, Linux-based architecture</strong>
+with good fault isolation and open access for tooling. -
+<strong>Programmability</strong>: <strong>eAPI</strong>,
+<strong>gNMI</strong>, and a strong open-source automation story with
+<strong>AVD</strong>. - <strong>Telemetry</strong>:
+<strong>TerminAttr</strong> streaming and <strong>CloudVision</strong>
+time-travel give visibility that is hard to get with polling. -
+<strong>Data-centre focus</strong>: strong support for leaf-spine,
+EVPN-VXLAN, deep and shallow buffer options, and high speeds. -
+<strong>Operations</strong>: configuration sessions, rollback and a
+mature BGP implementation.</p>
+<p><strong>Trade-offs</strong> - <strong>Ecosystem breadth</strong>: a
+vendor with one stack across campus, WAN, security and wireless may
+offer a more integrated suite. Arista's campus and security portfolio is
+growing, so assess maturity for your needs. - <strong>Skills</strong>:
+teams used to another CLI and management platform need training. -
+<strong>Management platform</strong>: getting full value means adopting
+<strong>CloudVision</strong> and its licensing, plus data-model
+discipline. - <strong>Feature gaps</strong>: some niche protocols or
+legacy features may differ, so check requirements against release notes.
+- <strong>Cost and support model</strong>: compare total cost, including
+optics, licences and support, not just port price.</p>
+<p><strong>Architecture perspective</strong> - Run a <strong>proof of
+concept</strong> against your workloads, test failure scenarios, and
+verify the exact features you need on the exact platforms.</p>
+<p><strong>Common mistakes:</strong> deciding on speeds and feeds alone,
+or underestimating the people and process change that automation
+brings.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

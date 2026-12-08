@@ -36,14 +36,7 @@
    "desc": "Role-targeted question sets"
   }
  ],
- "roadmap": [
-  "Juniper Junos (routing, EVPN, firewall filters)",
-  "Azure networking and ExpressRoute",
-  "EIGRP and IS-IS deep dives",
-  "Cisco ASA and Firepower",
-  "MPLS L3VPN, QoS and IPv6 deep dives",
-  "Architecture and design case studies"
- ],
+ "roadmap": [],
  "topics": [
   {
    "slug": "rs",
@@ -90,6 +83,50 @@
    "new": 19
   },
   {
+   "slug": "eigrp-isis",
+   "title": "EIGRP & IS-IS",
+   "category": "routing",
+   "short": "IGP",
+   "description": "EIGRP DUAL and design, IS-IS levels, DIS, metrics, fast convergence, comparison and troubleshooting.",
+   "color": "#8b5cf6",
+   "file": "content/eigrp-isis.md",
+   "questions": 45,
+   "new": 45
+  },
+  {
+   "slug": "mpls",
+   "title": "MPLS",
+   "category": "routing",
+   "short": "MPLS",
+   "description": "Labels, LDP, L3VPN, L2VPN/EVPN, RSVP-TE, Segment Routing, vendor configs, troubleshooting and design.",
+   "color": "#0d9488",
+   "file": "content/mpls.md",
+   "questions": 55,
+   "new": 55
+  },
+  {
+   "slug": "qos-ipv6",
+   "title": "QoS & IPv6",
+   "category": "routing",
+   "short": "QoS",
+   "description": "DiffServ, MQC, policing/shaping, HQoS, IPv6 addressing, NDP, transition and troubleshooting.",
+   "color": "#d946ef",
+   "file": "content/qos-ipv6.md",
+   "questions": 28,
+   "new": 28
+  },
+  {
+   "slug": "junos",
+   "title": "Juniper Junos",
+   "category": "routing",
+   "short": "JNPR",
+   "description": "Junos architecture, commit model, routing policy, EVPN-VXLAN, SRX security and operations.",
+   "color": "#65a30d",
+   "file": "content/junos.md",
+   "questions": 40,
+   "new": 40
+  },
+  {
    "slug": "paloalto",
    "title": "Palo Alto Networks",
    "category": "security",
@@ -123,6 +160,17 @@
    "new": 45
   },
   {
+   "slug": "asa",
+   "title": "Cisco ASA & Firepower",
+   "category": "security",
+   "short": "ASA",
+   "description": "ASA NAT/ACLs, failover, contexts, VPN, FTD with FMC/FDM, troubleshooting and migration.",
+   "color": "#dc2626",
+   "file": "content/asa.md",
+   "questions": 40,
+   "new": 40
+  },
+  {
    "slug": "zscaler",
    "title": "Zscaler & Zero Trust",
    "category": "security",
@@ -154,6 +202,17 @@
    "file": "content/f5.md",
    "questions": 120,
    "new": 20
+  },
+  {
+   "slug": "arista",
+   "title": "Arista EOS & CloudVision",
+   "category": "datacenter",
+   "short": "ARISTA",
+   "description": "EOS, MLAG, BGP/EVPN-VXLAN leaf-spine, eAPI/AVD automation, telemetry and CloudVision.",
+   "color": "#0891b2",
+   "file": "content/arista.md",
+   "questions": 45,
+   "new": 45
   },
   {
    "slug": "sdwan",
@@ -211,6 +270,17 @@
    "new": 20
   },
   {
+   "slug": "azure",
+   "title": "Azure Networking & ExpressRoute",
+   "category": "cloud",
+   "short": "AZ",
+   "description": "VNets, UDRs, NSG/Firewall, VPN Gateway, ExpressRoute, Private Link, DNS and hybrid design.",
+   "color": "#3b82f6",
+   "file": "content/azure.md",
+   "questions": 40,
+   "new": 40
+  },
+  {
    "slug": "automation",
    "title": "Network Automation",
    "category": "automation",
@@ -231,6 +301,17 @@
    "file": "content/netlead.md",
    "questions": 63,
    "new": 0
+  },
+  {
+   "slug": "architecture",
+   "title": "Architecture Case Studies",
+   "category": "packs",
+   "short": "ARCH",
+   "description": "Design scenarios for lead and architect roles: campus, DC, WAN, cloud, resilience, migration and documentation.",
+   "color": "#a3a3a3",
+   "file": "content/architecture.md",
+   "questions": 35,
+   "new": 35
   },
   {
    "slug": "esko",

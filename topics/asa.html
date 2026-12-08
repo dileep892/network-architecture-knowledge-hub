@@ -1,0 +1,1577 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Cisco ASA &amp; Firepower Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="ASA NAT/ACLs, failover, contexts, VPN, FTD with FMC/FDM, troubleshooting and migration."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/asa.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/asa">Open the interactive version</a> · <a href="../">Home</a></p><h1>Cisco ASA &amp; Firepower</h1><p>ASA NAT/ACLs, failover, contexts, VPN, FTD with FMC/FDM, troubleshooting and migration.</p>
+<h3
+id="q1-how-does-the-cisco-asa-process-a-packet-and-what-makes-it-a-stateful-firewall">Q1:
+How does the Cisco ASA process a packet, and what makes it a stateful
+firewall?</h3>
+<p><strong>Answer:</strong> The ASA is a <strong>stateful
+firewall</strong>: it tracks each flow in a <strong>connection
+table</strong> (<code>show conn</code>) so that return traffic is
+permitted automatically without a separate rule.</p>
+<p>Simplified flow for the first packet of a new connection:</p>
+<ul>
+<li>Packet arrives on the <strong>ingress interface</strong> and the ASA
+checks the <strong>conn table</strong> for an existing flow.</li>
+<li>If no flow exists, the ASA does <strong>NAT untranslate</strong>
+(destination NAT, if any) and evaluates the <strong>access-list</strong>
+on the ingress interface (or the global ACL).</li>
+<li>It determines the egress interface (by <strong>route
+lookup</strong>, or by the interface named in a matching NAT rule), then
+applies the <strong>MPF inspection</strong> policy and <strong>source
+NAT</strong>.</li>
+<li>A new conn entry (and xlate if needed) is <strong>created</strong>
+and the packet is forwarded.</li>
+</ul>
+<p>Subsequent packets of the same flow match the conn entry and take a
+<strong>fast path</strong>, skipping the full ACL/NAT evaluation. TCP is
+tracked with the handshake and sequence numbers; UDP and ICMP use idle
+timers and (for ICMP) need <code>inspect icmp</code> for stateful return
+handling.</p>
+<div class="accuracy">
+<p>Only the <strong>first packet</strong> is checked against the ACL.
+Editing an ACL does not tear down existing connections; use
+<code>clear conn</code> or <code>clear local-host</code> if you need
+immediate effect.</p>
+</div>
+<p>Keep the order of operations in mind for interviews: <strong>ACL,
+NAT, routing, inspection</strong> each have a defined place, and since
+8.3 the ACL uses <strong>real (untranslated) addresses</strong>.</p>
+<h3
+id="q2-explain-security-levels-and-nameif-on-an-asa-and-the-default-traffic-rules-they-create.">Q2:
+Explain security levels and nameif on an ASA, and the default traffic
+rules they create.</h3>
+<p><strong>Answer:</strong> Each routed interface needs a
+<strong>nameif</strong> (a logical name such as <code>inside</code>,
+<code>dmz</code>, <code>outside</code>) and a
+<strong>security-level</strong> from 0 to 100. Higher means more
+trusted; convention is outside = 0, inside = 100, DMZ somewhere between
+(for example 50).</p>
+<p>Default behavior:</p>
+<ul>
+<li>Traffic from a <strong>higher</strong> level to a
+<strong>lower</strong> level is allowed (subject to NAT) without an ACL,
+as long as no ACL is applied to the ingress interface.</li>
+<li>Traffic from a <strong>lower</strong> to a <strong>higher</strong>
+level is <strong>denied</strong> unless an ACL permits it.</li>
+<li>Traffic between interfaces of <strong>equal level</strong> is
+blocked unless <code>same-security-traffic permit inter-interface</code>
+is configured.</li>
+<li>Hairpinning on one interface needs
+<code>same-security-traffic permit intra-interface</code> (common for
+VPN clients going back out).</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>interface GigabitEthernet0/0
+ nameif outside
+ security-level 0
+ ip address 203.0.113.2 255.255.255.0
+!
+interface GigabitEthernet0/1
+ nameif inside
+ security-level 100
+ ip address 10.1.1.1 255.255.255.0
+!
+same-security-traffic permit intra-interface</code></pre>
+<p>Once you apply <strong>any</strong> ACL to an interface with
+<code>access-group</code>, the implicit security-level behavior for that
+interface is replaced by the ACL, ending in an <strong>implicit
+deny</strong>. Best practice in modern designs is to write explicit ACLs
+everywhere and treat security levels mostly as a default, not a security
+policy.</p>
+<h3
+id="q3-what-interface-types-does-the-asa-support-physical-subinterface-redundant-port-channel-bvi">Q3:
+What interface types does the ASA support (physical, subinterface,
+redundant, port-channel, BVI)?</h3>
+<p><strong>Answer:</strong> The ASA supports several interface
+constructs, each with a nameif and security level when routed:</p>
+<ul>
+<li><strong>Physical interfaces</strong> with speed/duplex settings.
+Management-only interfaces exist on many models.</li>
+<li><strong>Subinterfaces (802.1Q)</strong> on a physical or
+port-channel parent: <code>interface GigabitEthernet0/1.100</code> with
+<code>vlan 100</code>. The parent usually carries no IP and is not given
+a nameif when used as a trunk.</li>
+<li><strong>Redundant interfaces</strong>: two physical interfaces
+paired as one logical interface; one active, one standby. This protects
+against link or port failure but not a switch failure in a way LACP
+can.</li>
+<li><strong>EtherChannel (port-channel)</strong> with LACP
+(active/passive) or static <code>on</code> mode, giving bandwidth
+aggregation and link redundancy. Port-channel of 802.1Q subinterfaces is
+a very common uplink design.</li>
+<li><strong>BVI/bridge-group</strong> interfaces for <strong>transparent
+mode</strong>, and VNI/VTEP or VTI <strong>tunnel</strong> interfaces
+for VXLAN and routed IPsec.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>interface Port-channel1
+ no nameif
+interface Port-channel1.100
+ vlan 100
+ nameif dmz
+ security-level 50
+ ip address 172.16.100.1 255.255.255.0
+interface GigabitEthernet0/2
+ channel-group 1 mode active
+ no shutdown</code></pre>
+<p>Supported counts and platform limits (maximum VLANs, EtherChannels,
+members per bundle) depend on the model and license, so check the
+datasheet.</p>
+<h3
+id="q4-how-do-access-lists-work-on-the-asa-extended-acls-interface-acls-and-global-acl">Q4:
+How do access lists work on the ASA: extended ACLs, interface ACLs and
+global ACL?</h3>
+<p><strong>Answer:</strong> ASA firewalling policy is expressed mainly
+with <strong>extended ACLs</strong>
+(<code>access-list NAME extended permit|deny ...</code>), applied with
+<strong>access-group</strong>. ACLs are evaluated top-down, first match
+wins, with an <strong>implicit deny</strong> at the end.</p>
+<ul>
+<li><strong>Interface ACL</strong>:
+<code>access-group OUTSIDE_IN in interface outside</code> filters
+traffic entering that interface. The <code>out</code> direction exists
+but is rarely used.</li>
+<li><strong>Global ACL</strong>:
+<code>access-group GLOBAL_ACL global</code> (since 8.3(1)) applies to
+traffic entering any interface that has no interface-specific ACL match.
+Interface ACLs are evaluated first, then the global ACL.</li>
+<li>Other types: <strong>standard</strong> (route matching),
+<strong>EtherType</strong> (transparent mode), <strong>webtype</strong>
+(clientless SSL VPN), and <strong>IPv6</strong> support is unified in
+extended ACLs since 9.0.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>access-list OUTSIDE_IN extended permit tcp any host 10.2.2.10 eq 443
+access-list OUTSIDE_IN extended deny ip any any log
+access-group OUTSIDE_IN in interface outside</code></pre>
+<p>Use <strong>remark</strong> lines, <strong>object groups</strong> and
+<strong>time-range</strong> for maintainability, and
+<code>show access-list</code> to read <strong>hit counts</strong>. Note
+the ACL uses the <strong>real IP</strong> of the destination host
+(post-8.3), not the mapped address. Logging with <code>log</code> raises
+syslog 106100 for each flow and can generate heavy volume if
+over-used.</p>
+<h3
+id="q5-what-are-objects-and-object-groups-and-why-use-them-instead-of-raw-ips-in-acls-and-nat">Q5:
+What are objects and object-groups, and why use them instead of raw IPs
+in ACLs and NAT?</h3>
+<p><strong>Answer:</strong> <strong>Objects</strong> name a single
+element and <strong>object-groups</strong> collect elements, making
+configs readable and edits safe.</p>
+<ul>
+<li><code>object network</code> holds a host, subnet, range or FQDN. It
+can also carry an <strong>auto NAT</strong> statement.</li>
+<li><code>object service</code> names a protocol/port (or range).</li>
+<li><code>object-group network</code> holds network objects or nested
+groups; <code>object-group service</code> and
+<code>object-group protocol</code> work similarly;
+<code>object-group user</code> and <code>security</code> support
+identity features.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>object network WEB-SRV
+ host 10.2.2.10
+object network DMZ-NET
+ subnet 10.2.2.0 255.255.255.0
+object-group service WEB-PORTS tcp
+ port-object eq 80
+ port-object eq 443
+access-list OUTSIDE_IN extended permit tcp any object WEB-SRV object-group WEB-PORTS</code></pre>
+<p>Benefits:</p>
+<ul>
+<li>A single change to the object updates every ACL and NAT rule that
+references it.</li>
+<li>The ASA <strong>compiles</strong> object-group ACLs into one
+expanded ruleset in memory; the visible config stays short, and
+<code>show access-list</code> displays the expanded entries with hit
+counts.</li>
+<li>Network objects are the normal building blocks for <strong>twice
+NAT</strong> and are the unit of configuration that FMC/FDM and the
+migration tool convert.</li>
+</ul>
+<p>A caution: <strong>an object can have only one NAT
+statement</strong>, and changing an object that already carries NAT (for
+example host to subnet) is restricted, so remove the NAT line first.
+Nested group depth and size limits exist per release.</p>
+<h3 id="q6-describe-routed-mode-versus-transparent-mode-on-the-asa.">Q6:
+Describe routed mode versus transparent mode on the ASA.</h3>
+<p><strong>Answer:</strong> In <strong>routed mode</strong> (default)
+the ASA is a Layer 3 hop: each interface has an IP address, it routes
+between subnets, supports NAT, DHCP, dynamic routing and VPN.</p>
+<p>In <strong>transparent mode</strong>
+(<code>firewall transparent</code>) the ASA acts as a
+<strong>bump-in-the-wire</strong> at Layer 2. Interfaces are placed into
+a <strong>bridge-group</strong> with a <strong>BVI</strong> that carries
+a management IP; hosts on both sides stay in the same subnet.</p>
+<p>Key points for transparent mode:</p>
+<ul>
+<li>Inspection and ACLs still work; <strong>ARP inspection</strong> and
+<strong>MAC learning</strong> are available.</li>
+<li>Non-IP traffic passes only if allowed by <strong>EtherType
+ACLs</strong>.</li>
+<li>Traffic from a lower to a higher level still needs an ACL; ARP is
+permitted by default.</li>
+<li>Dynamic routing protocols do not run on the ASA itself but can
+<strong>pass through</strong> with ACLs; NAT and VPN support are limited
+compared with routed mode (check release notes for current
+support).</li>
+<li>Since 8.4(1) multiple bridge groups are supported per context.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>firewall transparent
+interface BVI1
+ ip address 192.168.10.5 255.255.255.0
+interface GigabitEthernet0/0
+ bridge-group 1
+ nameif inside
+ security-level 100
+interface GigabitEthernet0/1
+ bridge-group 1
+ nameif outside
+ security-level 0</code></pre>
+<p>Use it to insert a firewall without re-addressing; beware of loops
+since the ASA does not run spanning tree.</p>
+<h3
+id="q7-what-is-modular-policy-framework-mpf-and-how-do-class-map-policy-map-and-service-policy-fit-together">Q7:
+What is Modular Policy Framework (MPF) and how do class-map, policy-map
+and service-policy fit together?</h3>
+<p><strong>Answer:</strong> <strong>Modular Policy Framework</strong>
+applies non-ACL features such as protocol inspection, connection limits,
+QoS, and timeouts to selected traffic.</p>
+<ul>
+<li><strong>class-map</strong>: classifies traffic (match ACL, port,
+default-inspection-traffic, DSCP).</li>
+<li><strong>policy-map</strong>: binds actions to a class
+(<code>inspect</code>, <code>set connection</code>, <code>police</code>,
+<code>priority</code>).</li>
+<li><strong>service-policy</strong>: attaches a policy-map to an
+interface or <strong>globally</strong>.</li>
+</ul>
+<p>The default config ships with
+<code>class-map inspection_default</code>,
+<code>policy-map global_policy</code> and
+<code>service-policy global_policy global</code>, inspecting DNS, FTP,
+SIP, SQLNET, TFTP and others (ICMP is <strong>not</strong> inspected by
+default; add <code>inspect icmp</code> if needed).</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>class-map WEB-CLASS
+ match access-list WEB-ACL
+policy-map global_policy
+ class WEB-CLASS
+  set connection conn-max 5000 embryonic-conn-max 1000
+  set connection timeout idle 1:00:00
+service-policy global_policy global</code></pre>
+<p>Rules to remember:</p>
+<ul>
+<li>Only <strong>one policy-map</strong> may be active per interface,
+plus one global.</li>
+<li>Interface policies take precedence over global for the same
+feature.</li>
+<li><strong>Inspection engines</strong> (FTP, SIP, DNS, HTTP, ESMTP)
+open dynamic pinholes for secondary channels and may rewrite embedded
+IPs. Disable an inspection (<code>no inspect sip</code>) if it breaks an
+application.</li>
+<li><code>policy-map type inspect http</code> adds application-layer
+rules.</li>
+</ul>
+<h3
+id="q8-which-essential-management-and-monitoring-features-does-an-asa-admin-configure-aaa-logging-ntp-snmp">Q8:
+Which essential management and monitoring features does an ASA admin
+configure (AAA, logging, NTP, SNMP)?</h3>
+<p><strong>Answer:</strong> A hardened ASA has <strong>management
+plane</strong> controls in addition to traffic policy.</p>
+<ul>
+<li><strong>Access</strong>: restrict <code>ssh</code>,
+<code>http</code> (ASDM) and <code>telnet</code> (avoid) by source and
+interface, e.g. <code>ssh 10.9.9.0 255.255.255.0 management</code>. Use
+<code>aaa authentication ssh console TACACS-GRP LOCAL</code> (TACACS-GRP
+being your <code>aaa-server</code> group) with a local fallback and
+<code>aaa authorization command</code> for command control.</li>
+<li><strong>Logging</strong>: set <code>logging enable</code>,
+<code>logging timestamp</code>,
+<code>logging buffered informational</code>,
+<code>logging host management 10.9.9.50</code>, and
+<code>logging trap</code>. Syslog IDs matter: <strong>106023</strong>
+(deny by ACL), <strong>302013/302014</strong> (TCP build/teardown),
+<strong>305011</strong> (xlate built), <strong>710003</strong> (access
+denied to the box). Use <code>logging list</code> and
+<code>logging message</code> to tune verbosity.</li>
+<li><strong>Time</strong>: configure <strong>NTP</strong> with
+authentication, because correlation and certificates depend on it.</li>
+<li><strong>SNMP</strong>: prefer SNMPv3; restrict the polling
+hosts.</li>
+<li><strong>Control-plane protection</strong>: <code>icmp permit</code>,
+<code>icmp deny any outside</code>, and
+<strong>threat-detection</strong> (basic and scanning) to detect and
+optionally shun abusive sources.</li>
+<li><strong>Config hygiene</strong>: <code>write memory</code>, off-box
+backups, <code>show version</code> for license,
+<code>show running-config</code> rules.</li>
+</ul>
+<div class="update">
+<p>Newer releases deprecate weak protocols such as SSHv1 and telnet to
+the box, and tighten default ciphers; check release notes before
+upgrading.</p>
+</div>
+<h3
+id="q9-what-changed-in-asa-nat-in-version-8.3-and-how-do-you-configure-auto-object-nat">Q9:
+What changed in ASA NAT in version 8.3, and how do you configure auto
+(object) NAT?</h3>
+<p><strong>Answer:</strong> Before <strong>8.3</strong>, NAT used
+<code>nat</code>/<code>global</code>/<code>static</code> commands with
+NAT IDs, and ACLs referenced <strong>translated (mapped)</strong>
+addresses. Version <strong>8.3</strong> redesigned NAT:</p>
+<ul>
+<li>NAT is configured under <strong>network objects</strong> (auto NAT)
+or with <code>nat</code> global-config statements (<strong>twice/manual
+NAT</strong>).</li>
+<li>ACLs now reference the <strong>real (pre-NAT) address</strong>, not
+the mapped one.</li>
+<li>NAT exemption became <strong>identity NAT</strong>;
+<code>nat-control</code> was removed, so traffic without a NAT rule is
+simply not translated.</li>
+<li>Upgrading from older versions auto-converts the config, but should
+be tested.</li>
+</ul>
+<p><strong>Auto NAT</strong> ties translation to the object itself (the
+real source address is the object):</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>object network INSIDE-NET
+ subnet 10.1.1.0 255.255.255.0
+ nat (inside,outside) dynamic interface
+object network WEB-SRV
+ host 10.2.2.10
+ nat (dmz,outside) static 203.0.113.10</code></pre>
+<p>The first is <strong>dynamic PAT</strong> to the outside interface
+IP; the second a <strong>static one-to-one</strong> NAT whose reverse
+direction allows inbound connections, provided an ACL permits them to
+<strong>10.2.2.10</strong>.</p>
+<p>Limits: auto NAT can match only the <strong>source</strong> of a
+flow; a single object holds <strong>one NAT statement</strong>;
+policy-based or destination-aware translation requires twice NAT. Types
+are <code>static</code>, <code>dynamic</code> (pool),
+<code>dynamic pat (hide)</code> and <code>dynamic interface</code>.</p>
+<h3
+id="q10-compare-auto-nat-and-twice-nat-manual-nat-and-explain-the-nat-order-of-operations.">Q10:
+Compare auto NAT and twice NAT (manual NAT) and explain the NAT order of
+operations.</h3>
+<p><strong>Answer:</strong> <strong>Twice NAT</strong> (manual NAT) is
+defined with a global <code>nat (real,mapped) ...</code> command and can
+match <strong>source and destination</strong> (and service) together.
+That enables <strong>policy NAT</strong>, where the translation depends
+on where traffic is going, and identity NAT for VPN exemption.</p>
+<p>The ASA evaluates NAT rules in <strong>three sections</strong>, first
+match wins:</p>
+<ol type="1">
+<li><strong>Section 1 – manual (twice) NAT</strong> in configuration
+order (unless declared <code>after-auto</code>).</li>
+<li><strong>Section 2 – auto NAT</strong>, ordered by static before
+dynamic, then by more specific (smaller) real address first, then by
+name.</li>
+<li><strong>Section 3 – manual NAT with
+<code>after-auto</code></strong>, in configuration order.</li>
+</ol>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>object network PARTNER-NET
+ subnet 192.168.50.0 255.255.255.0
+nat (inside,outside) source static INSIDE-NET INSIDE-NET destination static PARTNER-NET PARTNER-NET
+nat (inside,outside) after-auto source dynamic any interface</code></pre>
+<p>Use <code>show nat detail</code> to verify order and
+<code>translate_hits</code>. Common guidance:</p>
+<ul>
+<li>Put <strong>specific exemptions</strong> in section 1; a catch-all
+PAT in section 3.</li>
+<li>Keep rule order deliberate, because a broad manual rule shadows auto
+NAT below it.</li>
+<li>Prefer auto NAT for simple one-to-one and hide NAT; use twice NAT
+only when you need destination awareness or service translation.</li>
+</ul>
+<h3
+id="q11-what-is-identity-nat-and-when-do-you-use-it-for-example-for-vpn-traffic">Q11:
+What is identity NAT and when do you use it, for example for VPN
+traffic?</h3>
+<p><strong>Answer:</strong> <strong>Identity NAT</strong> translates an
+address to itself, effectively <strong>exempting</strong> it from the
+broader NAT rule. It replaces the pre-8.3 <code>nat 0 access-list</code>
+(NAT exemption).</p>
+<p>The classic use is a site-to-site or remote-access VPN where internal
+traffic must keep its real address while internet-bound traffic is
+PATed:</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>object network LOCAL-LAN
+ subnet 10.1.1.0 255.255.255.0
+object network REMOTE-LAN
+ subnet 10.20.0.0 255.255.0.0
+nat (inside,outside) source static LOCAL-LAN LOCAL-LAN destination static REMOTE-LAN REMOTE-LAN no-proxy-arp route-lookup</code></pre>
+<p>Points to know:</p>
+<ul>
+<li>It is a <strong>twice NAT</strong> rule because it must match the
+<strong>destination</strong>; it sits in section 1 so it is hit before
+the generic PAT.</li>
+<li><strong>no-proxy-arp</strong> stops the ASA from answering ARP for
+the mapped addresses on the egress interface, which is important when
+the mapped address is on a connected subnet.</li>
+<li><strong>route-lookup</strong> makes the ASA pick the egress
+interface by routing table instead of the interface named in the NAT
+statement; typically needed for identity NAT with
+hairpinned/remote-access scenarios.</li>
+<li>The same technique exempts any traffic (for example inside to DMZ)
+from a broader NAT rule.</li>
+</ul>
+<p>A frequent bug: forgetting identity NAT after adding a new VPN
+subnet, causing VPN traffic to be PATed and failing the crypto ACL
+match.</p>
+<h3
+id="q12-what-is-proxy-arp-in-the-asa-nat-context-and-how-can-it-cause-problems">Q12:
+What is proxy ARP in the ASA NAT context and how can it cause
+problems?</h3>
+<p><strong>Answer:</strong> When you create a NAT rule whose
+<strong>mapped address</strong> lies on the directly connected subnet of
+the mapped interface, upstream hosts need to resolve that IP to a MAC.
+The ASA answers <strong>ARP requests</strong> for the mapped addresses
+on that interface: this is <strong>proxy ARP</strong>. It is on by
+default for NAT rules and can be disabled per rule with
+<code>no-proxy-arp</code>.</p>
+<p>Typical situations:</p>
+<ul>
+<li>A static NAT of <code>10.2.2.10</code> to <code>203.0.113.10</code>
+on the <code>203.0.113.0/24</code> outside segment: the upstream router
+ARPs for <code>.10</code>, and the ASA responds with its outside
+MAC.</li>
+<li>If the mapped address is <strong>not</strong> on the connected
+subnet, the upstream router must instead have a <strong>route</strong>
+pointing at the ASA, and proxy ARP is irrelevant.</li>
+</ul>
+<p>Problems:</p>
+<ul>
+<li><strong>Identity NAT</strong> on a connected subnet with proxy ARP
+left on can make the ASA answer for real hosts' addresses on the wrong
+side, black-holing traffic. Fix with <code>no-proxy-arp</code>.</li>
+<li>Stale ARP entries on neighbors after changing a NAT mapping; clear
+the ARP on the router or wait for timeout.</li>
+<li>Overlapping mapped ranges on multiple interfaces.</li>
+</ul>
+<p>Verify with <code>show arp</code>, <code>show nat detail</code> and a
+<code>capture</code> filtering <code>arp</code>. Remember that a NAT
+rule alone is not enough for inbound access: the <strong>ACL on the
+outside</strong> must still permit the real destination.</p>
+<h3
+id="q13-how-do-you-design-nat-for-a-dmz-web-server-published-to-the-internet-including-the-acl">Q13:
+How do you design NAT for a DMZ web server published to the internet,
+including the ACL?</h3>
+<p><strong>Answer:</strong> Three pieces are required: a <strong>static
+NAT</strong>, an <strong>inbound ACL</strong>, and (usually)
+<strong>outbound policy</strong> for the server.</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>object network WEB-SRV
+ host 172.16.50.10
+ nat (dmz,outside) static 203.0.113.10
+object-group service WEB-PORTS tcp
+ port-object eq 80
+ port-object eq 443
+access-list OUTSIDE_IN extended permit tcp any object WEB-SRV object-group WEB-PORTS
+access-group OUTSIDE_IN in interface outside</code></pre>
+<p>Design points:</p>
+<ul>
+<li>Since 8.3 the ACL names the <strong>real</strong> address
+(<code>172.16.50.10</code>), not <code>203.0.113.10</code>.</li>
+<li>For a single port, you can use <strong>static PAT</strong> (port
+translation) to share one public IP:
+<code>nat (dmz,outside) static interface service tcp 443 443</code>.</li>
+<li>The DMZ level should be below inside; allow inside-to-DMZ for
+administration but deny <strong>DMZ to inside</strong> except specific
+replies or app flows (database ports on named hosts).</li>
+<li>Apply <code>threat-detection</code>, <strong>connection
+limits</strong> with <code>set connection conn-max</code> and
+<strong>TCP randomization</strong>/SYN-cookie protection per server to
+blunt floods.</li>
+<li>Add an HTTP/IPS layer (WAF, Firepower module/FTD) when required,
+because ASA inspection alone is not an application-layer security.</li>
+</ul>
+<div class="accuracy">
+<p>A static NAT does not by itself open access. Without a permitting ACL
+the inbound connection is dropped by the ACL and logged as 106023.</p>
+</div>
+<h3
+id="q14-how-do-acls-with-fqdn-objects-time-ranges-and-logging-behave-and-what-are-the-pitfalls">Q14:
+How do ACLs with FQDN objects, time-ranges and logging behave, and what
+are the pitfalls?</h3>
+<p><strong>Answer:</strong> The ASA can build rules around names and
+schedules, but each has caveats.</p>
+<ul>
+<li><strong>FQDN network objects</strong>
+(<code>object network CDN</code> / <code>fqdn www.example.com</code>)
+resolve through the DNS server configured under
+<code>dns domain-lookup &lt;interface&gt;</code> and
+<code>dns server-group</code>. The resolved IPs are refreshed based on
+<strong>TTL</strong>. Pitfalls: needs working DNS reachability, short
+TTL or large round-robin pools cause churn, and CDN-hosted names whose
+addresses vary by resolver are unreliable; use them for stable names.
+They can be used in ACLs but not as a <strong>NAT</strong> real address
+in every position.</li>
+<li><strong>time-range</strong> (<code>time-range WORKHOURS</code> /
+<code>periodic weekdays 08:00 to 18:00</code>) activates an ACE only in
+the window; it depends on accurate <strong>NTP</strong>. Existing
+connections are not torn down when the window ends.</li>
+<li><strong>Logging</strong> per ACE: <code>log</code> or
+<code>log informational interval 600</code> produces
+<strong>106100</strong> syslogs (flow-based, with hit count at
+interval). Without the keyword, hits are only counted, with deny logs
+sent as <strong>106023</strong>.</li>
+<li><strong>Inactive</strong> ACEs (<code>inactive</code>) can be
+disabled without deleting.</li>
+<li>Large ACLs: the ASA compiles them into data-plane tables; on very
+large object-group-based lists, <strong>object-group search</strong>
+(<code>object-group-search access-control</code>, where supported) can
+reduce memory at some performance cost.</li>
+</ul>
+<p>Use <code>show access-list &lt;name&gt;</code> for hit counts and
+<code>show asp table classify</code> to confirm what the data plane
+actually holds, and trim unused rules by <strong>hit count
+review</strong>.</p>
+<h3
+id="q15-how-do-you-apply-connection-limits-tcp-normalization-and-threat-detection-to-protect-services">Q15:
+How do you apply connection limits, TCP normalization and threat
+detection to protect services?</h3>
+<p><strong>Answer:</strong> Protection features sit in MPF and in global
+threat settings.</p>
+<ul>
+<li><strong>Connection limits</strong>:
+<code>set connection conn-max</code>, <code>embryonic-conn-max</code>
+(half-open), <code>per-client-max</code> and
+<code>per-client-embryonic-max</code> in a policy-map class. Exceeding
+the embryonic limit triggers <strong>TCP intercept</strong> (SYN
+cookies), where the ASA completes the handshake on behalf of the server
+until the client proves legitimate.</li>
+<li><strong>TCP normalizer</strong> (<code>tcp-map</code>): rejects odd
+flags, checks window and sequence, clears reserved bits, controls
+out-of-order queue depth and TCP options;
+<code>check-retransmission</code> and <code>checksum-verification</code>
+add strictness.</li>
+<li><strong>Threat detection</strong>:
+<code>threat-detection basic-threat</code> counts drops against rate
+thresholds; <code>threat-detection scanning-threat shun</code> can shun
+scanners; <code>threat-detection statistics</code> provides top-N
+reports. Use <code>show threat-detection rate</code> and
+<code>show threat-detection shun</code>. <strong>Shun</strong> blocks a
+source with <code>shun &lt;ip&gt;</code>.</li>
+<li><strong>uRPF</strong>:
+<code>ip verify reverse-path interface outside</code> drops spoofed
+sources.</li>
+<li><strong>Fragment</strong> limits: <code>fragment chain</code> and
+<code>fragment size</code> reduce reassembly abuse.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>class-map WEB-CLASS
+ match access-list WEB-ACL
+policy-map global_policy
+ class WEB-CLASS
+  set connection conn-max 20000 embryonic-conn-max 2000 per-client-max 100</code></pre>
+<p>Test limits under load, because overly aggressive values cause false
+positives for NAT'd clients behind one IP.</p>
+<h3
+id="q16-explain-asa-failover-options-for-nat-related-and-inspection-state-what-is-replicated-and-what-is-not">Q16:
+Explain ASA failover options for NAT-related and inspection state: what
+is replicated and what is not?</h3>
+<p><strong>Answer:</strong> With <strong>stateful failover</strong>, the
+active ASA replicates state to the standby over the <strong>state
+link</strong>, so established flows survive a switchover. Replicated
+items typically include:</p>
+<ul>
+<li><strong>TCP and UDP connection</strong> tables (HTTP connections
+only if <code>failover replication http</code> is set).</li>
+<li><strong>xlate</strong> (NAT) table, <strong>ARP</strong> table (in
+routed mode), and <strong>MAC</strong> table in transparent mode.</li>
+<li><strong>ISAKMP/IPsec SA</strong> database, SIP signaling sessions,
+and other inspection state.</li>
+</ul>
+<p>Not replicated by default:</p>
+<ul>
+<li><strong>HTTP</strong> connections (turn on
+<code>failover replication http</code> to carry them, trading CPU for
+resilience).</li>
+<li><strong>DHCP server</strong> address leases and some other state;
+check the failover documentation for your release.</li>
+<li><strong>Dynamic routing</strong> adjacencies re-form after a
+switchover; <strong>NSF/graceful restart</strong> can reduce the
+disruption where supported.</li>
+<li><strong>Multicast</strong> and some <strong>inspected</strong>
+protocol states depend on release and engine.</li>
+<li>Remote-access VPN session replication (AnyConnect, clientless SSL
+VPN) depends on failover mode and release; check feature notes for your
+version.</li>
+</ul>
+<p>If the state link is absent, the new active unit starts with
+<strong>stateless</strong> failover: existing flows reset, and hosts
+must re-open sessions. The new active unit takes over the active IP and
+MAC addresses (and sends gratuitous ARP), so upstream devices and NAT
+mappings need no change.</p>
+<h3
+id="q17-how-does-asa-activestandby-failover-work-and-what-does-it-require">Q17:
+How does ASA Active/Standby failover work, and what does it
+require?</h3>
+<p><strong>Answer:</strong> In <strong>Active/Standby</strong>, one unit
+passes traffic while the peer waits. Both units share
+<strong>configuration</strong> (synced from active to standby), and the
+standby takes the active <strong>IP and MAC</strong> on failover.</p>
+<p>Requirements:</p>
+<ul>
+<li>Same <strong>model</strong>, same number and type of interfaces,
+same <strong>RAM</strong> and modules, and compatible
+<strong>software</strong> (minor differences are allowed during an
+upgrade).</li>
+<li><strong>Licensing</strong> requirements differ by platform and
+release (licenses are generally combined across the pair), so check the
+licensing documentation.</li>
+<li>A dedicated <strong>failover link</strong> (LAN-based) and
+optionally a separate <strong>stateful link</strong>; sharing a link is
+permitted but not ideal.</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>failover lan unit primary
+failover lan interface FOLINK GigabitEthernet0/3
+failover link STATELINK GigabitEthernet0/4
+failover interface ip FOLINK 10.255.255.1 255.255.255.252 standby 10.255.255.2
+failover interface ip STATELINK 10.255.254.1 255.255.255.252 standby 10.255.254.2
+failover</code></pre>
+<p>Triggers: loss of <strong>hello</strong> messages on the failover
+link, failed <strong>monitored interface</strong> (hold timer, with a
+configurable <code>failover interface-policy</code>), or a failed
+module. Use <code>failover polltime</code> and
+<code>failover holdtime</code> to tune detection. Configure
+<strong>standby IPs</strong> on monitored interfaces; without them only
+link state is monitored, not the richer ARP/ping interface tests. Verify
+with <code>show failover</code> and
+<code>show failover history</code>.</p>
+<h3
+id="q18-what-are-activeactive-failover-and-multiple-security-contexts-and-when-is-it-a-good-idea">Q18:
+What are Active/Active failover and multiple security contexts, and when
+is it a good idea?</h3>
+<p><strong>Answer:</strong> <strong>Multiple-context mode</strong>
+splits one ASA into virtual firewalls: a <strong>system</strong> context
+(physical interfaces, failover, context creation), an
+<strong>admin</strong> context, and user contexts. Each context has its
+own policies, interfaces, NAT, and in many releases routing.</p>
+<p><strong>Active/Active failover</strong> requires multiple-context
+mode. Contexts are assigned to <strong>failover group 1 or 2</strong>;
+each group's primary unit can be a different appliance, so both units
+forward traffic for different contexts.</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>failover group 1
+ primary
+failover group 2
+ secondary
+context CUST-A
+ allocate-interface GigabitEthernet0/1
+ allocate-interface GigabitEthernet0/2
+ join-failover-group 1
+ config-url disk0:/cust-a.cfg</code></pre>
+<p>Points:</p>
+<ul>
+<li>Aggregate capacity is <strong>not doubled</strong>: each unit must
+be able to carry <strong>both</strong> groups after a failure, so total
+load per unit is limited to about half.</li>
+<li>Resource management with <strong>class</strong> and
+<code>limit-resource</code> stops one context starving others (conns,
+rate, VPN peers).</li>
+<li><strong>Shared interfaces</strong> are classified by unique
+<strong>MAC address</strong> (<code>mac-address auto</code>) or by
+NAT.</li>
+<li>Some features are limited or unsupported in multiple-context mode
+(for example remote-access VPN was unsupported until 9.6, and dynamic
+routing, multicast and some other features have restrictions); check the
+release notes for your version.</li>
+</ul>
+<p>Choose it for multi-tenant environments or to use both appliances in
+a failover pair. In practice, many teams prefer Active/Standby (simpler)
+or clustering (real scale).</p>
+<h3
+id="q19-describe-asa-clustering-at-a-concept-level-roles-interface-modes-and-flow-ownership.">Q19:
+Describe ASA clustering at a concept level: roles, interface modes and
+flow ownership.</h3>
+<p><strong>Answer:</strong> <strong>Clustering</strong> combines
+multiple identical ASA units (supported on specific platforms such as
+Firepower 4100/9300 and some ASA 5500-X models, with node limits that
+vary by platform and release) into one logical firewall that scales
+throughput and provides redundancy.</p>
+<p>Concepts:</p>
+<ul>
+<li><strong>Control unit</strong> (formerly master) handles
+configuration and some services; the others are <strong>data
+units</strong>.</li>
+<li><strong>Cluster Control Link (CCL)</strong> is a dedicated
+EtherChannel that carries control traffic, state replication and
+forwarded packets; its MTU must be larger than data interfaces.</li>
+<li><strong>Spanned EtherChannel mode</strong> (recommended): the switch
+load-balances flows over a single port-channel that spans all nodes,
+sharing one IP/MAC per interface. <strong>Individual interface
+mode</strong> gives each unit its own IP with external load balancing
+(Policy-Based Routing or ECMP).</li>
+<li><strong>Flow roles</strong>: the <strong>owner</strong> handles the
+connection, the <strong>director</strong> keeps a backup of the flow's
+state, and a <strong>forwarder</strong> sends packets that land on a
+non-owner node to the owner over the CCL.</li>
+</ul>
+<p>Design notes:</p>
+<ul>
+<li>Asymmetry is handled by forwarding, but it costs CCL bandwidth, so
+use a good <strong>hash</strong> (L3/L4) on the switch and keep NAT
+pools per-unit aware (PAT pools are split among members).</li>
+<li>Not every feature works in clusters (some inspections and VPN modes
+are limited); verify the <strong>compatibility matrix</strong> and
+release notes.</li>
+<li>Upgrade nodes one at a time, with the control unit last.</li>
+</ul>
+<h3
+id="q20-what-happens-in-an-asaftd-failover-event-and-how-do-you-validate-failover-health">Q20:
+What happens in an ASA/FTD failover event and how do you validate
+failover health?</h3>
+<p><strong>Answer:</strong> On a failure the standby unit detects
+missing <strong>hellos</strong> or a failed <strong>monitored
+interface</strong>, transitions to Active, assumes the <strong>active IP
+and MAC addresses</strong>, and sends <strong>gratuitous ARP</strong> so
+switches update their tables. With stateful failover, connections in the
+replicated tables continue.</p>
+<p>Validation steps:</p>
+<ul>
+<li><code>show failover</code> shows <strong>state</strong>,
+<strong>last failover reason</strong>, interface monitoring status, and
+stateful sync counters.</li>
+<li><code>show failover history</code> lists transitions and reasons
+(for example "Interface check" or "No response from mate").</li>
+<li><code>show failover state</code> confirms each unit's role;
+<strong><code>no failover active</code></strong> forces standby, and
+<code>failover active</code> forces active; for testing prefer a planned
+switchover in a maintenance window.</li>
+<li>Check that <code>show running-config</code> is synchronized
+(<code>write standby</code> forces a sync if needed; avoid unless
+necessary).</li>
+<li>Verify interface monitoring thresholds:
+<code>monitor-interface outside</code>,
+<code>failover interface-policy 1</code>.</li>
+</ul>
+<p>Common causes of unwanted failovers:</p>
+<ul>
+<li>A switch port flapping on a monitored interface, or spanning-tree
+reconvergence on the switch connecting the pair (use
+<strong>PortFast</strong>).</li>
+<li>Failover link congestion, mismatched duplex, or a <strong>single
+link</strong> failure shared between failover and state traffic.</li>
+<li>Software mismatch after partial upgrade.</li>
+</ul>
+<p>On <strong>FTD</strong>, HA is configured by FMC/FDM, with the same
+principles; use <code>show failover</code> in the diagnostic CLI and the
+HA status in FMC. Split-brain (both active) usually points to the
+failover link failing while the data links stay up, so use redundant or
+EtherChannel failover links.</p>
+<h3
+id="q21-how-do-you-upgrade-an-asa-pair-in-activestandby-with-minimal-downtime">Q21:
+How do you upgrade an ASA pair in Active/Standby with minimal
+downtime?</h3>
+<p><strong>Answer:</strong> A <strong>zero-downtime upgrade</strong>
+uses failover's tolerance of a minor version difference between peers.
+Always read the <strong>release notes</strong> and the <strong>upgrade
+path</strong> matrix first, because some jumps need an intermediate
+version and ASDM and AnyConnect compatibility matter. Take a
+configuration backup and confirm the licenses.</p>
+<p>Typical sequence:</p>
+<ol type="1">
+<li>Copy the new image to both units:
+<code>copy tftp://... disk0:</code> (or SCP/HTTPS), verify with
+<code>verify</code> / <code>dir disk0:</code>.</li>
+<li>On the active unit set the boot image:
+<code>boot system disk0:/asa9-xx-xx-smp-k8.bin</code>, save with
+<code>write memory</code>, and push to peer.</li>
+<li><strong>Reload the standby</strong> unit first. It rejoins with a
+newer version and syncs state; confirm <code>show failover</code> shows
+Standby Ready.</li>
+<li>Fail over: <code>no failover active</code> on the active unit. The
+upgraded unit becomes active.</li>
+<li>Reload the old active (now standby), wait for it to sync, and
+optionally fail back.</li>
+</ol>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>boot system disk0:/asa9-new.bin
+write memory</code></pre>
+<p>Things to watch:</p>
+<ul>
+<li>State replication between mixed versions may not carry every flow,
+so schedule a window anyway.</li>
+<li>In <strong>clusters</strong> or <strong>multi-context</strong> pairs
+follow the specific procedure; cluster nodes upgrade one at a time.</li>
+<li>Keep the <strong>rollback image</strong> on flash and reverse boot
+order if post-checks fail.</li>
+<li>For FTD the upgrade package is pushed from FMC with readiness
+checks, and HA pairs are upgraded standby-first by the FMC wizard.</li>
+</ul>
+<h3
+id="q22-compare-crypto-map-based-and-vti-based-site-to-site-vpns-on-the-asa-and-show-an-ikev2-crypto-map-example.">Q22:
+Compare crypto-map based and VTI-based site-to-site VPNs on the ASA, and
+show an IKEv2 crypto-map example.</h3>
+<p><strong>Answer:</strong> A <strong>crypto map</strong> is
+<strong>policy-based</strong>: an ACL (crypto ACL) defines interesting
+traffic and the map ties it to a peer and proposal. A
+<strong>VTI</strong> (virtual tunnel interface, <strong>ASA
+9.7(1)</strong> and later, IKEv2) is <strong>route-based</strong>: a
+Tunnel interface carries whatever routing sends into it, enabling
+dynamic routing (supported protocols vary by release, so check release
+notes) over the tunnel and simpler multi-subnet designs.</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>crypto ikev2 policy 10
+ encryption aes-256
+ integrity sha256
+ group 14
+ prf sha256
+ lifetime seconds 86400
+crypto ipsec ikev2 ipsec-proposal PROP1
+ protocol esp encryption aes-256
+ protocol esp integrity sha-256
+access-list VPN-ACL extended permit ip 10.1.1.0 255.255.255.0 10.20.0.0 255.255.0.0
+crypto map OUTSIDE_MAP 10 match address VPN-ACL
+crypto map OUTSIDE_MAP 10 set peer 198.51.100.2
+crypto map OUTSIDE_MAP 10 set ikev2 ipsec-proposal PROP1
+crypto map OUTSIDE_MAP interface outside
+crypto ikev2 enable outside
+tunnel-group 198.51.100.2 type ipsec-l2l
+tunnel-group 198.51.100.2 ipsec-attributes
+ ikev2 local-authentication pre-shared-key &lt;KEY&gt;
+ ikev2 remote-authentication pre-shared-key &lt;KEY&gt;</code></pre>
+<p>Pair this with <strong>identity NAT</strong> for the protected
+subnets. Compared with crypto maps, VTI avoids mismatched crypto ACLs
+but requires a supported release and a routing design; interop with
+other vendors usually works best with IKEv2 and matching proposals. Use
+certificates in large deployments, and prefer IKEv2 over IKEv1 where
+both sides support it.</p>
+<h3
+id="q23-what-are-the-phases-of-ikev1-versus-ikev2-and-how-do-you-troubleshoot-a-tunnel-that-will-not-come-up">Q23:
+What are the phases of IKEv1 versus IKEv2, and how do you troubleshoot a
+tunnel that will not come up?</h3>
+<p><strong>Answer:</strong> <strong>IKEv1</strong> has <strong>Phase
+1</strong> (main or aggressive mode, building the ISAKMP SA) and
+<strong>Phase 2</strong> (quick mode, building IPsec SAs).
+<strong>IKEv2</strong> replaces this with <strong>IKE_SA_INIT</strong>
+and <strong>IKE_AUTH</strong> exchanges (creating the IKE SA and the
+first child SA), then <strong>CREATE_CHILD_SA</strong> for
+additional/rekey exchanges. It is leaner, supports EAP and asymmetric
+authentication, and has built-in dead-peer detection and NAT-T.</p>
+<p>Troubleshooting workflow:</p>
+<ul>
+<li>Check <strong>reachability</strong> and that UDP 500/4500 are not
+blocked. NAT-T uses UDP 4500.</li>
+<li><code>show crypto ikev2 sa</code> /
+<code>show crypto ikev1 sa</code> and <code>show crypto ipsec sa</code>
+show state and packet counters (encaps/decaps).</li>
+<li>Mismatch candidates: <strong>proposal</strong> (encryption,
+integrity, DH group, PRF), <strong>peer IP/tunnel-group name</strong>,
+<strong>pre-shared key</strong>, <strong>crypto ACL mirror</strong>
+(must be mirror images; proxy-ID mismatch causes Phase 2 failure), and
+<strong>PFS</strong> settings.</li>
+<li>Use <code>debug crypto ikev2 protocol 5</code> and
+<code>debug crypto ikev2 platform 5</code> (with
+<code>debug crypto condition peer &lt;ip&gt;</code> to limit output).
+Debugs are heavy; use sparingly.</li>
+<li>Look for <strong>NAT</strong> issues: traffic is PATed instead of
+identity-NATed, so the crypto ACL does not match.</li>
+<li>Check <strong>routing</strong> to the remote subnet, and an ACL or
+<code>sysopt connection permit-vpn</code> that governs post-decrypt
+filtering.</li>
+</ul>
+<p>If encaps increase but decaps remain zero, the problem is on the
+remote side or the return path.</p>
+<h3
+id="q24-how-do-you-configure-anyconnect-remote-access-vpn-with-certificate-or-saml-authentication-and-split-tunneling">Q24:
+How do you configure AnyConnect remote-access VPN with certificate or
+SAML authentication and split tunneling?</h3>
+<p><strong>Answer:</strong> AnyConnect (Cisco Secure Client in newer
+releases) on ASA uses SSL/TLS (and optionally IKEv2) with a
+<strong>tunnel-group</strong>, a <strong>group-policy</strong> and an
+<strong>address pool</strong>.</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>ip local pool VPN-POOL 10.50.0.10-10.50.0.200 mask 255.255.255.0
+access-list SPLIT-ACL standard permit 10.1.1.0 255.255.255.0
+group-policy GP-AC internal
+group-policy GP-AC attributes
+ vpn-tunnel-protocol ssl-client ikev2
+ split-tunnel-policy tunnelspecified
+ split-tunnel-network-list value SPLIT-ACL
+ dns-server value 10.1.1.53
+tunnel-group AC-PROFILE type remote-access
+tunnel-group AC-PROFILE general-attributes
+ address-pool VPN-POOL
+ default-group-policy GP-AC
+tunnel-group AC-PROFILE webvpn-attributes
+ group-alias CORP enable
+webvpn
+ enable outside
+ anyconnect image disk0:/anyconnect-win-x.pkg 1
+ anyconnect enable</code></pre>
+<p>Authentication choices:</p>
+<ul>
+<li><strong>Certificate</strong>:
+<code>authentication certificate</code> (or
+<code>authentication aaa certificate</code> for both) under
+<code>webvpn-attributes</code>, with a trustpoint for the identity cert
+and CA chain; map certificate fields to groups with a certificate
+map.</li>
+<li><strong>SAML</strong> (supported only in later maintenance builds of
+9.7/9.8 and newer; check the release notes for your train) delegates
+login to an IdP for MFA. Requires correct time, an externally reachable
+URL and a SAML identity provider config in the tunnel group.</li>
+<li><strong>RADIUS/LDAP</strong> with MFA via the AAA server.</li>
+</ul>
+<p>Split tunnel options: <code>tunnelall</code>,
+<code>tunnelspecified</code>, <code>excludespecified</code>. Remember
+<strong>NAT exemption</strong> for pool to inside,
+<code>same-security-traffic permit intra-interface</code> for hairpin,
+and keep the client package version in step with ASA support. Cipher and
+protocol support evolves, so check release notes.</p>
+<h3
+id="q25-what-commands-show-vpn-state-and-how-do-you-debug-common-remote-access-problems">Q25:
+What commands show VPN state, and how do you debug common remote-access
+problems?</h3>
+<p><strong>Answer:</strong> Start with state, then data, then debug.</p>
+<ul>
+<li><code>show vpn-sessiondb summary</code> and
+<code>show vpn-sessiondb anyconnect</code> list sessions, assigned IPs
+and group policy; <code>vpn-sessiondb logoff name &lt;user&gt;</code>
+terminates one.</li>
+<li><code>show crypto ikev2 sa</code>,
+<code>show crypto ipsec sa peer &lt;ip&gt;</code> for IKEv2/IPsec;
+<code>show crypto ca certificates</code> for trustpoints.</li>
+<li><code>show aaa-server</code> and
+<code>test aaa-server authentication &lt;name&gt; host &lt;ip&gt; username &lt;u&gt; password &lt;p&gt;</code>
+to isolate AAA problems.</li>
+<li><code>debug webvpn anyconnect</code>,
+<code>debug aaa authentication</code>, <code>debug crypto ca</code> for
+TLS, AAA and certificate issues. Check with <code>debug</code>
+conditionally and disable with <code>undebug all</code>.</li>
+</ul>
+<p>Common symptoms and causes:</p>
+<ul>
+<li><strong>Connects but cannot reach inside</strong>: missing identity
+NAT for the pool, wrong split-tunnel ACL, no route on inside devices
+back to the pool, or <code>sysopt</code> / ACL blocking.</li>
+<li><strong>Connects, no internet</strong>: split tunnel excludes it by
+design, or hairpin
+NAT/<code>same-security-traffic permit intra-interface</code> missing
+for full tunnel.</li>
+<li><strong>Login loops/failures</strong>: wrong tunnel-group alias, AAA
+reject, certificate chain missing, or expired identity certificate.</li>
+<li><strong>DNS fails</strong>: no <code>dns-server</code> in group
+policy or split-DNS domains not set.</li>
+<li><strong>License limits</strong>: peer count reached; check
+<code>show vpn-sessiondb license-summary</code>.</li>
+</ul>
+<p>Capture on the outside with <code>capture</code> for UDP 443/DTLS or
+TCP 443 and use syslogs (for example 113005 AAA rejection) to
+correlate.</p>
+<h3
+id="q26-explain-the-cisco-secure-firewall-ftd-architecture-lina-snort-and-the-management-options.">Q26:
+Explain the Cisco Secure Firewall (FTD) architecture: Lina, Snort and
+the management options.</h3>
+<p><strong>Answer:</strong> <strong>Firepower Threat Defense
+(FTD)</strong>, now branded Secure Firewall Threat Defense, is a unified
+image that merges two engines on one device:</p>
+<ul>
+<li><strong>Lina</strong>: the ASA-derived data plane that does L2/L3,
+<strong>NAT</strong>, routing, VPN termination, interfaces,
+failover/clustering and connection tracking.</li>
+<li><strong>Snort</strong>: the <strong>inspection engine</strong> that
+implements the access control policy's application, URL, user, file and
+intrusion rules, SSL decryption and security intelligence.</li>
+</ul>
+<p>Traffic first goes through Lina, which performs ingress checks
+(prefilter, early ACL), and is handed to Snort for deeper inspection
+when policy requires it. Verdicts from Snort are then enforced in
+Lina.</p>
+<p>Management options:</p>
+<ul>
+<li><strong>FMC</strong> (Secure Firewall Management Center):
+on-premises appliance/VM or cloud-delivered; manages many devices,
+offers full policy, eventing, correlation and reporting.</li>
+<li><strong>FDM</strong> (Firepower Device Manager): on-box web UI for a
+single device with a simplified feature set.</li>
+<li><strong>Cloud-delivered management</strong> (cloud-delivered FMC,
+via Cisco Security Cloud Control, formerly CDO) for cloud-based
+multi-device administration.</li>
+<li>Device CLI is limited: <code>system support diagnostic-cli</code>
+gives an ASA-style shell for show/capture commands; the
+<code>&gt;</code> prompt is the FTD CLI.</li>
+</ul>
+<p>An FTD can be managed by <strong>one</strong> manager type at a time
+(FMC or FDM), so choose early. Feature parity, supported hardware and
+software versions vary, so check the compatibility guide.</p>
+<h3
+id="q27-walk-through-the-ftd-access-control-policy-and-the-order-of-inspection-including-the-prefilter-policy.">Q27:
+Walk through the FTD access control policy and the order of inspection,
+including the prefilter policy.</h3>
+<p><strong>Answer:</strong> Inspection proceeds roughly in this
+order:</p>
+<ol type="1">
+<li><strong>Prefilter policy</strong> (early, in Lina): rules match on
+<strong>L3/L4 headers or outer tunnel headers</strong> and can
+<strong>Fastpath</strong> (bypass Snort), <strong>Block</strong>, or
+<strong>Analyze</strong> (send onward). Ideal for trusted high-volume
+flows (backup, replication) and for matching GRE/IPinIP/IPsec
+tunnels.</li>
+<li><strong>Access control policy (ACP)</strong> processing in Snort:
+<strong>Security Intelligence</strong> (IP, URL, DNS block lists), then
+<strong>SSL policy</strong> (decrypt or not), <strong>Identity
+policy</strong>, and then <strong>ACP rules</strong> evaluated
+top-down.</li>
+<li>ACP rule <strong>actions</strong>: <strong>Allow</strong>,
+<strong>Trust</strong> (bypass further inspection),
+<strong>Monitor</strong> (log and continue), <strong>Block</strong>,
+<strong>Block with reset</strong>, and <strong>Interactive
+Block</strong>. Allow rules can attach an <strong>intrusion
+policy</strong>, <strong>file policy</strong> (malware/file type),
+variable sets and logging options.</li>
+<li>The <strong>default action</strong> applies if no rule matches (for
+example block all or intrusion prevention).</li>
+</ol>
+<p>Match criteria include zones, networks, VLAN tags, users/groups,
+applications, URL categories with reputation, and ports. Rules can be
+organized into <strong>categories</strong> and
+<strong>mandatory/default</strong> sections.</p>
+<p>Remember:</p>
+<ul>
+<li>A rule that references application or URL may need a few packets to
+<strong>identify the application</strong>, so early packets can be
+passed or evaluated against earlier rules; this is why early-allow rules
+and <strong>Trust</strong> behaviors affect what you inspect.</li>
+<li><strong>Logging</strong> at connection end consumes disk and FMC
+capacity; log only what you need.</li>
+<li>Lina also holds underlying ACL/NAT constructs that FMC
+generates.</li>
+</ul>
+<h3
+id="q28-what-does-the-firepower-intrusion-policy-do-and-how-do-snort-2-and-snort-3-differ">Q28:
+What does the Firepower intrusion policy do, and how do Snort 2 and
+Snort 3 differ?</h3>
+<p><strong>Answer:</strong> An <strong>intrusion policy</strong> is a
+set of <strong>Snort rules</strong> (from Talos, plus custom) and
+preprocessor/inspector settings that detect and optionally drop exploit
+traffic. It attaches to <strong>ACP rules</strong> that allow traffic or
+to the default action. Rule states: <strong>Disabled</strong>,
+<strong>Generate Events</strong>, <strong>Drop and Generate
+Events</strong>. Base policies include Connectivity Over Security,
+Balanced Security and Connectivity, Security Over Connectivity and
+Maximum Detection. Update with <strong>SRU/LSP</strong> rule packs, and
+use <strong>network analysis</strong> and <strong>variable sets</strong>
+(HOME_NET, HTTP_SERVERS) to reduce false positives.</p>
+<p><strong>Snort 3</strong> is the newer engine, designed for
+multithreading and a cleaner architecture:</p>
+<ul>
+<li>Better <strong>performance and scaling</strong>, with a more
+efficient memory design and multiple packet threads.</li>
+<li>A new <strong>rule syntax</strong> and inspector model (replacing
+Snort 2 preprocessors); custom rules and some settings need conversion,
+with FMC tooling to help.</li>
+<li>Improved <strong>HTTP inspection</strong>, easier configuration of
+policy-wide behavior, and support for newer features.</li>
+<li>The Snort version is selected <strong>per device</strong>
+(switchable in supported versions, with intrusion policies converted);
+new devices on recent releases generally default to Snort 3.</li>
+</ul>
+<div class="update">
+<p>Snort 2 is being deprecated in newer FTD/FMC releases in favour of
+Snort 3. Confirm exact versions in the release notes before planning
+upgrades or migrating custom rules.</p>
+</div>
+<p>Tuning practice: start in detection (alert) mode, review events, then
+enable drops for high-confidence rules, and avoid enabling every rule on
+a busy device.</p>
+<h3
+id="q29-how-does-ssltls-decryption-work-in-ftd-and-what-are-its-limits">Q29:
+How does SSL/TLS decryption work in FTD, and what are its limits?</h3>
+<p><strong>Answer:</strong> The <strong>SSL policy</strong> is evaluated
+before ACP rules and decides how to treat encrypted sessions:</p>
+<ul>
+<li><strong>Decrypt - Resign</strong> (outbound): the firewall acts as a
+man-in-the-middle, presenting a certificate signed by an internal CA
+that clients must trust. Used for user internet traffic.</li>
+<li><strong>Decrypt - Known Key</strong> (inbound): you load the
+server's private key so the firewall can decrypt traffic to your own
+servers.</li>
+<li><strong>Do Not Decrypt</strong>: pass the session untouched (use for
+privacy categories such as banking and health).</li>
+<li><strong>Block / Block with reset</strong> and
+<strong>Monitor</strong> options exist too.</li>
+</ul>
+<p>Rules match on zone, network, user, <strong>URL category</strong>,
+certificate attributes (status, issuer, cert DN) and the TLS version or
+cipher suite. Decrypted traffic is then inspected by intrusion, file and
+URL rules.</p>
+<p>Limitations and design points:</p>
+<ul>
+<li><strong>Certificate pinning</strong> and mutual TLS applications
+break under decrypt-resign; add them to <strong>Do Not Decrypt</strong>
+rules.</li>
+<li>Decryption is <strong>CPU-intensive</strong>; size hardware
+accordingly and monitor throughput.</li>
+<li>TLS 1.3 support and available cipher handling vary by release; some
+features (for example decrypting QUIC) may not be supported, so block
+QUIC to force fallback if needed.</li>
+<li>Distribute the internal CA certificate via MDM or GPO.</li>
+<li>Legal, privacy and compliance considerations require explicit
+exclusions and communication to users.</li>
+</ul>
+<p>Without decryption the firewall only sees the <strong>SNI</strong>
+and certificate details, so URL category filtering can still work on
+that metadata but content inspection cannot.</p>
+<h3
+id="q30-describe-malware-and-file-policies-url-filtering-and-security-intelligence-in-ftd.">Q30:
+Describe malware and file policies, URL filtering and security
+intelligence in FTD.</h3>
+<p><strong>Answer:</strong> These are layered content-control features
+attached to the ACP.</p>
+<ul>
+<li><strong>File policy</strong>: rules specify file types, direction
+(upload/download), protocols and an action: <strong>Detect
+Files</strong>, <strong>Block Files</strong>, <strong>Malware Cloud
+Lookup</strong>, or <strong>Block Malware</strong>. FTD calculates a
+<strong>SHA-256</strong> hash, queries the cloud (Secure Malware
+Analytics / Talos AMP-based reputation) and can send unknown files for
+<strong>dynamic analysis</strong>. <strong>Retrospective</strong> alerts
+flag files later judged malicious. Requires the right licenses and cloud
+connectivity.</li>
+<li><strong>URL filtering</strong>: matches <strong>category and
+reputation</strong> from the Talos URL database (and cache), with manual
+URL objects for exceptions. Can be used in ACP rules for allow/block and
+in SSL rules. Uncategorized sites and cloud lookup delays should be
+accounted for in design.</li>
+<li><strong>Security Intelligence (SI)</strong>: runs
+<strong>before</strong> the ACP rules. Block-lists of <strong>IP
+addresses, URLs and DNS names</strong> (Talos feeds and custom lists)
+are used to drop or monitor known bad destinations early and cheaply.
+DNS SI can also <strong>sinkhole</strong> responses.</li>
+</ul>
+<p>Tips:</p>
+<ul>
+<li>Put SI on the outbound ACP to reduce load.</li>
+<li>Use <strong>Monitor-only</strong> first to measure impact.</li>
+<li>Feature availability is tied to <strong>smart licenses</strong>
+(Malware Defense, URL, Threat) and varies by release.</li>
+<li>Encrypted traffic limits detection unless it is decrypted.</li>
+</ul>
+<h3
+id="q31-how-does-identity-work-in-ftd-including-passive-and-active-authentication">Q31:
+How does identity work in FTD, including passive and active
+authentication?</h3>
+<p><strong>Answer:</strong> The <strong>identity policy</strong> maps IP
+addresses to <strong>users and groups</strong>, so ACP rules can use
+usernames instead of subnets.</p>
+<ul>
+<li><strong>Passive authentication</strong> learns user-to-IP bindings
+without prompting: through <strong>ISE/ISE-PIC via pxGrid</strong>, a
+legacy <strong>User Agent</strong>, or <strong>TS Agent</strong> for
+terminal servers. Active Directory is the directory used to resolve
+group membership via the <strong>realm</strong> configuration.</li>
+<li><strong>Active authentication</strong> challenges users:
+<strong>captive portal</strong> (HTTP basic, NTLM, Kerberos, or HTTP
+response page) for traffic that has no passive binding. Remote access
+VPN users are bound by the VPN login.</li>
+<li>Identity rules choose the authentication type per zone/network and
+specify exclusions (servers, printers, non-user devices).</li>
+</ul>
+<p>Design points:</p>
+<ul>
+<li><strong>Realm</strong> sync pulls users and groups periodically;
+download group lists in advance.</li>
+<li>Passive via ISE gives near-real-time mapping and <strong>security
+group tags</strong> (SGT) can be matched in rules.</li>
+<li>NAT'd address blocks or shared IPs (VDI, terminal servers) break
+one-IP-one-user assumptions; use TS Agent.</li>
+<li>Keep the identity source's time synchronized; mis-mapped users cause
+surprising allows/blocks.</li>
+<li>Identity-based policy in FMC may require a deployment, and some
+features differ in FDM, so check the manager's capabilities.</li>
+</ul>
+<p>Verify mapping with the <strong>user activity</strong> and
+<strong>connection events</strong> views in FMC.</p>
+<h3
+id="q32-how-do-ftd-high-availability-deployment-and-rollback-work">Q32:
+How do FTD high availability, deployment and rollback work?</h3>
+<p><strong>Answer:</strong> <strong>FTD HA</strong> is
+<strong>Active/Standby only</strong> (no Active/Active), configured from
+FMC (or FDM). Requirements: same model, same software version and
+<strong>Snort version</strong>, same interface set, and a dedicated
+<strong>failover link</strong> with an optional <strong>stateful
+link</strong>; both devices are registered to the same FMC. The pair
+then appears as one logical device, with configuration synced from
+active to standby, including connection state with stateful failover.
+Larger platforms can use <strong>clustering</strong> instead, with
+feature and node limits per hardware and version.</p>
+<p><strong>Deployment</strong> model:</p>
+<ul>
+<li>Policy and device changes are staged in FMC and pushed with
+<strong>Deploy</strong>. FMC validates the changes, creates the
+configuration package and sends it to the device; depending on the
+change, <strong>Snort may restart</strong> (a brief traffic interruption
+or inspection bypass based on the setting), which is why changes belong
+in a window.</li>
+<li>Review the <strong>deployment preview</strong> and the
+<strong>pending changes</strong> list before deploying.</li>
+<li><strong>Rollback</strong>: newer FMC versions offer a configuration
+rollback for a device (check your release notes for support and limits),
+and you can also restore from <strong>FMC backups</strong> and revert
+policy versions with <strong>policy compare</strong>. Rollback of
+certain changes (for example interface changes or upgrades) is not
+possible, so test and keep backups.</li>
+</ul>
+<p>Upgrade HA pairs from the FMC wizard: standby first, then switchover,
+then the other unit. Always check the <strong>readiness check</strong>
+and compatibility matrix.</p>
+<h3
+id="q33-which-asa-packet-tracer-capture-and-show-commands-are-your-first-tools-for-a-traffic-is-blocked-ticket">Q33:
+Which ASA packet-tracer, capture and show commands are your first tools
+for a "traffic is blocked" ticket?</h3>
+<p><strong>Answer:</strong> Work from simulation to evidence.</p>
+<ul>
+<li><strong>packet-tracer</strong> simulates a packet through the same
+checks (ACL, NAT, route, inspection, VPN) and reports the <strong>result
+and phase that dropped it</strong>:</li>
+</ul>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>packet-tracer input inside tcp 10.1.1.10 12345 203.0.113.50 443 detailed
+packet-tracer input outside tcp 198.51.100.7 40000 203.0.113.10 443 detailed</code></pre>
+<ul>
+<li><strong>capture</strong> shows real packets, including ASP
+drops:</li>
+</ul>
+<pre><code>capture CAPIN interface inside match tcp host 10.1.1.10 host 203.0.113.50 eq 443
+capture ASPDROP type asp-drop all match ip host 10.1.1.10 any
+show capture CAPIN
+show asp drop</code></pre>
+<ul>
+<li><strong>show conn address 10.1.1.10</strong> and
+<code>show conn detail</code> check connection flags; <strong>show xlate
+local 10.1.1.10</strong> and <code>show nat detail</code> check
+translation and rule hits.</li>
+<li><code>show access-list</code> hit counts, <code>show route</code>,
+<code>show arp</code>, <code>show interface</code> for errors and
+<code>show local-host</code>.</li>
+<li><strong>Syslog</strong> (buffer at informational or debugging) for
+106023 (ACL deny), 305006 (NAT failure), 710003, 313005 (ICMP no
+matching conn).</li>
+</ul>
+<p>A packet-tracer <strong>result that says ALLOW</strong> with correct
+outputs usually means the problem is upstream/downstream or return-path
+asymmetry; remember it simulates the <strong>first packet</strong> only.
+Use <code>clear capture /all</code> to empty buffers and
+<code>no capture NAME</code> to remove captures afterward.</p>
+<h3
+id="q34-what-does-show-asp-drop-tell-you-and-how-do-you-read-common-drop-reasons">Q34:
+What does <code>show asp drop</code> tell you, and how do you read
+common drop reasons?</h3>
+<p><strong>Answer:</strong> The <strong>accelerated security path
+(ASP)</strong> is the ASA data plane. <code>show asp drop</code> lists
+<strong>drop counters by reason</strong>; many are normal noise, but a
+counter that rises while you reproduce the issue is a clue. Clear and
+retest: <code>clear asp drop</code>, reproduce,
+<code>show asp drop</code>.</p>
+<p>Frequent reasons:</p>
+<ul>
+<li><strong>acl-drop</strong>
+(<code>Flow is denied by configured rule</code>): an ACL blocked it;
+find the rule with packet-tracer or syslog 106023.</li>
+<li><strong>no-route</strong>: no route for the destination; check
+<code>show route</code> and NAT route-lookup.</li>
+<li><strong>nat-xlate-failed / no valid adjacency /
+no-adjacency</strong>: translation or ARP resolution failure.</li>
+<li><strong>tcp-not-syn / tcp-ooo</strong>: flow without SYN (asymmetric
+routing or post-failover) or out-of-order handling; look at path
+symmetry.</li>
+<li><strong>inspect-* drops</strong>: an inspection engine rejected the
+packet (malformed application data).</li>
+<li><strong>rpf-violated</strong>: uRPF failed.</li>
+<li><strong>l2_acl, invalid-ip-length, ctm-error</strong>: layer-2 ACL
+or malformed packet and crypto issues.</li>
+<li><strong>vpn-... / ipsec-spoof-detect</strong>: decrypted traffic not
+matching the tunnel policy.</li>
+</ul>
+<p>Use a targeted capture to see the drops:</p>
+<p><strong>Cisco ASA 9.x configuration:</strong></p>
+<pre><code>capture DROPS type asp-drop acl-drop
+show capture DROPS</code></pre>
+<p>Then correlate with the offending flow and the policy rather than
+trying to eliminate all drop counters.</p>
+<h3
+id="q35-how-do-you-troubleshoot-an-ftd-device-differences-from-asa-cli-packet-tracer-capture-with-trace-and-system-support-trace">Q35:
+How do you troubleshoot an FTD device: differences from ASA CLI,
+packet-tracer, capture with trace and system support trace?</h3>
+<p><strong>Answer:</strong> FTD has several CLIs: the default
+<strong>clish</strong> (<code>&gt;</code> prompt), the ASA-style
+<strong>diagnostic CLI</strong>
+(<code>system support diagnostic-cli</code>, then <code>enable</code>),
+and the Linux <strong>expert</strong> shell. Most ASA-style show
+commands (<code>show conn</code>, <code>show xlate</code>,
+<code>show nat</code>, <code>show asp drop</code>,
+<code>show failover</code>) work from diagnostic CLI; the configuration
+is <strong>managed from FMC/FDM</strong>, so manual changes are not
+persistent and usually not supported.</p>
+<p>Key tools:</p>
+<ul>
+<li><strong>packet-tracer</strong> (in clish):
+<code>packet-tracer input inside tcp 10.1.1.10 1234 203.0.113.50 443</code>
+shows phases including the <strong>Snort/NGFW</strong> access-control
+result.</li>
+<li><strong>capture with trace</strong> shows the real packet's path:
+<code>capture CAP interface inside trace match tcp host 10.1.1.10 any eq 443</code>,
+then <code>show capture CAP packet-number 1 trace</code>. Use
+<code>capture-traffic</code> in clish for a simple tcpdump-like view of
+a data interface.</li>
+<li><strong>system support trace</strong> follows packets through Lina
+and <strong>Snort</strong> and reports Snort verdicts and rule IDs;
+enable with specified source/destination and view output live.</li>
+<li><strong>system support firewall-engine-debug</strong> shows how a
+flow matches ACP rules (application identification, which rule,
+why).</li>
+<li><code>show asp drop</code> and <code>show snort statistics</code>
+help find drops versus Snort verdicts.</li>
+</ul>
+<p>FMC <strong>Connection Events</strong>, <strong>Intrusion
+Events</strong>, and the <strong>Health Monitor</strong> add context.
+Typical FTD-only causes: a Snort block verdict, <strong>Security
+Intelligence</strong> hit, wrong ACP rule order, SSL decrypt breakage,
+or intrusion rule drops. ASA habit of adding an ACL directly will not
+work, because policy lives in FMC.</p>
+<h3
+id="q36-how-do-you-troubleshoot-asymmetric-routing-failover-flaps-and-performance-problems-on-asaftd">Q36:
+How do you troubleshoot asymmetric routing, failover flaps and
+performance problems on ASA/FTD?</h3>
+<p><strong>Answer:</strong> Handle each with evidence.</p>
+<p><strong>Asymmetric routing</strong>: Symptoms are TCP drops such as
+<code>tcp-not-syn</code> or "no matching connection" syslogs (302014
+resets, 106015). Capture on both interfaces and verify that SYN and
+SYN-ACK pass the same unit. Fixes: correct routing or PBR, use
+<strong>clustering</strong> or, in Active/Active failover, an
+<strong>asymmetric routing (ASR) group</strong>, and
+<code>tcp-state-bypass</code> for specific flows on ASA (understand that
+it disables stateful checks and inspection for that class).</p>
+<p><strong>Failover flaps</strong>: review
+<code>show failover history</code>, the failover link health, and
+switch-side events (STP, port errors). Increase hold time moderately,
+add redundancy to the failover link, and confirm the monitored interface
+list matches intent.</p>
+<p><strong>Performance</strong>:</p>
+<ul>
+<li><code>show cpu usage</code>, <code>show processes cpu-hog</code>,
+<code>show perfmon</code>, <code>show interface</code> (overruns, drops,
+input errors), <code>show conn count</code>, and
+<code>show memory</code>.</li>
+<li>Identify the heavy flows with <code>show conn</code> and
+top-talkers/threat-detection stats.</li>
+<li>Check expensive features: logging to a slow syslog, deep inspection,
+ACL size, <strong>SSL decryption</strong>, intrusion policy size and
+<strong>Snort instance CPU</strong>.</li>
+<li>On FTD, check Snort CPU and queue statistics, <strong>health
+monitor</strong> alerts and the traffic's inspection path (Fastpath or
+trust rules for bulk flows).</li>
+</ul>
+<p>Common fix patterns: trusting backup traffic with prefilter, trimming
+rules, raising log levels only when needed, and sizing hardware per
+datasheet.</p>
+<h3
+id="q37-scenario-design-a-dmz-and-segmentation-model-for-a-three-tier-web-application-behind-an-asa-or-ftd-pair.">Q37:
+Scenario: design a DMZ and segmentation model for a three-tier web
+application behind an ASA or FTD pair.</h3>
+<p><strong>Scenario:</strong> An application has internet-facing web
+servers, an app tier and a database tier. Users come from the internet
+and corporate LAN; admins use a jump host.</p>
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>Zones/interfaces</strong>: outside (0),
+<strong>DMZ-web</strong> (e.g. 30), <strong>app</strong> (e.g. 50),
+<strong>db</strong> (e.g. 70), inside (100), management. Use separate
+subinterfaces or security zones per tier, not one big DMZ VLAN.</li>
+<li><strong>Flow rules (least privilege)</strong>: internet to web 443
+only; web to app on the specific app port; app to db on the DB port;
+<strong>no</strong> web-to-db, no db-to-internet, no direct inside-to-db
+except from approved admin hosts/jump host. Return traffic is handled
+statefully.</li>
+<li><strong>NAT</strong>: static NAT or static PAT for published web
+VIPs; dynamic PAT for outbound updates via a proxy or restricted egress
+list.</li>
+<li><strong>Inspection</strong>: ACP rules with an <strong>intrusion
+policy</strong> and <strong>file policy</strong> on internet-to-web;
+<strong>SSL decryption</strong> with known key for inbound if a WAF is
+not present; put a reverse proxy/WAF/load balancer in the DMZ for
+application-layer protection.</li>
+<li><strong>HA</strong>: Active/Standby (or cluster) with redundant
+port-channels to two switches; monitor critical interfaces.</li>
+<li><strong>Operations</strong>: syslog to SIEM, hit-count reviews,
+change control, and out-of-band management.</li>
+</ul>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li>One flat DMZ with "any" between servers, enabling lateral
+movement.</li>
+<li>Relying on security levels instead of explicit ACLs.</li>
+<li>Forgetting identity NAT between internal tiers when a broad PAT rule
+exists.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> How would you add
+microsegmentation inside a tier (private VLANs, host firewalls, SGT)?
+How do you handle east-west traffic in a virtual environment (virtual
+FTD, NSX/ACI integration)?</p>
+<h3
+id="q38-scenario-a-site-to-site-vpn-comes-up-but-only-one-direction-works.-what-do-you-check">Q38:
+Scenario: a site-to-site VPN comes up, but only one direction works.
+What do you check?</h3>
+<p><strong>Scenario:</strong> Site A (ASA) and Site B (third-party
+firewall) show the IKEv2 SA established. Hosts at A can reach B, but B
+cannot initiate to A, or encaps increase while decaps stay at zero.</p>
+<p><strong>Troubleshooting approach:</strong></p>
+<ol type="1">
+<li><strong>Counters</strong>:
+<code>show crypto ipsec sa peer &lt;B&gt;</code> on A. If encaps rise
+and decaps do not, B is not sending back, is dropping, or the return
+path bypasses the tunnel.</li>
+<li><strong>Crypto ACL symmetry</strong>: the ACL on A and the traffic
+selectors on B must mirror one another. A missing subnet on one side
+means only some flows build child SAs. Vendors differ in how they narrow
+or reject mismatched IKEv2 traffic selectors.</li>
+<li><strong>NAT</strong>: confirm <strong>identity NAT</strong> on both
+sides; if B performs PAT on its side the traffic never matches the
+selectors. Use <code>show nat detail</code> for hits.</li>
+<li><strong>Routing</strong>: B's route to A's subnet must point into
+the tunnel, not the internet; A needs a route for B's subnet (and no
+overriding more specific route).</li>
+<li><strong>ACLs and sysopt</strong>: decrypted traffic is permitted
+past interface ACLs only if <code>sysopt connection permit-vpn</code> is
+enabled; otherwise the outside ACL must permit it.</li>
+<li><strong>Initiator/responder differences</strong>: only one side can
+initiate if the other lacks <strong>interesting traffic</strong>
+triggers or if the peer is behind NAT (NAT-T on UDP 4500), or DPD/rekey
+timers mismatch.</li>
+<li><strong>MTU/MSS</strong>: large packets drop; use
+<code>sysopt connection tcp-mss</code> and test with DF-bit pings.</li>
+</ol>
+<p><strong>Common mistakes:</strong> forgetting the return route, and
+reading "Phase 1 up" as success. Capture on the outside for ESP/UDP 4500
+and debug with peer conditions to prove where packets stop.</p>
+<h3
+id="q39-scenario-you-must-migrate-an-asa-5500-x-to-secure-firewall-threat-defense.-describe-the-plan-using-the-migration-tool.">Q39:
+Scenario: you must migrate an ASA 5500-X to Secure Firewall Threat
+Defense. Describe the plan, using the Migration Tool.</h3>
+<p><strong>Scenario:</strong> A production ASA with thousands of ACEs,
+object NAT, site-to-site VPNs and AnyConnect must be replaced by FTD
+managed by FMC.</p>
+<p><strong>Plan:</strong></p>
+<ul>
+<li><strong>Assessment</strong>: check the current software, features in
+use, license entitlement, and the <strong>target platform and FTD
+version</strong> from the compatibility matrix. Note ASA features
+without an FTD equivalent (some MPF customizations, certain inspection
+engines, dynamic policies); some can be handled with
+<strong>FlexConfig</strong> where still supported, but its use is being
+reduced.</li>
+<li><strong>Tooling</strong>: the <strong>Secure Firewall Migration
+Tool</strong> (formerly the Firepower Migration Tool) reads the ASA
+configuration (or a live device) and pushes <strong>objects, ACLs, NAT,
+routes, interfaces, and supported VPN</strong> into FMC, producing a
+<strong>pre-migration report</strong> listing unsupported or partially
+migrated items. Review the report line by line.</li>
+<li><strong>Clean-up first</strong>: remove unused objects and ACEs
+using <strong>hit counts</strong>, merge duplicate objects and fix
+shadowed rules; the tool can optimize ACLs.</li>
+<li><strong>Build</strong>: register the FTD to FMC, configure
+interfaces/zones, import the migrated policy, and add the <strong>access
+control</strong> layers that ASA lacked (intrusion, URL, file, SSL) in
+monitor mode first.</li>
+<li><strong>Test</strong>: lab validation with packet-tracer, replay
+critical flows, and compare <strong>NAT</strong> behavior.</li>
+<li><strong>Cutover</strong>: a maintenance window, shift connections by
+swapping cables or routing, with a defined <strong>rollback</strong> to
+the old ASA.</li>
+<li><strong>Post-migration</strong>: tune policies, review events, and
+update documentation.</li>
+</ul>
+<p><strong>Design considerations:</strong> license type (smart
+licensing), VPN client behavior and certificates, HA configuration,
+logging destinations, and changes in rule semantics, because ASA ACLs
+are interface-bound while FTD policy is zone-based.</p>
+<h3
+id="q40-scenario-compare-asa-and-ftd-for-a-new-deployment-and-decide-which-to-recommend.">Q40:
+Scenario: compare ASA and FTD for a new deployment and decide which to
+recommend.</h3>
+<p><strong>Scenario:</strong> A customer needs a perimeter firewall with
+VPN, remote access, URL filtering, IPS and a long support horizon, and
+the team has strong ASA skills.</p>
+<p><strong>Comparison:</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Area</th>
+<th>ASA software</th>
+<th>FTD (Secure Firewall)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Core firewalling, NAT, routing</td>
+<td>Mature, CLI-driven, very flexible</td>
+<td>Same Lina engine, but configured through FMC/FDM</td>
+</tr>
+<tr class="even">
+<td>NGFW features (IPS, AVC, URL, file, SSL)</td>
+<td>Not native (older FirePOWER module was separate)</td>
+<td>Native through Snort</td>
+</tr>
+<tr class="odd">
+<td>Management</td>
+<td>CLI, ASDM, Security Cloud Control (formerly CDO)</td>
+<td>FMC, FDM, cloud-delivered</td>
+</tr>
+<tr class="even">
+<td>VPN</td>
+<td>Very feature-rich, mature</td>
+<td>Strong for common use cases; some ASA-only features (certain
+IKE/policy options, clientless VPN) may be absent</td>
+</tr>
+<tr class="odd">
+<td>Contexts</td>
+<td>Multiple context supported</td>
+<td>Multi-instance (container) on supported hardware, not classic
+contexts</td>
+</tr>
+<tr class="even">
+<td>HA</td>
+<td>Active/Standby, Active/Active, cluster</td>
+<td>Active/Standby, cluster on supported hardware</td>
+</tr>
+<tr class="odd">
+<td>Troubleshooting</td>
+<td>Single CLI</td>
+<td>Layered (Lina plus Snort), more tools</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recommendation logic:</strong></p>
+<ul>
+<li>If <strong>application-aware security</strong>, IPS and unified
+event correlation are required, choose <strong>FTD</strong> with FMC;
+plan Snort 3 and licensing.</li>
+<li>If the deployment is pure <strong>VPN concentration</strong> or
+needs ASA-only features (for example full CLI control, clientless SSL
+VPN, active/active contexts), ASA software may still fit, subject to
+<strong>end-of-life</strong> status for specific models and releases;
+always check Cisco's lifecycle notices.</li>
+<li>Some current platforms can run either image (for example Firepower
+4100/9300 and some 2100 models), allowing a phased migration.</li>
+</ul>
+<p><strong>Common mistakes:</strong> choosing based only on familiarity,
+and ignoring licenses and hardware throughput with inspection enabled,
+which is often much lower than the firewall-only figure on the
+datasheet.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

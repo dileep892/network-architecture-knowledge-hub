@@ -1,0 +1,1941 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Azure Networking &amp; ExpressRoute Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="VNets, UDRs, NSG/Firewall, VPN Gateway, ExpressRoute, Private Link, DNS and hybrid design."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/azure.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/azure">Open the interactive version</a> · <a href="../">Home</a></p><h1>Azure Networking &amp; ExpressRoute</h1><p>VNets, UDRs, NSG/Firewall, VPN Gateway, ExpressRoute, Private Link, DNS and hybrid design.</p>
+<h3
+id="q1-what-is-an-azure-virtual-network-and-how-should-you-plan-its-address-space">Q1:
+What is an Azure Virtual Network, and how should you plan its address
+space?</h3>
+<p><strong>Answer:</strong> A <strong>Virtual Network (VNet)</strong> is
+a regional, logically isolated private network in Azure. You give it one
+or more <strong>address spaces</strong> (CIDR blocks), carve them into
+<strong>subnets</strong>, and attach resources through network
+interfaces. A VNet lives in one region and one subscription, but it
+spans all availability zones of that region.</p>
+<p><strong>Address planning rules of thumb:</strong></p>
+<ul>
+<li>Use <strong>RFC 1918</strong> space and make it
+<strong>non-overlapping</strong> with on-premises, other VNets, other
+clouds and any partner network. Overlap blocks peering, VPN and
+ExpressRoute routing.</li>
+<li>Allocate per-region supernets (for example a /16 per region, /20 to
+/24 per spoke) so you can <strong>summarize</strong> routes and write
+short firewall rules.</li>
+<li>Leave <strong>growth headroom</strong>: resizing subnets that hold
+resources is painful, and some PaaS and gateway subnets have minimum
+sizes.</li>
+<li>Reserve space for <strong>special subnets</strong> (gateway,
+firewall, Bastion, Route Server, private endpoints).</li>
+<li>Keep an <strong>IPAM record</strong> (spreadsheet, Azure Virtual
+Network Manager IPAM, or a tool) as the source of truth.</li>
+</ul>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network vnet create <span class="dt">\</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-net <span class="dt">\</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--name</span> vnet-hub-weu <span class="dt">\</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--address-prefixes</span> 10.10.0.0/16 <span class="dt">\</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--subnet-name</span> snet-shared <span class="dt">\</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--subnet-prefixes</span> 10.10.1.0/24</span></code></pre></div>
+<p>Address spaces can be added to a VNet later, but peered VNets may
+need the peering synced. Always verify current behaviour and limits in
+Microsoft documentation, since they change over time.</p>
+<h3
+id="q2-which-ip-addresses-does-azure-reserve-in-a-subnet-and-which-subnets-have-mandatory-names">Q2:
+Which IP addresses does Azure reserve in a subnet, and which subnets
+have mandatory names?</h3>
+<p><strong>Answer:</strong> In every subnet Azure reserves <strong>five
+addresses</strong>: the <strong>network address</strong>, the
+<strong>default gateway</strong> (first usable), two addresses for
+<strong>Azure DNS</strong> mapping, and the <strong>broadcast
+address</strong> (last). A /29 therefore leaves only three usable
+addresses, and /29 is the smallest subnet Azure allows.</p>
+<p>Several services need a <strong>dedicated subnet</strong>, some with
+a <strong>fixed name</strong>:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Service</th>
+<th>Subnet name</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VPN / ExpressRoute gateway</td>
+<td><strong>GatewaySubnet</strong></td>
+<td>/27 or larger is the common recommendation, to allow growth and
+coexistence</td>
+</tr>
+<tr class="even">
+<td>Azure Firewall</td>
+<td><strong>AzureFirewallSubnet</strong></td>
+<td>/26 commonly required; forced tunneling or Basic SKU also uses
+<strong>AzureFirewallManagementSubnet</strong></td>
+</tr>
+<tr class="odd">
+<td>Azure Bastion</td>
+<td><strong>AzureBastionSubnet</strong></td>
+<td>/26 or larger for current SKUs</td>
+</tr>
+<tr class="even">
+<td>Route Server</td>
+<td><strong>RouteServerSubnet</strong></td>
+<td>/27 or larger</td>
+</tr>
+<tr class="odd">
+<td>Application Gateway</td>
+<td>any, but <strong>dedicated</strong></td>
+<td>no other resource types in it</td>
+</tr>
+</tbody>
+</table>
+<p>Other services, such as SQL Managed Instance, API Management or App
+Service VNet integration, use <strong>delegated subnets</strong>: the
+subnet is delegated to a resource provider that then manages its own
+network policies.</p>
+<div class="accuracy">
+<p>A common mistake is putting a UDR or NSG on
+<code>GatewaySubnet</code> without care. A route table with
+<code>0.0.0.0/0</code> there, or an NSG that blocks gateway traffic, can
+break the VPN or ExpressRoute gateway. Microsoft advises against NSGs on
+the gateway subnet.</p>
+</div>
+<p>Minimum sizes and naming rules vary by SKU and over time, so confirm
+in current documentation before finalizing the IP plan.</p>
+<h3
+id="q3-how-does-outbound-internet-access-work-in-azure-and-when-do-you-use-nat-gateway">Q3:
+How does outbound internet access work in Azure, and when do you use NAT
+Gateway?</h3>
+<p><strong>Answer:</strong> A VM can reach the internet outbound in
+several ways, in this order of precedence for source NAT: a <strong>NAT
+Gateway</strong> on the subnet, then a <strong>public IP on the
+NIC</strong>, then a <strong>Standard Load Balancer outbound
+rule</strong>, and finally <strong>default outbound access</strong> (an
+implicit, Microsoft-owned public IP that you do not control).</p>
+<p><strong>NAT Gateway</strong> is a managed, zone-aware
+<strong>outbound-only SNAT</strong> service attached to a subnet:</p>
+<ul>
+<li>Provides one or more <strong>static public IPs</strong> (or a public
+IP prefix) so partners can <strong>allowlist</strong> your egress
+addresses.</li>
+<li>Scales <strong>SNAT port</strong> capacity per destination far
+better than load balancer outbound rules, which avoids <strong>SNAT port
+exhaustion</strong> for chatty workloads.</li>
+<li>It does not allow unsolicited inbound connections, and has no NSG of
+its own; you control traffic with NSGs and routing.</li>
+<li>It is <strong>per subnet</strong>, not per VM, and a UDR to a
+firewall or NVA overrides it for matching traffic.</li>
+</ul>
+<div class="update">
+<p>Microsoft has been retiring <strong>default outbound access</strong>
+for new VNets/subnets (the private subnet model). Treat implicit
+outbound as unavailable going forward and design explicit egress: NAT
+Gateway, Azure Firewall, load balancer outbound rules or a public IP.
+Check current documentation for dates and exact behaviour.</p>
+</div>
+<p><strong>Design tip:</strong> In hub-and-spoke designs, send egress
+through Azure Firewall, and attach a NAT Gateway to the
+<strong>AzureFirewallSubnet</strong> to give the firewall many more SNAT
+ports and predictable public IPs.</p>
+<h3 id="q4-explain-nsgs-and-asgs.-how-are-rules-evaluated">Q4: Explain
+NSGs and ASGs. How are rules evaluated?</h3>
+<p><strong>Answer:</strong> A <strong>Network Security Group
+(NSG)</strong> is a stateful, 5-tuple packet filter with ordered
+<strong>allow/deny rules</strong>. It can be associated with a
+<strong>subnet</strong>, a <strong>NIC</strong>, or both. An
+<strong>Application Security Group (ASG)</strong> is a label you attach
+to NICs so NSG rules can reference <em>groups of VMs by role</em> rather
+than by IP address.</p>
+<p><strong>Evaluation:</strong></p>
+<ul>
+<li>Rules are processed by <strong>priority</strong> (lower number
+first, 100 to 4096 for custom rules); the first match wins and
+processing stops.</li>
+<li>Inbound: the subnet NSG is evaluated first, then the NIC NSG.
+Outbound: the NIC NSG first, then the subnet NSG. Traffic must be
+allowed by <strong>both</strong>.</li>
+<li>Defaults at priority 65000+ allow <strong>VNet-to-VNet</strong>,
+allow the <strong>Azure load balancer</strong> probe source, allow
+outbound to the <strong>Internet</strong>, and deny everything
+else.</li>
+<li>Rules are <strong>stateful</strong>: return traffic for an allowed
+flow is permitted automatically.</li>
+<li>Use <strong>service tags</strong> (for example <code>Storage</code>,
+<code>AzureLoadBalancer</code>, <code>Internet</code>) instead of
+maintaining IP lists.</li>
+</ul>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network nsg rule create <span class="dt">\</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-net <span class="at">--nsg-name</span> nsg-web <span class="dt">\</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--name</span> allow-https <span class="at">--priority</span> 100 <span class="dt">\</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--direction</span> Inbound <span class="at">--access</span> Allow <span class="at">--protocol</span> Tcp <span class="dt">\</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--source-address-prefixes</span> Internet <span class="dt">\</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--destination-port-ranges</span> 443</span></code></pre></div>
+<p><strong>Best practice:</strong> apply NSGs at the subnet level for
+consistency, use ASGs for tiered apps (web to app on 8080), and remember
+that NSGs are not an inspecting firewall: they have no FQDN, TLS or
+threat-intelligence features.</p>
+<h3
+id="q5-how-do-azures-core-networking-constructs-compare-with-aws-and-gcp">Q5:
+How do Azure's core networking constructs compare with AWS and GCP?</h3>
+<p><strong>Answer:</strong> The concepts map closely but scope and
+defaults differ, which matters in multi-cloud interviews.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Concept</th>
+<th>Azure</th>
+<th>AWS</th>
+<th>GCP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Private network</td>
+<td><strong>VNet</strong> (regional)</td>
+<td><strong>VPC</strong> (regional)</td>
+<td><strong>VPC</strong> (global, subnets are regional)</td>
+</tr>
+<tr class="even">
+<td>Stateful filter</td>
+<td><strong>NSG</strong> (subnet/NIC)</td>
+<td><strong>Security Group</strong> (ENI) plus stateless NACL
+(subnet)</td>
+<td><strong>VPC firewall rules</strong> (tag/service-account based)</td>
+</tr>
+<tr class="odd">
+<td>Hub routing</td>
+<td>VNet peering, <strong>Virtual WAN</strong></td>
+<td><strong>Transit Gateway</strong></td>
+<td><strong>Network Connectivity Center</strong>, VPC peering</td>
+</tr>
+<tr class="even">
+<td>Managed firewall</td>
+<td><strong>Azure Firewall</strong></td>
+<td><strong>AWS Network Firewall</strong></td>
+<td><strong>Cloud NGFW</strong></td>
+</tr>
+<tr class="odd">
+<td>Dedicated circuit</td>
+<td><strong>ExpressRoute</strong></td>
+<td><strong>Direct Connect</strong></td>
+<td><strong>Cloud Interconnect</strong></td>
+</tr>
+<tr class="even">
+<td>Private service access</td>
+<td><strong>Private Link</strong></td>
+<td><strong>PrivateLink</strong></td>
+<td><strong>Private Service Connect</strong></td>
+</tr>
+<tr class="odd">
+<td>Outbound NAT</td>
+<td><strong>NAT Gateway</strong></td>
+<td><strong>NAT Gateway</strong></td>
+<td><strong>Cloud NAT</strong></td>
+</tr>
+<tr class="even">
+<td>Global HTTP LB</td>
+<td><strong>Front Door</strong></td>
+<td>CloudFront plus ALB</td>
+<td>Global external Application LB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Key differences to mention:</strong></p>
+<ul>
+<li>A GCP VPC is <strong>global</strong>, while Azure VNets and AWS VPCs
+are regional, so Azure needs <strong>global peering</strong> or Virtual
+WAN across regions.</li>
+<li>Azure <strong>peering is non-transitive</strong> and has no Transit
+Gateway equivalent, so you build transit with a hub
+<strong>firewall/NVA</strong> plus UDRs, or use Virtual WAN.</li>
+<li>Azure NSGs have both allow and deny rules in one object, unlike AWS
+security groups (allow only).</li>
+</ul>
+<p>Service names and features evolve, so confirm against current
+provider documentation.</p>
+<h3
+id="q6-what-is-vnet-peering-and-what-are-its-properties-and-limits">Q6:
+What is VNet peering, and what are its properties and limits?</h3>
+<p><strong>Answer:</strong> <strong>VNet peering</strong> connects two
+VNets over the <strong>Microsoft backbone</strong> so resources talk via
+private IPs with low latency and no gateway, bandwidth cap per link or
+encryption overhead. <strong>Global VNet peering</strong> does the same
+across regions. Peering works across subscriptions and, with the right
+permissions, across Entra tenants.</p>
+<p><strong>Key properties:</strong></p>
+<ul>
+<li><strong>Non-transitive:</strong> if A peers with B and B peers with
+C, A cannot reach C unless you peer them directly or route through an
+NVA/firewall in B (with UDRs and forwarding enabled).</li>
+<li>Peering is <strong>two one-way links</strong>; both must exist and
+be connected. The CLI creates one direction at a time.</li>
+<li>Address spaces must <strong>not overlap</strong>.</li>
+<li>Options per link: <strong>allow virtual network access</strong>,
+<strong>allow forwarded traffic</strong> (accept traffic not originating
+in the peer, needed for NVA transit), <strong>allow gateway
+transit</strong> (on the side owning the gateway) and <strong>use remote
+gateways</strong> (on the spoke).</li>
+<li>Traffic stays on the backbone; peering data transfer is
+<strong>billed per GB in both directions</strong> (at a higher rate for
+<strong>global peering</strong>), and some features (for example Basic
+Load Balancer frontends) do not work across global peering.</li>
+</ul>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network vnet peering create <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-net <span class="at">--name</span> hub-to-spoke1 <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--vnet-name</span> vnet-hub <span class="at">--remote-vnet</span> vnet-spoke1 <span class="dt">\</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--allow-vnet-access</span> <span class="at">--allow-forwarded-traffic</span> <span class="at">--allow-gateway-transit</span></span></code></pre></div>
+<p>Run the matching command from the spoke side with
+<code>--use-remote-gateways</code> if it should use the hub's gateway.
+Check current docs for limits per VNet.</p>
+<h3
+id="q7-describe-azure-system-routes-and-the-route-selection-order.">Q7:
+Describe Azure system routes and the route selection order.</h3>
+<p><strong>Answer:</strong> Every subnet gets <strong>system
+routes</strong> automatically, so VMs can communicate without any
+configuration. Typical defaults:</p>
+<ul>
+<li>The VNet address space, next hop <strong>Virtual
+network</strong>.</li>
+<li><code>0.0.0.0/0</code>, next hop <strong>Internet</strong>.</li>
+<li>RFC 1918 ranges (<code>10.0.0.0/8</code>,
+<code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>) and
+<code>100.64.0.0/10</code> with next hop <strong>None</strong> (dropped)
+unless more specific routes exist.</li>
+<li>Added routes appear for <strong>peering</strong> (peer address
+space), <strong>service endpoints</strong>, <strong>virtual network
+gateway</strong> (BGP-learned or local network gateway prefixes) and
+<strong>Route Server</strong>.</li>
+</ul>
+<p><strong>Selection logic:</strong></p>
+<ol type="1">
+<li><strong>Longest prefix match</strong> always wins first, regardless
+of source.</li>
+<li>If prefixes are identical, the order is <strong>UDR</strong>, then
+<strong>BGP</strong> (gateway/Route Server), then <strong>system
+route</strong>.</li>
+<li>A few special cases exist (for example platform traffic such as
+168.63.129.16 is not affected by UDRs), so verify with effective routes
+and check current documentation.</li>
+</ol>
+<div class="accuracy">
+<p>A BGP route does not beat a UDR of the same prefix. But a more
+specific BGP route (say a /24 from ExpressRoute) beats a UDR for a /16,
+which is a frequent source of "traffic bypasses my firewall" surprises.
+Use equally specific UDRs or disable BGP propagation on the route table
+where appropriate.</p>
+</div>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network nic show-effective-route-table <span class="dt">\</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-app <span class="at">--name</span> vm1-nic</span></code></pre></div>
+<p>The <strong>effective routes</strong> view shows source, state and
+next hop for every route, and is the first thing to check during any
+routing investigation.</p>
+<h3
+id="q8-how-do-udrs-work-and-how-do-you-force-traffic-through-a-firewall-or-nva">Q8:
+How do UDRs work, and how do you force traffic through a firewall or
+NVA?</h3>
+<p><strong>Answer:</strong> A <strong>user-defined route (UDR)</strong>
+lives in a <strong>route table</strong> associated with one or more
+<strong>subnets</strong>. Each route has an address prefix and a
+<strong>next hop type</strong>: Virtual appliance (with an IP), Virtual
+network gateway, Virtual network, Internet or None.</p>
+<p><strong>Forcing traffic through a hub firewall:</strong></p>
+<ol type="1">
+<li>Create a route table for each spoke subnet.</li>
+<li>Add <code>0.0.0.0/0</code> (and, if needed, specific prefixes for
+other spokes or on-premises) with next hop
+<strong>VirtualAppliance</strong> and the firewall's private IP.</li>
+<li>Associate the table with the subnets.</li>
+<li>In the hub, ensure the firewall can route back, peerings allow
+<strong>forwarded traffic</strong>, and the NVA has <strong>IP
+forwarding</strong> enabled on its NIC (not needed for Azure
+Firewall).</li>
+</ol>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network route-table create <span class="at">-g</span> rg-net <span class="at">-n</span> rt-spoke1 <span class="dt">\</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--disable-bgp-route-propagation</span> true</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network route-table route create <span class="at">-g</span> rg-net <span class="dt">\</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--route-table-name</span> rt-spoke1 <span class="at">-n</span> default-to-fw <span class="dt">\</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--address-prefix</span> 0.0.0.0/0 <span class="dt">\</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--next-hop-type</span> VirtualAppliance <span class="at">--next-hop-ip-address</span> 10.10.2.4</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network vnet subnet update <span class="at">-g</span> rg-net <span class="at">--vnet-name</span> vnet-spoke1 <span class="dt">\</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-n</span> snet-app <span class="at">--route-table</span> rt-spoke1</span></code></pre></div>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Disabling <strong>BGP route propagation</strong> stops on-premises
+routes from being injected into the spoke, which would otherwise
+override your intent for more specific prefixes.</li>
+<li>UDRs are not required for traffic inside the same subnet;
+intra-subnet traffic never goes to the appliance unless you use
+something like per-VM /32 routes or private-subnet segmentation.</li>
+<li><strong>Virtual Network Manager</strong> or Azure Policy can help
+keep route tables consistent at scale.</li>
+</ul>
+<h3
+id="q9-what-is-azure-firewall-and-how-do-standard-and-premium-differ">Q9:
+What is Azure Firewall, and how do Standard and Premium differ?</h3>
+<p><strong>Answer:</strong> <strong>Azure Firewall</strong> is a
+managed, stateful, cloud-native firewall-as-a-service with built-in high
+availability and autoscaling, deployed in a VNet
+(<code>AzureFirewallSubnet</code>) or a Virtual WAN hub (a
+<strong>secured hub</strong>). It is configured through <strong>Firewall
+Policy</strong>, which supports inheritance (a parent base policy for
+the organization, child policies per region or team) and <strong>IP
+Groups</strong>.</p>
+<p><strong>Rule processing order:</strong> <strong>DNAT</strong> rules,
+then <strong>network</strong> rules, then <strong>application</strong>
+rules. Within a policy, <strong>rule collection groups</strong> are
+processed by priority. Network rules match on IP, port and service
+tags/FQDN; application rules match HTTP/S and MSSQL by
+<strong>FQDN</strong>, web categories and FQDN tags.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Capability</th>
+<th>Standard</th>
+<th>Premium</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>L3-L7 filtering, FQDN, threat intelligence</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td><strong>TLS inspection</strong></td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td><strong>IDPS</strong> (signature-based)</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td><strong>URL filtering</strong> (full path)</td>
+<td>FQDN only</td>
+<td>Yes</td>
+</tr>
+<tr class="odd">
+<td>Web categories</td>
+<td>Yes</td>
+<td>Yes (more granular)</td>
+</tr>
+</tbody>
+</table>
+<p>There is also a <strong>Basic</strong> SKU for small environments,
+with reduced features and throughput. Features and SKU names change, so
+check current documentation.</p>
+<p><strong>Design points:</strong></p>
+<ul>
+<li>It SNATs traffic to the internet with its public IPs; private ranges
+are not SNATed by default unless configured.</li>
+<li>It cannot see traffic that is not routed to it, so
+<strong>UDRs</strong> are essential.</li>
+<li>Use <strong>availability zones</strong> for resilience, and a
+<strong>NAT Gateway</strong> on the firewall subnet for more SNAT
+capacity.</li>
+<li><strong>DNS proxy</strong> on the firewall lets FQDN rules in
+network rules resolve consistently.</li>
+</ul>
+<h3
+id="q10-when-would-you-use-an-nva-instead-of-azure-firewall-and-what-is-gateway-load-balancer">Q10:
+When would you use an NVA instead of Azure Firewall, and what is Gateway
+Load Balancer?</h3>
+<p><strong>Answer:</strong> A <strong>Network Virtual Appliance
+(NVA)</strong> is a third-party VM or marketplace appliance, such as a
+next-generation firewall, SD-WAN edge or IPS. Choose an NVA when you
+need <strong>vendor-specific features</strong> (existing policy
+language, advanced threat prevention, central management shared with
+on-premises, SD-WAN integration) or a consistent operational model
+across clouds. Choose <strong>Azure Firewall</strong> when you want a
+managed service with minimal operations and native integrations.</p>
+<p><strong>Operating NVAs well:</strong></p>
+<ul>
+<li>Run at least two across <strong>availability zones</strong>, fronted
+by an <strong>internal Standard Load Balancer</strong> using <strong>HA
+ports</strong> (all ports, all protocols) so UDRs point to a stable
+frontend IP.</li>
+<li>Enable <strong>IP forwarding</strong> on NICs and enable
+<strong>accelerated networking</strong> where supported.</li>
+<li>Handle <strong>symmetry</strong>: with load-balanced active/active
+pairs you usually need source NAT, or flow-aware designs, otherwise
+return traffic can hit the other node.</li>
+<li>Use <strong>Route Server</strong> if the NVA should advertise routes
+by BGP rather than rely on static UDRs.</li>
+</ul>
+<p><strong>Gateway Load Balancer (GWLB)</strong> is a special Standard
+Load Balancer SKU for <strong>transparent insertion</strong> of NVAs. A
+Standard <strong>public</strong> load balancer frontend (or a VM's
+public IP) <em>chains</em> to a GWLB frontend; traffic is encapsulated
+using <strong>VXLAN</strong>, sent to the NVA pool, inspected, and
+returned, <strong>preserving source and destination IPs</strong> and
+without UDR or SNAT changes. It suits inline inspection, packet capture
+and DDoS-style filtering at scale.</p>
+<p>Check current documentation for supported vendors and any limitations
+such as cross-region behaviour.</p>
+<h3
+id="q11-compare-hub-and-spoke-with-azure-virtual-wan.-when-do-you-choose-each">Q11:
+Compare hub-and-spoke with Azure Virtual WAN. When do you choose
+each?</h3>
+<p><strong>Answer:</strong> <strong>Hub-and-spoke</strong> is a design
+you build with VNets: a hub VNet hosts shared services (firewall/NVA,
+gateways, DNS, Bastion) and spokes peer to it. You control routing
+explicitly with <strong>UDRs</strong>, and you manage gateways, firewall
+and scale yourself.</p>
+<p><strong>Virtual WAN (vWAN)</strong> is a managed service where
+Microsoft operates the <strong>virtual hub</strong> (a Microsoft-managed
+VNet) containing VPN, ExpressRoute and point-to-site gateways,
+optionally Azure Firewall (a <strong>secured hub</strong>) or integrated
+NVAs. Spokes connect through <strong>hub virtual network
+connections</strong>, and routing is handled by <strong>route tables,
+associations and propagation</strong> with <strong>routing
+intent</strong> policies for private and internet traffic.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Hub-and-spoke</th>
+<th>Virtual WAN</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Control</td>
+<td>Full, manual</td>
+<td>Opinionated, managed</td>
+</tr>
+<tr class="even">
+<td>Branch-to-branch, any-to-any</td>
+<td>You build it</td>
+<td>Built in</td>
+</tr>
+<tr class="odd">
+<td>Multi-region</td>
+<td>Peer hubs, build transit</td>
+<td>Hub-to-hub automatic</td>
+</tr>
+<tr class="even">
+<td>SD-WAN</td>
+<td>NVA in hub</td>
+<td>Integrated partners</td>
+</tr>
+<tr class="odd">
+<td>Customisation (custom NVA, Route Server)</td>
+<td>Maximum</td>
+<td>More limited</td>
+</tr>
+<tr class="even">
+<td>Scale of many branches</td>
+<td>Heavy to manage</td>
+<td>Designed for it</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choose vWAN</strong> for many branches, global transit,
+SD-WAN integration or a small network team. <strong>Choose classic
+hub-and-spoke</strong> for deep customization, specific NVAs, or when
+you need features not yet in vWAN.</p>
+<p>Both can coexist, and feature parity shifts over time, so check
+current vWAN limits and supported topologies before committing.</p>
+<h3
+id="q12-what-is-azure-route-server-and-what-problems-does-it-solve">Q12:
+What is Azure Route Server and what problems does it solve?</h3>
+<p><strong>Answer:</strong> <strong>Azure Route Server</strong> is a
+managed service in a dedicated <code>RouteServerSubnet</code> that lets
+<strong>NVAs exchange routes via BGP</strong> with the Azure SDN. The
+NVA advertises prefixes (for example an SD-WAN or on-premises range) to
+Route Server, which injects them into the VNet's effective routes, and
+Route Server in turn advertises the VNet's address space to the NVA.</p>
+<p><strong>Benefits:</strong></p>
+<ul>
+<li>Removes the need to maintain <strong>static UDRs</strong> on every
+subnet when NVAs or their routes change.</li>
+<li>Provides <strong>dynamic failover</strong>: if an NVA stops
+advertising, its routes are withdrawn.</li>
+<li>Supports <strong>ECMP</strong> across multiple NVAs advertising the
+same prefix.</li>
+<li>Can enable <strong>branch-to-branch</strong> transit between a
+VPN/ExpressRoute gateway and an NVA, by turning on the branch-to-branch
+setting.</li>
+</ul>
+<p><strong>Characteristics to remember:</strong></p>
+<ul>
+<li>Route Server is a <strong>control-plane</strong> component: data
+traffic does <strong>not</strong> flow through it.</li>
+<li>It peers over BGP with ASN 65515 on the Azure side (reserved), and
+your NVA uses a different ASN.</li>
+<li>It is not a route reflector for arbitrary iBGP designs, and there
+are limits on peers and routes.</li>
+<li>A <strong>UDR cannot be applied to
+<code>RouteServerSubnet</code></strong>. Older deployments also required
+a Standard public IP for management; check current documentation for
+whether that still applies.</li>
+</ul>
+<div class="update">
+<p>Some constraints (gateway coexistence, number of peers, route limits)
+have been relaxed over time. Check the current Route Server
+documentation before designing around a limit.</p>
+</div>
+<p>Typical use cases: SD-WAN NVAs in the hub, dynamic firewall failover,
+and advertising a default route from an inspection appliance.</p>
+<h3
+id="q13-how-do-azure-ddos-protection-and-azure-bastion-fit-into-a-network-design">Q13:
+How do Azure DDoS Protection and Azure Bastion fit into a network
+design?</h3>
+<p><strong>Answer:</strong> <strong>Azure DDoS Protection</strong>
+guards public IP resources against volumetric, protocol and
+resource-layer attacks. Every Azure public IP gets baseline
+<strong>infrastructure protection</strong> automatically. The paid tiers
+(currently <strong>DDoS Network Protection</strong>, enabled on a VNet
+plan, and <strong>DDoS IP Protection</strong>, enabled per public IP)
+add <strong>adaptive tuning</strong> from your traffic profile, attack
+telemetry, metrics and alerts. Extras such as DDoS Rapid Response
+support and cost protection are included only in the <strong>Network
+Protection</strong> tier, so compare the tiers in current documentation.
+For L7 attacks, combine with <strong>WAF</strong> on Application Gateway
+or Front Door, since DDoS protection mainly addresses L3/L4.</p>
+<p><strong>Azure Bastion</strong> gives browser-based or native-client
+<strong>RDP/SSH over TLS</strong> to VMs without exposing management
+ports or assigning public IPs to VMs. It sits in
+<code>AzureBastionSubnet</code> in the VNet (or a peered VNet with the
+right SKU), and the target VMs need only private connectivity.</p>
+<p><strong>Design guidance:</strong></p>
+<ul>
+<li>Put Bastion in the <strong>hub</strong> and use it across peered
+spokes, rather than one per spoke, when your SKU supports that.</li>
+<li>Restrict the Bastion subnet NSG per Microsoft's required rules;
+inbound 443 from the internet or from your own ranges plus
+<strong>GatewayManager</strong> and <strong>AzureLoadBalancer</strong>
+on 443, and outbound to the VNet on 22/3389 plus Azure management
+endpoints.</li>
+<li>Combine with <strong>just-in-time</strong> access and Entra ID
+authentication, and log sessions where available.</li>
+<li>Higher SKUs add features such as native client, shareable links and
+scaling; lower SKUs are cheaper but limited.</li>
+</ul>
+<p>SKU names and features change, so confirm what each tier includes in
+current documentation.</p>
+<h3
+id="q14-what-is-gateway-transit-and-how-does-it-make-a-hubs-vpn-or-expressroute-gateway-usable-by-spokes">Q14:
+What is gateway transit, and how does it make a hub's VPN or
+ExpressRoute gateway usable by spokes?</h3>
+<p><strong>Answer:</strong> <strong>Gateway transit</strong> lets a
+peered spoke VNet use the <strong>virtual network gateway</strong> in
+the hub to reach on-premises, instead of deploying a gateway per spoke.
+It needs settings on <strong>both</strong> peering links:</p>
+<ul>
+<li>Hub-side peering: <strong>Allow gateway transit</strong>.</li>
+<li>Spoke-side peering: <strong>Use remote gateways</strong>.</li>
+</ul>
+<p>Once enabled, the spoke receives on-premises routes learned by the
+hub gateway (as system/BGP routes in its effective table), and
+on-premises learns the spoke prefixes (through BGP, or by static
+prefixes on the local network gateway for a VPN).</p>
+<p><strong>Important caveats:</strong></p>
+<ul>
+<li>A VNet can <strong>use a remote gateway</strong> only if it has no
+gateway of its own.</li>
+<li>Peering is <strong>non-transitive</strong>, but gateway transit is
+the intentional exception: it exposes the gateway, <strong>not</strong>
+other spokes. Spoke-to-spoke still needs a firewall/NVA with UDRs or
+direct peering.</li>
+<li>When you add spoke address space after peering, on-premises routing
+for a <strong>VPN</strong> with static routes may need updating; BGP
+handles it automatically.</li>
+<li>If a firewall in the hub should inspect on-premises-bound traffic,
+add UDRs on the spoke (and on <code>GatewaySubnet</code> for return
+traffic) with more specific prefixes, since BGP routes would otherwise
+bypass the firewall.</li>
+<li>With <strong>Virtual WAN</strong> this is replaced by hub
+connections and routing intent.</li>
+</ul>
+<p><strong>Azure CLI:</strong> the <code>--allow-gateway-transit</code>
+and <code>--use-remote-gateways</code> flags on
+<code>az network vnet peering create</code> set these options, as shown
+earlier for peering.</p>
+<h3
+id="q15-explain-azure-vpn-gateway-types-route-based-vs-policy-based-skus-and-tunnel-options.">Q15:
+Explain Azure VPN Gateway types: route-based vs policy-based, SKUs and
+tunnel options.</h3>
+<p><strong>Answer:</strong> <strong>VPN Gateway</strong> is a managed
+pair of VMs in <code>GatewaySubnet</code> that terminates
+<strong>IPsec/IKE</strong> tunnels (site-to-site, VNet-to-VNet, and
+point-to-site).</p>
+<p><strong>VPN types:</strong></p>
+<ul>
+<li><strong>Route-based:</strong> uses <strong>any-to-any traffic
+selectors</strong> (0.0.0.0/0 on both sides) and routing decides what
+enters the tunnel. It supports <strong>BGP</strong>, multiple tunnels,
+active-active, VNet-to-VNet and point-to-site. This is the default and
+recommended type.</li>
+<li><strong>Policy-based:</strong> uses static IPsec policies (specific
+prefix pairs) and IKEv1, supports only a single tunnel and no BGP. It is
+supported only on the legacy <strong>Basic</strong> SKU, and is needed
+mainly to talk to old on-premises devices; for those devices use a
+<strong>custom IPsec/IKE policy</strong> or <strong>policy-based traffic
+selectors</strong> on a route-based gateway instead.</li>
+</ul>
+<p><strong>SKUs</strong> differ in aggregate throughput, tunnel counts
+and availability zone support. Prefer <strong>zone-redundant
+(AZ)</strong> SKUs for production, and avoid the Basic SKU which lacks
+BGP and many features. Exact numbers change; check current tables.</p>
+<p><strong>Other points:</strong></p>
+<ul>
+<li>Azure supports <strong>custom IPsec/IKE policies</strong>
+(algorithms, DH groups, lifetimes), which you must match on both
+ends.</li>
+<li>A VPN goes over the <strong>public internet</strong>, with variable
+latency and throughput typically well below ExpressRoute; each tunnel is
+limited in throughput, so use multiple tunnels or ECMP via BGP for
+more.</li>
+<li>You can also place the VPN over ExpressRoute private peering or use
+it as <strong>backup</strong>, covered separately.</li>
+</ul>
+<h3
+id="q16-how-do-active-active-vpn-gateways-and-bgp-work-together">Q16:
+How do active-active VPN gateways and BGP work together?</h3>
+<p><strong>Answer:</strong> By default a VPN gateway runs
+<strong>active-standby</strong>: two instances, only one carries
+tunnels, and failover takes tens of seconds to minutes. In
+<strong>active-active</strong> mode both instances are active, each with
+its <strong>own public IP</strong>, and your on-premises device builds a
+tunnel to <strong>each</strong>, giving redundancy and potentially more
+aggregate throughput.</p>
+<p><strong>BGP integration:</strong></p>
+<ul>
+<li>Enable <strong>BGP</strong> on the gateway (default Azure ASN is
+<strong>65515</strong>, but you can set your own, avoiding reserved
+ASNs) and on the connection.</li>
+<li>Each side advertises its prefixes; Azure learns on-premises routes
+and propagates them to the VNet and peered spokes (with gateway
+transit).</li>
+<li>With two tunnels advertising the same prefixes, Azure can use
+<strong>ECMP</strong>, so flows are hashed across both. Return flows
+from on-premises must be consistent to avoid asymmetry through stateful
+devices.</li>
+<li>BGP handles <strong>fast failover</strong> at the routing layer and
+lets you add VNet address space without editing static prefixes.</li>
+</ul>
+<p><strong>Resilient reference design:</strong></p>
+<ol type="1">
+<li>Active-active zone-redundant gateway.</li>
+<li>Two on-premises VPN devices, each with a tunnel to
+<strong>both</strong> Azure instances (a full mesh of four
+tunnels).</li>
+<li>BGP on all tunnels with matching <strong>AS-path/MED/local
+preference</strong> policy so primary and backup behave as
+intended.</li>
+</ol>
+<p><strong>Common mistakes:</strong> BGP peer IPs overlapping with the
+VNet, not matching IPsec parameters, forgetting that active-active needs
+two public IPs, and expecting an ECMP split with a single on-premises
+device that only exposes one tunnel. Verify current SKU support for each
+option.</p>
+<h3
+id="q17-describe-expressroute-architecture-circuits-providers-skus-and-billing.">Q17:
+Describe ExpressRoute architecture: circuits, providers, SKUs and
+billing.</h3>
+<p><strong>Answer:</strong> <strong>ExpressRoute</strong> provides
+<strong>private layer 3 connectivity</strong> between your network and
+Microsoft, not over the public internet, via a connectivity provider (or
+<strong>ExpressRoute Direct</strong> at a Microsoft peering
+location).</p>
+<p><strong>Building blocks:</strong></p>
+<ul>
+<li><strong>Circuit:</strong> the logical resource with a
+<strong>service key</strong>, bandwidth, provider, peering location and
+SKU. Every circuit has a <strong>primary and secondary
+connection</strong> to two Microsoft Enterprise Edge (MSEE) routers,
+each with its own <strong>eBGP session</strong>, so a single circuit is
+already redundant at the Microsoft side. Your side must have two paths
+too.</li>
+<li><strong>Peering types:</strong> private peering and Microsoft
+peering (next question).</li>
+<li><strong>Virtual network gateway</strong> (type ExpressRoute) in
+<code>GatewaySubnet</code>, linked to the circuit via a
+<strong>connection</strong>.</li>
+<li><strong>SKUs:</strong> <strong>Local</strong> (access to the Azure
+regions near the peering location, often with simplified egress
+charges), <strong>Standard</strong> (all regions in the geopolitical
+area) and <strong>Premium</strong> (connectivity to all Azure regions
+globally, higher route and VNet-link limits, and Microsoft 365
+access).</li>
+<li><strong>Billing models:</strong> <strong>metered</strong> (pay for
+outbound data) or <strong>unlimited</strong>, plus gateway hours.</li>
+</ul>
+<p><strong>Connectivity models:</strong> cloud exchange co-location,
+point-to-point Ethernet, any-to-any (MPLS IPVPN) and Direct.</p>
+<p><strong>Key properties:</strong></p>
+<ul>
+<li>Uses private IPs and <strong>eBGP</strong>, with a <strong>/30
+pair</strong> (or /126 for IPv6) per peering link.</li>
+<li><strong>Not encrypted by default</strong>; add MACsec on Direct, or
+IPsec overlay, if required.</li>
+<li>Latency is more predictable than VPN, but the circuit is only as
+resilient as your design.</li>
+</ul>
+<p>Always check current SKU names, locations and limits in Microsoft
+documentation.</p>
+<h3
+id="q18-what-are-private-peering-and-microsoft-peering-and-what-is-advertised-in-each">Q18:
+What are private peering and Microsoft peering, and what is advertised
+in each?</h3>
+<p><strong>Answer:</strong> An ExpressRoute circuit carries one or more
+<strong>BGP peerings</strong>.</p>
+<p><strong>Azure private peering</strong> connects your network to
+<strong>VNet resources with private IPs</strong> (VMs, internal load
+balancers, private endpoints). Azure advertises the connected VNets'
+address spaces over BGP, and you advertise on-premises prefixes. You can
+link multiple VNets, including across regions with Premium or in the
+same geography on Standard, by creating connections from the circuit to
+each VNet gateway.</p>
+<p><strong>Microsoft peering</strong> provides access to
+<strong>Microsoft 365, Dynamics 365 and Azure public (PaaS)
+services</strong> over the circuit using <strong>public IP
+addresses</strong>. Characteristics:</p>
+<ul>
+<li>You must advertise <strong>public prefixes that you own</strong>
+(validated through route filters/registered ownership), and traffic is
+<strong>NAT'd</strong> to those public IPs so Microsoft can return
+it.</li>
+<li>You select services with <strong>route filters</strong> and BGP
+communities.</li>
+<li>Microsoft 365 over ExpressRoute requires a business justification
+and careful planning.</li>
+</ul>
+<div class="update">
+<p>The legacy <strong>Azure public peering</strong> has been deprecated;
+use Microsoft peering or <strong>private endpoints</strong> for PaaS
+access instead.</p>
+</div>
+<p><strong>Typical pattern:</strong> private peering for IaaS workloads
+and private endpoints, Microsoft peering only if you have a specific
+need for Microsoft 365 or public PaaS over the circuit. Many
+organizations use <strong>private endpoints</strong> over private
+peering to reach PaaS instead of Microsoft peering.</p>
+<p>Also remember that on-premises DNS must resolve private endpoint
+names correctly (see the DNS questions).</p>
+<h3
+id="q19-what-is-expressroute-fastpath-and-how-do-gateway-skus-affect-performance">Q19:
+What is ExpressRoute FastPath and how do gateway SKUs affect
+performance?</h3>
+<p><strong>Answer:</strong> Normally, ExpressRoute traffic to a VNet
+transits the <strong>ExpressRoute virtual network gateway</strong> in
+the data path, so the gateway SKU limits throughput, flows and packets
+per second. <strong>FastPath</strong> sends traffic from the on-premises
+network <strong>directly to the VMs</strong>, bypassing the gateway in
+the data path (the gateway is still needed for the <strong>control
+plane</strong> and route exchange).</p>
+<p><strong>Benefits:</strong></p>
+<ul>
+<li>Higher throughput and lower latency, with less dependency on the
+gateway SKU.</li>
+<li>Useful for latency-sensitive, high-volume workloads such as
+databases, analytics or storage replication.</li>
+</ul>
+<p><strong>Requirements and caveats:</strong></p>
+<ul>
+<li>FastPath needs a suitable <strong>gateway SKU</strong> (Ultra
+Performance, ErGw3Az or the supported tier) and a circuit on
+<strong>ExpressRoute Direct</strong> or a supported provider circuit;
+support has been widening, so check the current list.</li>
+<li>It historically had <strong>unsupported scenarios</strong>: for
+instance some <strong>UDR</strong> use on the gateway subnet, certain
+private endpoint configurations, and traffic through <strong>VNet
+peering</strong>. Support for private endpoints and peered spokes has
+been expanding, so verify the current feature matrix.</li>
+<li>Direction and scenario support (for example peered VNets, private
+endpoints, UDRs) have changed over time, so verify the current FastPath
+feature matrix before relying on it.</li>
+</ul>
+<p><strong>Gateway SKU guidance:</strong></p>
+<ul>
+<li>Use **zone-redundant (ErGw*Az)** SKUs for production.</li>
+<li>Size by <strong>bandwidth, number of connections and
+routes</strong>, and scale up before a migration, since a resize can
+disrupt connectivity.</li>
+<li>Monitor gateway CPU, bits per second and <strong>packets per
+second</strong> with Azure Monitor.</li>
+</ul>
+<h3
+id="q20-what-are-expressroute-global-reach-and-expressroute-direct">Q20:
+What are ExpressRoute Global Reach and ExpressRoute Direct?</h3>
+<p><strong>Answer:</strong> <strong>Global Reach</strong> links two
+ExpressRoute circuits at <strong>different peering locations</strong> so
+your on-premises sites can exchange traffic <strong>through the
+Microsoft global backbone</strong>. It uses private peering on both
+circuits and a <strong>/29 address range</strong> for the link. It makes
+Microsoft's network act as a private WAN between your data centers, for
+example Frankfurt to Singapore, without buying a dedicated WAN.</p>
+<p><strong>Considerations:</strong></p>
+<ul>
+<li>Traffic between sites is not inspected by Azure, so apply your own
+security, and encryption may be required.</li>
+<li>Both circuits must be on providers/locations where Global Reach is
+supported, and pricing adds an add-on fee.</li>
+<li>Beware of <strong>transit between sites</strong> you did not intend,
+and of route advertisement scale.</li>
+</ul>
+<p><strong>ExpressRoute Direct</strong> lets you connect
+<strong>directly to Microsoft's global network</strong> at supported
+peering locations through dedicated <strong>10 Gbps or 100 Gbps</strong>
+port pairs, instead of a provider-managed circuit. You then carve
+circuits out of the port capacity.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Direct adds</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Dedicated capacity</td>
+<td>You own the ports, oversubscribe circuits as allowed</td>
+</tr>
+<tr class="even">
+<td><strong>MACsec</strong></td>
+<td>Layer 2 encryption between your edge routers and Microsoft's</td>
+</tr>
+<tr class="odd">
+<td>Very high bandwidth</td>
+<td>Suited to data ingestion or regulated workloads</td>
+</tr>
+<tr class="even">
+<td>Granular circuits</td>
+<td>Multiple circuits (including different SKUs) on the same ports</td>
+</tr>
+<tr class="odd">
+<td>FastPath</td>
+<td>Available on Direct circuits</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Operational notes:</strong> you own the cross-connects and
+optics, and you need physical presence or a partner at the peering
+location. Verify current location support and bandwidth options.</p>
+<h3
+id="q21-how-do-you-build-a-highly-available-resilient-expressroute-design">Q21:
+How do you build a highly available, resilient ExpressRoute design?</h3>
+<p><strong>Answer:</strong> A single circuit has two MSEE connections,
+but both share your provider, your edge device and a single peering
+location, so they are <strong>not enough</strong> for critical
+workloads.</p>
+<p><strong>Microsoft's resiliency tiers (concept):</strong></p>
+<ul>
+<li><strong>Standard:</strong> one circuit, one location. Protects
+against a single Microsoft or link failure only.</li>
+<li><strong>High:</strong> protects against a peering-location failure,
+for example circuits at <strong>two diverse peering locations</strong>
+in a metro, or an <strong>ExpressRoute Metro</strong> circuit that spans
+two facilities in supported metros.</li>
+<li><strong>Maximum:</strong> <strong>circuits in different metros or
+locations, ideally with different providers</strong>, each terminating
+on separate on-premises devices, so that a whole location or provider
+failure is survivable.</li>
+</ul>
+<p><strong>Design checklist:</strong></p>
+<ol type="1">
+<li>Two or more circuits on <strong>diverse providers and physical
+paths</strong>; check the provider's actual diversity, not only the
+contract.</li>
+<li><strong>Two routers on-premises</strong>, each with BGP sessions to
+both MSEEs, no single device in the path.</li>
+<li><strong>Zone-redundant ExpressRoute gateway</strong> and connect
+each VNet to <strong>both</strong> circuits.</li>
+<li>Use <strong>BGP attributes</strong> to control path preference:
+<strong>AS-path prepending</strong> or local preference for the primary,
+equal costs for active-active, and <strong>connection weight</strong> to
+influence which circuit Azure prefers for outbound traffic.</li>
+<li>Add <strong>site-to-site VPN</strong> as a last-resort backup (see
+coexistence).</li>
+<li>Enable <strong>BFD</strong> where supported, and monitor with
+<strong>Connection Monitor</strong> and circuit metrics (BGP
+availability, bits in/out).</li>
+<li>Test <strong>failover</strong> regularly with maintenance windows or
+the ExpressRoute resiliency validation feature.</li>
+</ol>
+<p><strong>Common mistake:</strong> two circuits from the same provider
+and location, which share the same failure domain.</p>
+<h3
+id="q22-how-can-expressroute-and-vpn-coexist-and-how-do-you-encrypt-expressroute-traffic">Q22:
+How can ExpressRoute and VPN coexist, and how do you encrypt
+ExpressRoute traffic?</h3>
+<p><strong>Answer:</strong> <strong>Coexistence</strong> means a VNet
+has both an <strong>ExpressRoute gateway</strong> and a <strong>VPN
+gateway</strong> in the same <code>GatewaySubnet</code> (a /27 or larger
+is recommended). It supports two patterns:</p>
+<ul>
+<li><strong>Failover:</strong> a S2S VPN as backup to ExpressRoute. When
+BGP routes from both exist for the same prefix, Azure prefers
+<strong>ExpressRoute</strong> (more specific prefix wins first; for
+equal prefixes ExpressRoute is preferred over VPN). On-premises devices
+need a preference too, such as higher local preference for the
+ExpressRoute path.</li>
+<li><strong>Concurrent paths:</strong> ExpressRoute for sensitive or
+high-volume traffic, and VPN for branch or remote-site connectivity,
+using different prefixes.</li>
+</ul>
+<p>Both gateways in coexistence use BGP. Route advertisements must be
+consistent, otherwise a more specific VPN route can unintentionally
+attract traffic.</p>
+<p><strong>Encryption options:</strong></p>
+<ul>
+<li><strong>MACsec</strong> on <strong>ExpressRoute Direct</strong>
+ports: hop-by-hop Layer 2 encryption between your routers and
+Microsoft's.</li>
+<li><strong>IPsec VPN over ExpressRoute:</strong> build a S2S VPN whose
+tunnel endpoints are reached over <strong>private peering</strong>
+(private IP VPN) or via Microsoft peering, giving end-to-end encryption
+at the cost of VPN throughput limits.</li>
+<li><strong>Application-layer TLS</strong> or application encryption,
+often sufficient for compliance.</li>
+</ul>
+<div class="accuracy">
+<p>ExpressRoute is private, not encrypted. Auditors who require
+encryption in transit need MACsec, IPsec overlay or application
+encryption, and the circuit alone does not satisfy that requirement.</p>
+</div>
+<p>Check current documentation for gateway SKU limits when both gateway
+types share the subnet.</p>
+<h3
+id="q23-compare-service-endpoints-and-private-endpoints.-when-should-you-use-each">Q23:
+Compare service endpoints and private endpoints. When should you use
+each?</h3>
+<p><strong>Answer:</strong> Both let a VNet reach Azure PaaS services
+without a public internet path, but they work differently.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>Service endpoint</strong></th>
+<th><strong>Private endpoint (Private Link)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Mechanism</td>
+<td>Subnet setting plus a system route; traffic uses the backbone but
+still targets the service's <strong>public IP</strong></td>
+<td>A <strong>NIC with a private IP</strong> in your subnet mapped to a
+specific resource sub-resource</td>
+</tr>
+<tr class="even">
+<td>Scope</td>
+<td>Entire service type in a region (for example all Storage),
+restricted by service firewall rules to the subnet</td>
+<td>A <strong>single resource instance</strong> (one storage account,
+one SQL server)</td>
+</tr>
+<tr class="odd">
+<td>Reachable from on-premises</td>
+<td>No</td>
+<td><strong>Yes</strong>, via VPN/ExpressRoute and DNS</td>
+</tr>
+<tr class="even">
+<td>Data exfiltration control</td>
+<td>Weak (service-level)</td>
+<td>Strong (per-resource)</td>
+</tr>
+<tr class="odd">
+<td>DNS</td>
+<td>No change</td>
+<td>Needs <strong>privatelink private DNS zones</strong></td>
+</tr>
+<tr class="even">
+<td>Cost</td>
+<td>Free</td>
+<td>Hourly plus per-GB processing charges</td>
+</tr>
+<tr class="odd">
+<td>NSG on endpoint</td>
+<td>Via service tags</td>
+<td>Supported with network policies enabled</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Guidance:</strong></p>
+<ul>
+<li>Use <strong>private endpoints</strong> as the default for
+production, regulated or hybrid scenarios.</li>
+<li>Use <strong>service endpoints</strong> where simplicity and cost
+matter, the client is only in Azure, and the exfiltration risk is
+acceptable.</li>
+<li>You can combine them, and many designs use private endpoints plus
+public network access <strong>disabled</strong> on the PaaS
+resource.</li>
+</ul>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network private-endpoint create <span class="dt">\</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-net <span class="at">--name</span> pe-stg1 <span class="dt">\</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--vnet-name</span> vnet-spoke1 <span class="at">--subnet</span> snet-pe <span class="dt">\</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--private-connection-resource-id</span> <span class="op">&lt;</span>storage-account-resource-id<span class="op">&gt;</span> <span class="dt">\</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--group-id</span> blob <span class="at">--connection-name</span> pe-stg1-conn</span></code></pre></div>
+<p>Remember: the <strong>group ID</strong> differs by service and
+sub-resource (for example <code>blob</code>, <code>file</code>,
+<code>sqlServer</code>), so check the service's Private Link
+documentation.</p>
+<h3
+id="q24-why-does-dns-matter-for-private-endpoints-and-how-should-the-zones-be-set-up">Q24:
+Why does DNS matter for private endpoints, and how should the zones be
+set up?</h3>
+<p><strong>Answer:</strong> A private endpoint gives a private IP, but
+clients still use the service's normal FQDN, such as
+<code>mystorage.blob.core.windows.net</code>. Public DNS answers with a
+<strong>CNAME to a <code>privatelink</code> name</strong>
+(<code>mystorage.privatelink.blob.core.windows.net</code>). If the
+<strong>resolver</strong> can answer that name from a <strong>private
+DNS zone</strong> holding the endpoint's A record, the client gets the
+<strong>private IP</strong>; otherwise it gets the public IP and your
+traffic goes public (or is blocked if public access is disabled).</p>
+<p><strong>Setup:</strong></p>
+<ol type="1">
+<li>Create (or reuse) the <strong>private DNS zone</strong> for the
+service, such as <code>privatelink.blob.core.windows.net</code>.</li>
+<li><strong>Link</strong> the zone to the VNets whose resolvers need it,
+usually the <strong>hub</strong>.</li>
+<li>Create an A record (use a <strong>DNS zone group</strong> on the
+endpoint so it's automatic).</li>
+<li>Make sure on-premises DNS <strong>conditionally forwards</strong>
+the public service zone (for example <code>blob.core.windows.net</code>)
+to an Azure-resolving endpoint such as a <strong>DNS Private Resolver
+inbound endpoint</strong> or a DNS forwarder VM in the hub.</li>
+</ol>
+<div class="accuracy">
+<p>Conditionally forward the original public zone name (for example
+<code>blob.core.windows.net</code>), not only the
+<code>privatelink.</code> name, because the client queries the public
+name first and the CNAME chain is resolved by the forwarder.</p>
+</div>
+<p><strong>Governance tips:</strong></p>
+<ul>
+<li>Centralize zones in a <strong>connectivity subscription</strong>,
+and use <strong>Azure Policy</strong> (DeployIfNotExists) to create DNS
+records automatically for new private endpoints.</li>
+<li>Avoid duplicate zones in multiple subscriptions with conflicting
+records.</li>
+<li>One VNet link per zone per VNet; zones can be linked to many
+VNets.</li>
+</ul>
+<h3
+id="q25-explain-azure-dns-azure-provided-dns-and-private-dns-zones-including-autoregistration.">Q25:
+Explain Azure DNS, Azure-provided DNS and private DNS zones, including
+autoregistration.</h3>
+<p><strong>Answer:</strong> <strong>Azure DNS</strong> hosts
+<strong>public DNS zones</strong> on Microsoft's anycast name servers
+with Azure RBAC, activity logs, and alias records that point at Azure
+resources (public IPs, Traffic Manager profiles, Front Door, CDN) and
+track their lifecycle.</p>
+<p><strong>Azure-provided DNS</strong> is the default resolver for a
+VNet, reachable at the virtual IP <strong>168.63.129.16</strong>. It
+resolves internal VM names within the same VNet and public names, and
+resolves records from <strong>private DNS zones linked to the
+VNet</strong>. It cannot be queried from outside the VNet (for example
+from on-premises).</p>
+<p><strong>Private DNS zones</strong> provide name resolution in your
+private address space without running DNS servers:</p>
+<ul>
+<li>A zone is <strong>linked</strong> to one or more VNets; a link can
+enable <strong>autoregistration</strong> so VMs create their own A
+records automatically. A VNet can be linked to only one private zone
+with autoregistration enabled (a zone can have many autoregistration
+VNets).</li>
+<li>Zones are global resources (not regional) and are billed per zone
+and per query.</li>
+<li>Used for <strong>private endpoints</strong> (the
+<code>privatelink.*</code> zones) and custom internal namespaces such as
+<code>corp.contoso.internal</code>.</li>
+</ul>
+<p><strong>Custom DNS:</strong> you can set VNet DNS servers to your own
+resolvers (AD DS, a DNS Private Resolver, or a firewall DNS proxy). In
+that case Azure-provided DNS is only reachable when those servers
+<strong>forward to 168.63.129.16</strong>.</p>
+<p><strong>Pitfalls:</strong> forgetting to link zones to the VNet that
+hosts the resolver, setting custom DNS on a VNet but not updating
+running VMs (they need a lease renewal or reboot), and zone name typos
+with private endpoints.</p>
+<h3
+id="q26-what-is-azure-dns-private-resolver-and-how-does-it-fit-into-hybrid-dns">Q26:
+What is Azure DNS Private Resolver and how does it fit into hybrid
+DNS?</h3>
+<p><strong>Answer:</strong> <strong>DNS Private Resolver</strong> is a
+managed service that replaces self-managed DNS forwarder VMs. It sits in
+a VNet and has two endpoint types, each in its own dedicated
+<strong>delegated subnet</strong>:</p>
+<ul>
+<li><strong>Inbound endpoint:</strong> a private IP that on-premises (or
+other VNets) can query to resolve Azure private DNS zones, including
+<strong>private endpoint</strong> names.</li>
+<li><strong>Outbound endpoint:</strong> used by <strong>DNS forwarding
+rulesets</strong> to forward selected domains (for example
+<code>corp.contoso.com</code>) from Azure to on-premises DNS
+servers.</li>
+</ul>
+<p><strong>Rulesets</strong> map domain names to target DNS servers, and
+are <strong>linked to VNets</strong>, so VNets using Azure-provided DNS
+get the forwarding rules automatically, with no custom DNS server entry
+needed.</p>
+<p><strong>Reference hybrid flow:</strong></p>
+<ol type="1">
+<li>On-premises DNS conditionally forwards
+<code>blob.core.windows.net</code> (and other required public service
+zones) to the <strong>inbound endpoint IP</strong>.</li>
+<li>The resolver, in a hub VNet linked to the private DNS zones, answers
+with the private endpoint IP.</li>
+<li>Azure VMs resolving <code>corp.contoso.com</code> hit the ruleset,
+which forwards via the outbound endpoint to on-premises DNS over
+ExpressRoute or VPN.</li>
+</ol>
+<p><strong>Design points:</strong></p>
+<ul>
+<li>Needs reachable IPs both ways, so route and firewall rules must
+permit <strong>UDP/TCP 53</strong>.</li>
+<li>Avoid forwarding loops: do not forward a zone from on-premises to
+Azure while Azure forwards the same zone back.</li>
+<li>Use two resolvers or zone-redundant regional instances for
+resilience, one per region in multi-region designs.</li>
+<li>It does not do recursion for arbitrary on-premises zones unless you
+create rules, and it has <strong>limits on rules and QPS</strong>, so
+consult current limits.</li>
+</ul>
+<p>Alternatively, Azure Firewall's <strong>DNS proxy</strong> can be the
+central DNS entry point, but it is not a full resolver substitute.</p>
+<h3
+id="q27-how-do-nsgs-and-udrs-apply-to-private-endpoints-and-how-do-you-secure-access-to-a-paas-service-end-to-end">Q27:
+How do NSGs and UDRs apply to private endpoints, and how do you secure
+access to a PaaS service end to end?</h3>
+<p><strong>Answer:</strong> Historically, <strong>NSGs and UDRs did not
+apply</strong> to private endpoint traffic: the endpoint NIC bypassed
+them, and system /32 routes sent traffic straight to the endpoint. Now,
+with the subnet property <strong>private endpoint network
+policies</strong> enabled (NSG and/or UDR support), you can apply
+<strong>NSG rules</strong> to the endpoint subnet and use
+<strong>UDRs</strong> to steer traffic via a firewall. Enabling the
+policy creates the opportunity, but also the risk: you need rules that
+actually permit the flow.</p>
+<p><strong>Layered controls for a PaaS resource:</strong></p>
+<ol type="1">
+<li><strong>Disable public network access</strong> on the PaaS resource
+(for example storage <code>publicNetworkAccess</code> disabled), so only
+private endpoint connections work.</li>
+<li><strong>Private endpoint</strong> in a dedicated subnet, approved
+through the <strong>connection approval</strong> workflow (auto or
+manual).</li>
+<li><strong>DNS</strong> resolving the private name correctly (private
+DNS zone, forwarders).</li>
+<li><strong>NSG</strong> on the endpoint subnet, restricted to required
+sources and ports.</li>
+<li>Optional <strong>firewall inspection</strong>: route
+client-to-endpoint traffic through Azure Firewall with a UDR,
+remembering the endpoint's /32 route can be more specific than your
+0.0.0.0/0, so you may need specific UDRs for the endpoint subnet range,
+and SNAT considerations for return traffic.</li>
+<li><strong>Identity controls:</strong> managed identities, RBAC and
+data-plane authorization, since network isolation does not replace
+authentication.</li>
+<li><strong>Azure Policy</strong> to deny creation of PaaS resources
+with public access enabled, and require private endpoints.</li>
+</ol>
+<p><strong>Follow-up questions:</strong> What happens with cross-region
+private endpoints? Can on-premises reach the endpoint? (Yes, over
+private peering or VPN, with correct DNS.) Is peering required for
+another VNet to use it? (Reachability is needed: peering, hub routing or
+Virtual WAN.)</p>
+<h3
+id="q28-compare-azures-load-balancing-options-and-when-to-use-each.">Q28:
+Compare Azure's load balancing options and when to use each.</h3>
+<p><strong>Answer:</strong> Azure splits load balancing by
+<strong>layer</strong> and by <strong>scope</strong> (regional vs
+global).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Service</th>
+<th>Layer / scope</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Azure Load Balancer</strong> (Standard)</td>
+<td>L4 TCP/UDP, regional (plus <strong>cross-region</strong> global
+tier)</td>
+<td>VM/VMSS pools, NVA HA ports, non-HTTP, internal tiers</td>
+</tr>
+<tr class="even">
+<td><strong>Application Gateway</strong></td>
+<td>L7 HTTP/S, regional, optional <strong>WAF</strong></td>
+<td>URL/host routing, TLS offload, cookie affinity, regional web
+apps</td>
+</tr>
+<tr class="odd">
+<td><strong>Front Door</strong></td>
+<td>L7 HTTP/S, <strong>global</strong>, anycast edge, WAF, CDN,
+caching</td>
+<td>Global web apps, multi-region failover, edge acceleration</td>
+</tr>
+<tr class="even">
+<td><strong>Traffic Manager</strong></td>
+<td><strong>DNS-based</strong>, global, any protocol</td>
+<td>Geographic or priority routing, multi-region failover for non-HTTP
+endpoints</td>
+</tr>
+<tr class="odd">
+<td><strong>Gateway Load Balancer</strong></td>
+<td>L3 transparent chaining</td>
+<td>Inline NVA insertion</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Choosing:</strong></p>
+<ul>
+<li>Non-HTTP traffic inside a region: <strong>Load
+Balancer</strong>.</li>
+<li>HTTP routing and WAF in one region: <strong>Application
+Gateway</strong>.</li>
+<li>Global HTTP with edge TLS, fast failover and acceleration:
+<strong>Front Door</strong>.</li>
+<li>DNS-level steering of anything (including legacy apps or on-premises
+endpoints): <strong>Traffic Manager</strong>.</li>
+<li>Combine them: Front Door in front of regional Application Gateways,
+which load balance to backends, with an internal Load Balancer for
+deeper tiers.</li>
+</ul>
+<p><strong>Key distinctions:</strong> Load Balancer is
+<strong>pass-through</strong> (it does not terminate connections), while
+Application Gateway and Front Door are <strong>proxies</strong>
+(terminate and re-originate). Traffic Manager never sees your data path,
+so failover depends on <strong>DNS TTL</strong> and client caching.
+Always check current SKU availability, because Basic Load Balancer and
+older Application Gateway v1 SKUs are retired or being retired.</p>
+<h3
+id="q29-how-do-application-gateway-with-waf-and-front-door-differ-and-how-do-you-combine-them">Q29:
+How do Application Gateway with WAF and Front Door differ, and how do
+you combine them?</h3>
+<p><strong>Answer:</strong> <strong>Application Gateway</strong> is a
+<strong>regional</strong> L7 load balancer deployed into your VNet in a
+dedicated subnet. It offers listeners, path/host routing rules,
+<strong>end-to-end TLS</strong>, autoscaling, WebSockets, session
+affinity, rewrite rules, and the <strong>WAF</strong> policy (based on
+OWASP core rule sets with custom rules). It can have a <strong>private
+frontend IP</strong>, so it also serves internal applications, and it
+reaches backends in the VNet or peered networks directly.</p>
+<p><strong>Front Door</strong> is a <strong>global</strong> L7 service
+with edge points of presence. It terminates client connections near the
+user, applies routing, caching and WAF at the edge, and sends traffic
+over Microsoft's backbone to <strong>origins</strong> (regional
+gateways, App Service, storage, or any public endpoint). It performs
+health probes and fast origin failover across regions.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Application Gateway</th>
+<th>Front Door</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Scope</td>
+<td>Regional, in VNet</td>
+<td>Global, Microsoft edge</td>
+</tr>
+<tr class="even">
+<td>Private backends</td>
+<td>Natively</td>
+<td>Premium with <strong>Private Link</strong> origins</td>
+</tr>
+<tr class="odd">
+<td>Caching/CDN</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+<tr class="even">
+<td>Non-HTTP</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Internal apps</td>
+<td>Yes (private frontend)</td>
+<td>Not for fully private frontends</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Combined pattern:</strong> Front Door (global WAF, edge) to
+<strong>Application Gateway</strong> (regional WAF, VNet routing) to
+backends. To stop attackers bypassing the edge, restrict the regional
+entry point to the <code>AzureFrontDoor.Backend</code> service tag and
+validate the <strong>X-Azure-FDID</strong> header.</p>
+<p><strong>Common mistakes:</strong> double WAF with conflicting rules,
+no health probe path tuning, forgetting the Application Gateway subnet
+needs the gateway-manager NSG rules, and not planning <strong>WAF
+exclusions</strong> after testing in detection mode first.</p>
+<h3
+id="q30-what-are-the-key-behaviours-of-azure-load-balancer-skus-probes-ha-ports-and-snat">Q30:
+What are the key behaviours of Azure Load Balancer: SKUs, probes, HA
+ports and SNAT?</h3>
+<p><strong>Answer:</strong> <strong>Azure Load Balancer</strong> is a
+high-performance L4 pass-through service. <strong>Standard SKU</strong>
+is the one to use: zone-redundant or zonal frontends, secure by default
+(inbound requires an NSG allow), larger backend pools, and an SLA. Basic
+is being retired.</p>
+<p><strong>Components:</strong> a <strong>frontend IP</strong> (public
+or internal), a <strong>backend pool</strong> (NICs or IPs),
+<strong>health probes</strong> (TCP, HTTP, HTTPS),
+<strong>load-balancing rules</strong> and <strong>inbound NAT
+rules</strong>, plus <strong>outbound rules</strong> for SNAT.</p>
+<p><strong>Behaviours worth knowing:</strong></p>
+<ul>
+<li>Distribution uses a <strong>5-tuple hash</strong> by default, with
+optional source-IP affinity (2- or 3-tuple).</li>
+<li>If all probes fail, a Standard load balancer sends <strong>no new
+traffic</strong> to the pool, and existing flows to
+healthy-then-unhealthy instances may end depending on protocol.</li>
+<li>The probe source is <strong>168.63.129.16</strong>; NSGs and OS
+firewalls must allow it, a very frequent cause of "unhealthy"
+backends.</li>
+<li><strong>HA ports</strong> rule: a single rule for all ports and
+protocols on an <strong>internal</strong> Standard LB, used for
+NVAs.</li>
+<li><strong>Floating IP (Direct Server Return)</strong> is required for
+scenarios like SQL Always On listeners.</li>
+<li><strong>Outbound:</strong> VMs behind a public LB without a NAT
+Gateway use outbound rules and allocated SNAT ports; heavy connection
+churn can cause <strong>SNAT exhaustion</strong>, solved by more
+frontend IPs, a NAT Gateway, or connection reuse.</li>
+<li>A backend VM that is in an internal LB pool and tries to connect to
+the same frontend can hit a <strong>hairpin limitation</strong>.</li>
+<li><strong>Cross-region Load Balancer</strong> adds a global anycast
+frontend over regional Standard LBs.</li>
+</ul>
+<p>Check current documentation for limits, since they differ by SKU and
+change.</p>
+<h3
+id="q31-which-network-watcher-tools-do-you-use-for-diagnostics-and-how-do-they-differ">Q31:
+Which Network Watcher tools do you use for diagnostics, and how do they
+differ?</h3>
+<p><strong>Answer:</strong> <strong>Network Watcher</strong> is a
+regional toolset (auto-enabled per region) for monitoring, diagnosing
+and logging IaaS network behaviour.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Tool</th>
+<th>What it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>IP flow verify</strong></td>
+<td>Would NSG rules allow or deny this 5-tuple on this VM NIC, and which
+rule decides?</td>
+</tr>
+<tr class="even">
+<td><strong>Next hop</strong></td>
+<td>Which route/next hop does a packet from this VM to a destination
+use?</td>
+</tr>
+<tr class="odd">
+<td><strong>Effective security rules / effective routes</strong></td>
+<td>The combined NSG rules and the final route table on a NIC</td>
+</tr>
+<tr class="even">
+<td><strong>NSG diagnostics</strong></td>
+<td>Evaluates all NSGs along the path for a given flow</td>
+</tr>
+<tr class="odd">
+<td><strong>Packet capture</strong></td>
+<td>Captures traffic on a VM (agent extension)</td>
+</tr>
+<tr class="even">
+<td><strong>VPN troubleshoot</strong></td>
+<td>Diagnoses VPN gateway and connection health, with logs to
+storage</td>
+</tr>
+<tr class="odd">
+<td><strong>Connection Monitor</strong></td>
+<td>Continuous end-to-end reachability, latency and path tests</td>
+</tr>
+<tr class="even">
+<td><strong>Topology</strong></td>
+<td>Visual map of resources and relationships</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Azure CLI examples:</strong></p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network watcher show-next-hop <span class="dt">\</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-app <span class="at">--vm</span> vm1 <span class="dt">\</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--source-ip</span> 10.1.0.4 <span class="at">--dest-ip</span> 10.2.0.5</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network nic show-effective-route-table <span class="dt">\</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-app <span class="at">--name</span> vm1-nic</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network nic list-effective-nsg <span class="dt">\</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-app <span class="at">--name</span> vm1-nic</span></code></pre></div>
+<div class="update">
+<p>Network Watcher tooling has been consolidating, with older tools such
+as classic Connection Monitor and Network Performance Monitor retired in
+favour of <strong>Connection Monitor</strong> and related diagnostics.
+Always check the current Network Watcher documentation for which tools
+remain available.</p>
+</div>
+<p><strong>Method:</strong> start with effective routes and next hop to
+prove the path, then NSG diagnostics or IP flow verify to prove
+filtering, then packet capture on both ends when you suspect something
+dropping or modifying packets. Remember that none of these tools can see
+inside an NVA or on-premises device.</p>
+<h3
+id="q32-what-logging-and-monitoring-do-you-set-up-for-azure-networks-flow-logs-connection-monitor-firewall-logs">Q32:
+What logging and monitoring do you set up for Azure networks: flow logs,
+Connection Monitor, firewall logs?</h3>
+<p><strong>Answer:</strong> A good design has <strong>flow
+visibility</strong>, <strong>path health</strong> and
+<strong>control-plane/audit logs</strong>.</p>
+<p><strong>Flow logs:</strong> capture IP flow metadata (5-tuple,
+allow/deny, bytes, state) and store it in a storage account, with
+optional <strong>Traffic Analytics</strong> for aggregation in Log
+Analytics.</p>
+<div class="update">
+<p><strong>NSG flow logs</strong> are being retired in favour of
+<strong>virtual network flow logs</strong>, which cover traffic at the
+VNet, subnet or NIC scope irrespective of NSG presence (and can include
+encryption/state information). Plan migration, and confirm the current
+retirement dates in Microsoft documentation.</p>
+</div>
+<p><strong>Connection Monitor</strong> runs synthetic tests (TCP, ICMP,
+HTTP) between Azure and on-premises endpoints using agents, tracking
+<strong>latency, packet loss and topology hops</strong>, and alerting
+when thresholds are crossed. It is the best way to prove a hybrid link
+is healthy before users complain.</p>
+<p><strong>Other signals:</strong></p>
+<ul>
+<li><strong>Azure Firewall</strong> diagnostic logs (application,
+network, DNS proxy, threat intel, IDPS) to Log Analytics; use
+<strong>structured firewall logs</strong> for easier queries.</li>
+<li><strong>VPN Gateway</strong> diagnostics (tunnel, route, IKE logs)
+and <strong>ExpressRoute</strong> metrics: BGP availability, ARP
+availability, bits in/out, circuit and gateway CPU and packets per
+second.</li>
+<li><strong>Activity Log</strong> for configuration changes, and
+<strong>Azure Monitor alerts</strong> with action groups.</li>
+<li><strong>Resource Graph</strong> to query inventory (for example all
+subnets without NSGs).</li>
+<li><strong>Azure Monitor Network Insights</strong> for topology and
+health dashboards.</li>
+</ul>
+<p><strong>Cost note:</strong> flow logs and Log Analytics ingestion can
+be expensive at scale, so use retention policies, sampling by scope, and
+send only what compliance and troubleshooting need.</p>
+<h3
+id="q33-what-is-an-azure-landing-zone-and-how-does-azure-policy-govern-networking">Q33:
+What is an Azure landing zone, and how does Azure Policy govern
+networking?</h3>
+<p><strong>Answer:</strong> An <strong>Azure landing zone</strong> is a
+pre-designed, scalable environment where workloads can be deployed with
+consistent governance, identity, networking and management. The
+Microsoft <strong>Cloud Adoption Framework</strong> describes a
+reference <strong>management group</strong> hierarchy: a root,
+<strong>Platform</strong> (identity, management,
+<strong>connectivity</strong>) and <strong>Landing zones</strong> (corp
+and online) plus sandbox and decommissioned groups. A dedicated
+<strong>connectivity subscription</strong> hosts the hub (or Virtual
+WAN), firewalls, gateways, DNS and Bastion, and application teams get
+<strong>spoke subscriptions</strong> pre-wired by a subscription vending
+process.</p>
+<p><strong>Azure Policy for network governance:</strong></p>
+<ul>
+<li><strong>Deny</strong> creation of public IPs in corp landing zones,
+or deny NICs with public IPs.</li>
+<li><strong>Deny/audit</strong> subnets without an NSG or a route table
+(or <strong>DeployIfNotExists</strong> to attach them).</li>
+<li><strong>Modify/DeployIfNotExists</strong> to configure
+<strong>diagnostic settings</strong>, flow logs and DNS zone groups for
+private endpoints.</li>
+<li><strong>Deny</strong> PaaS resources with public network access
+enabled, or require private endpoints.</li>
+<li>Restrict <strong>allowed locations</strong> and <strong>allowed
+address ranges</strong> for VNets, and block creation of VNet peerings
+or gateways outside the platform team.</li>
+<li>Enforce <strong>DDoS plan</strong> association and standard
+tags.</li>
+</ul>
+<p><strong>Policy effects</strong> to know: Audit, Deny, Modify,
+DeployIfNotExists, AuditIfNotExists and Disabled. Assign policy at
+management group scope as <strong>initiatives</strong>, test in audit
+mode first, and use <strong>exemptions</strong> sparingly.</p>
+<p><strong>Operating model:</strong> platform team owns the hub and
+shared services; app teams own spoke resources within guardrails.
+<strong>Azure Virtual Network Manager</strong> helps enforce
+connectivity and security admin rules across many VNets. Always verify
+current built-in policy names before relying on them.</p>
+<h3
+id="q34-how-would-you-manage-azure-networking-with-terraform-or-bicep">Q34:
+How would you manage Azure networking with Terraform or Bicep?</h3>
+<p><strong>Answer:</strong> Treat network infrastructure as
+<strong>declarative, reviewed, versioned code</strong>. Both tools work;
+choose based on your estate.</p>
+<ul>
+<li><strong>Bicep</strong> is Azure-native: no state file to manage,
+day-one support for new resource types and API versions, compiles to
+ARM, with <strong>what-if</strong> previews and deployment stacks for
+lifecycle control.</li>
+<li><strong>Terraform</strong> (the <code>azurerm</code> and
+<code>azapi</code> providers) is multi-cloud, has a rich module
+ecosystem, uses a <strong>state file</strong> (store it remotely with
+locking, for example in a storage account) and supports
+<code>plan</code>/<code>apply</code> workflows. Use <code>azapi</code>
+when <code>azurerm</code> lags behind a new feature.</li>
+</ul>
+<p><strong>Bicep example:</strong></p>
+<pre class="bicep"><code>resource vnet &#39;Microsoft.Network/virtualNetworks@2023-09-01&#39; = {
+  name: &#39;vnet-hub-weu&#39;
+  location: resourceGroup().location
+  properties: {
+    addressSpace: { addressPrefixes: [ &#39;10.10.0.0/16&#39; ] }
+    subnets: [
+      { name: &#39;snet-shared&#39;, properties: { addressPrefix: &#39;10.10.1.0/24&#39; } }
+    ]
+  }
+}</code></pre>
+<p><strong>Terraform example:</strong></p>
+<pre class="hcl"><code>resource &quot;azurerm_virtual_network&quot; &quot;hub&quot; {
+  name                = &quot;vnet-hub-weu&quot;
+  location            = azurerm_resource_group.net.location
+  resource_group_name = azurerm_resource_group.net.name
+  address_space       = [&quot;10.10.0.0/16&quot;]
+}</code></pre>
+<p><strong>Practices:</strong></p>
+<ul>
+<li>Use modules or <strong>Azure Verified Modules</strong> for hub,
+spoke, firewall policy and DNS, and parameterize address space from your
+IPAM.</li>
+<li>Run pipelines (GitHub Actions or Azure DevOps) with
+<strong>OIDC/workload identity</strong>, PR plan or what-if reviews and
+policy-as-code checks.</li>
+<li>Avoid defining subnets both inline on the VNet and as separate
+resources, since this causes drift in Terraform.</li>
+<li>Beware of long-running gateway deployments and dependencies
+(peering, route tables).</li>
+<li>Detect <strong>drift</strong> and restrict portal changes with
+policy and RBAC.</li>
+</ul>
+<p>API versions shown are examples; use current ones.</p>
+<h3
+id="q35-a-site-to-site-vpn-shows-connected-but-traffic-does-not-flow.-how-do-you-troubleshoot">Q35:
+A site-to-site VPN shows "Connected" but traffic does not flow. How do
+you troubleshoot?</h3>
+<p><strong>Answer:</strong> "Connected" only means <strong>IKE and IPsec
+SAs are up</strong>; it says nothing about routing or filtering. Work
+through the layers.</p>
+<p><strong>Troubleshooting:</strong></p>
+<ol type="1">
+<li><strong>Routes:</strong> With BGP, check learned and advertised
+routes on the gateway (portal or
+<code>az network vnet-gateway list-learned-routes</code> and
+<code>list-advertised-routes --peer &lt;bgp-peer-ip&gt;</code>). Without
+BGP, check the <strong>local network gateway address prefixes</strong>
+and the on-premises route for the Azure range.</li>
+<li><strong>Effective routes</strong> on the VM NIC: does the
+on-premises prefix point to the <strong>Virtual network
+gateway</strong>? A UDR or more specific route may redirect it.</li>
+<li><strong>Traffic selectors:</strong> for policy-based devices or
+custom policies, the proxy IDs/selectors must match both subnets;
+mismatches create tunnels that carry only some prefixes.</li>
+<li><strong>NSGs and host firewalls</strong> on the Azure VM and the
+on-premises server, including return path.</li>
+<li><strong>Asymmetry or overlap:</strong> overlapping address spaces,
+or the on-premises firewall seeing only one direction.</li>
+<li><strong>MTU/MSS:</strong> large packets fail (ping works, SMB or
+HTTPS hangs). Clamp <strong>TCP MSS</strong> (often to about 1350 to
+1360) on the on-premises device.</li>
+<li><strong>Gateway/tunnel health:</strong> use Network Watcher
+<strong>VPN troubleshoot</strong>, review gateway diagnostic logs
+(tunnel and IKE), and check for <strong>DPD</strong> timeouts or rekey
+problems.</li>
+<li><strong>Peered spokes:</strong> confirm gateway transit and "use
+remote gateways" and that on-premises routes include spoke
+prefixes.</li>
+</ol>
+<p><strong>Azure CLI:</strong></p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="ex">az</span> network vnet-gateway list-learned-routes <span class="dt">\</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--resource-group</span> rg-net <span class="at">--name</span> vpngw-hub</span></code></pre></div>
+<p>Common culprits are missing prefixes, an NSG or UDR blocking the
+return path, and MTU.</p>
+<h3
+id="q36-users-report-intermittent-failures-through-azure-firewall.-how-do-you-diagnose-asymmetric-routing">Q36:
+Users report intermittent failures through Azure Firewall. How do you
+diagnose asymmetric routing?</h3>
+<p><strong>Answer:</strong> A <strong>stateful firewall</strong> must
+see both directions of a flow. If the forward packet crosses the
+firewall but the return takes a different path, the firewall has no
+matching session and drops it, producing <strong>resets, hangs or
+intermittent timeouts</strong>.</p>
+<p><strong>Typical causes in Azure:</strong></p>
+<ul>
+<li><strong>Spoke-to-spoke or spoke-to-on-premises</strong> where one
+direction uses a UDR to the firewall and the other goes direct because
+of <strong>VNet peering</strong> (a more specific system route for the
+peered prefix) or <strong>BGP</strong> routes from ExpressRoute that are
+more specific than the UDR.</li>
+<li>Two firewall instances or NVAs behind a load balancer without SNAT,
+so return traffic hits the other node.</li>
+<li>ExpressRoute plus VPN advertising the same prefixes, with
+on-premises sending return traffic through the other path.</li>
+<li>Traffic to a <strong>private endpoint</strong> or an internal load
+balancer in the same subnet bypassing the firewall on the way back.</li>
+<li>Missing UDRs on <code>GatewaySubnet</code> or on the destination
+subnet.</li>
+</ul>
+<p><strong>Diagnosis:</strong></p>
+<ol type="1">
+<li>Get <strong>effective routes</strong> on both source and destination
+NICs, plus <code>GatewaySubnet</code>, to see the actual next hop in
+each direction.</li>
+<li>Use <strong>Network Watcher next hop</strong> from each end.</li>
+<li>Check <strong>Azure Firewall logs</strong> for denied or dropped
+flows in Log Analytics, and look for the flow appearing only once.</li>
+<li>Run packet captures or flow logs on both sides.</li>
+</ol>
+<p><strong>Fixes:</strong></p>
+<ul>
+<li>Add <strong>symmetric UDRs</strong> with matching specific prefixes
+on all involved subnets, including <code>GatewaySubnet</code>, to steer
+the return through the firewall.</li>
+<li>Disable BGP route propagation on spoke route tables where
+appropriate.</li>
+<li>Use SNAT on NVAs when load balanced, or a flow-symmetric
+design.</li>
+<li>Keep traffic inside one subnet unfiltered by design, or segment
+subnets properly.</li>
+</ul>
+<h3
+id="q37-what-are-the-pitfalls-of-a-0.0.0.00-udr-to-a-firewall-or-nva">Q37:
+What are the pitfalls of a 0.0.0.0/0 UDR to a firewall or NVA?</h3>
+<p><strong>Answer:</strong> A default route to a virtual appliance is
+the standard way to inspect all egress, but it overrides the
+<strong>system <code>0.0.0.0/0</code> to Internet</strong> and can
+surprise you.</p>
+<p><strong>Pitfalls:</strong></p>
+<ul>
+<li><strong>Management plane breakage:</strong> some services (App
+Service Environment, SQL Managed Instance, API Management, AKS,
+Application Gateway v2, Azure Firewall itself, Bastion) need direct
+internet or Azure management paths. A 0.0.0.0/0 UDR on their subnets can
+break provisioning or health. Application Gateway v2 requires the
+default route to stay internet-bound, and Azure Firewall needs outbound
+internet or a management subnet with forced tunneling.</li>
+<li><strong>Firewall subnet looping:</strong> applying the same route
+table to the firewall's own subnet sends its traffic back to
+itself.</li>
+<li><strong>Return path / asymmetry:</strong> inbound public traffic to
+a VM enters directly, but replies leave via the firewall with a
+different source IP and are dropped by the client.</li>
+<li><strong>Platform traffic:</strong> probes from 168.63.129.16 and
+metadata at 169.254.169.254 are not routed through UDRs, but
+misconfigured NSGs/NVAs can still break DNS, KMS activation or
+monitoring if you expect them to be inspected.</li>
+<li><strong>PaaS and service endpoints:</strong> a service endpoint
+route is more specific than 0.0.0.0/0 and bypasses the firewall, which
+may violate inspection requirements.</li>
+<li><strong>Gateway subnet:</strong> a 0.0.0.0/0 UDR on
+<code>GatewaySubnet</code> can break VPN or ExpressRoute gateways, and
+BGP advertisement of default routes from on-premises can also take over
+spokes unexpectedly.</li>
+<li><strong>No FQDN or SNAT capacity:</strong> egress now depends on
+firewall rules and its SNAT ports.</li>
+</ul>
+<p><strong>Mitigations:</strong> disable BGP route propagation
+intentionally, add specific routes for management traffic, test in a
+pilot subnet first, and use NAT Gateway on the firewall subnet. Review
+each service's network requirements in current documentation.</p>
+<h3
+id="q38-a-private-endpoint-is-deployed-but-clients-still-reach-the-public-ip-or-fail-to-connect.-how-do-you-troubleshoot">Q38:
+A private endpoint is deployed but clients still reach the public IP or
+fail to connect. How do you troubleshoot?</h3>
+<p><strong>Answer:</strong> Nearly all such problems are
+<strong>DNS</strong>, so prove name resolution first, then
+connectivity.</p>
+<p><strong>Troubleshooting sequence:</strong></p>
+<ol type="1">
+<li><strong>Resolve from the client</strong>, not from your laptop:
+<code>nslookup mystorage.blob.core.windows.net</code>. You should see a
+<strong>CNAME to the <code>privatelink</code> name and a private
+IP</strong>. A public IP means the client's resolver did not use the
+private zone.</li>
+<li>Check which <strong>DNS server</strong> the client uses:
+Azure-provided DNS (168.63.129.16) or custom. Custom DNS servers must
+forward to Azure DNS or a <strong>Private Resolver</strong>.</li>
+<li>Confirm the <strong>private DNS zone</strong> exists, has the
+<strong>A record</strong>, and is <strong>linked to the VNet</strong> of
+the resolver (the hub for centralised DNS), and not to a different VNet
+only.</li>
+<li>For <strong>on-premises</strong> clients: conditional forwarder for
+the public service zone pointing to the Azure inbound endpoint or hub
+forwarder, with UDP/TCP 53 permitted across VPN/ExpressRoute and
+firewalls.</li>
+<li>Verify the <strong>endpoint connection state</strong> is Approved
+(not Pending or Rejected) and the PaaS <strong>firewall/public
+access</strong> settings match your intent.</li>
+<li>Test connectivity: <code>Test-NetConnection</code> or
+<code>nc</code> to the private IP and port; check <strong>NSG on the
+endpoint subnet</strong>, <strong>UDR</strong> routes (the endpoint /32
+route may override your inspection route, causing asymmetry), and the
+<strong>firewall rules</strong> if traffic is inspected.</li>
+<li>Check <strong>multiple zones</strong>: one VNet linked to two zones
+with the same name in different subscriptions can return stale or
+conflicting records.</li>
+<li>For services with several sub-resources (for example storage
+<code>blob</code> vs <code>dfs</code>), each needs its own endpoint and
+zone.</li>
+</ol>
+<p><strong>Common mistakes:</strong> forwarding only the
+<code>privatelink.</code> zone, caching DNS (flush the client cache),
+cross-tenant endpoints needing manual approval, and TLS errors from
+using the IP directly rather than the FQDN.</p>
+<h3
+id="q39-scenario-design-hybrid-connectivity-and-a-hub-and-spoke-network-for-a-regulated-company-with-two-azure-regions-and-two-data-centers.">Q39:
+Scenario: Design hybrid connectivity and a hub-and-spoke network for a
+regulated company with two Azure regions and two data centers.</h3>
+<p><strong>Scenario:</strong> A bank is moving applications to Azure
+(West Europe and North Europe). It has two data centers, needs inspected
+east-west and egress traffic, private-only access to PaaS, and an RTO
+measured in minutes.</p>
+<p><strong>Architecture perspective:</strong></p>
+<ul>
+<li><strong>Management groups and subscriptions:</strong> a landing zone
+layout with a connectivity subscription for hubs, and spoke
+subscriptions per workload with Policy guardrails.</li>
+<li><strong>Hubs:</strong> one hub VNet (or Virtual WAN hub) per region;
+hubs <strong>globally peered</strong> (or hub-to-hub in vWAN). Each hub
+contains <strong>Azure Firewall Premium</strong> (zonal, with IDPS and
+TLS inspection for outbound), ExpressRoute and VPN gateways, <strong>DNS
+Private Resolver</strong>, Bastion, and a NAT Gateway on the firewall
+subnet.</li>
+<li><strong>Connectivity:</strong> two ExpressRoute circuits per region
+from <strong>two providers</strong> at diverse peering locations, each
+data center having two routers; Global Reach between data centers if the
+WAN needs backbone transit. <strong>Zone-redundant gateways</strong>,
+and an <strong>S2S VPN</strong> as backup. Use BGP attributes to prefer
+a primary path per region.</li>
+<li><strong>Routing:</strong> spokes have UDRs for
+<code>0.0.0.0/0</code> and for other spokes through the regional
+firewall; BGP propagation disabled on spoke tables; matching UDRs on
+<code>GatewaySubnet</code> for symmetric return. Cross-region traffic
+via the hubs' firewalls.</li>
+<li><strong>PaaS access:</strong> private endpoints, public access
+disabled, central private DNS zones linked to the hub, on-premises
+forwarding to the resolver inbound endpoints.</li>
+<li><strong>Edge:</strong> Front Door with WAF to regional Application
+Gateways for internet-facing apps; DDoS protection on public IPs.</li>
+<li><strong>Ops:</strong> Connection Monitor, VNet flow logs, firewall
+logs to Log Analytics, IaC (Bicep/Terraform) via pipelines.</li>
+</ul>
+<p><strong>Design considerations:</strong> non-overlapping IPAM,
+firewall SNAT capacity, quotas and limits, cost of inspection and data
+transfer, and regular <strong>failover testing</strong>. Verify all
+feature choices (Premium TLS inspection scope, FastPath support) against
+current documentation.</p>
+<p><strong>Follow-up questions:</strong> Why vWAN rather than classic
+hubs? When would you drop the firewall for NSGs only? How would you add
+a third region?</p>
+<h3
+id="q40-scenario-your-expressroute-circuit-is-saturated-and-on-premises-users-report-slow-access-to-azure.-how-do-you-investigate-and-redesign">Q40:
+Scenario: Your ExpressRoute circuit is saturated and on-premises users
+report slow access to Azure. How do you investigate and redesign?</h3>
+<p><strong>Scenario:</strong> A 1 Gbps ExpressRoute circuit with a
+single gateway serves backups, database replication and user traffic to
+a hub-and-spoke environment. Users complain about latency and drops at
+peak hours.</p>
+<p><strong>Investigation:</strong></p>
+<ol type="1">
+<li><strong>Circuit metrics:</strong> check bits in/out, dropped packets
+and BGP availability for the circuit, per peering and per connection, to
+confirm saturation versus errors.</li>
+<li><strong>Gateway metrics:</strong> CPU, packets per second and bits
+per second of the ExpressRoute gateway; a small SKU can bottleneck
+before the circuit does.</li>
+<li><strong>Who is talking:</strong> use VNet flow logs with Traffic
+Analytics, or firewall logs, to identify top talkers (for example backup
+jobs).</li>
+<li><strong>Path check:</strong> Connection Monitor for latency and loss
+from on-premises to Azure; verify there is no
+<strong>asymmetric</strong> or <strong>hairpin</strong> routing (spoke
+to spoke via on-premises, or via two firewalls).</li>
+<li><strong>MTU and TCP</strong> tuning for large transfers; check
+provider QoS.</li>
+</ol>
+<p><strong>Redesign options:</strong></p>
+<ul>
+<li><strong>Scale the circuit</strong> bandwidth (it can usually be
+increased without recreating it) and the <strong>gateway SKU</strong>,
+preferably zone-redundant, checking for supported upgrade paths.</li>
+<li>Enable <strong>FastPath</strong> to take the gateway off the data
+path where supported.</li>
+<li><strong>Separate traffic classes:</strong> a second circuit (or a
+dedicated ExpressRoute Direct circuit) for bulk replication, with BGP
+attributes and <strong>UDR/route design</strong> steering bulk and
+interactive flows differently; schedule backups off-peak and use
+compression.</li>
+<li>Move heavy data movement to <strong>ExpressRoute Direct</strong>, or
+use Azure-side staging, for example offline transfer for one-off
+seeds.</li>
+<li>Use <strong>metered vs unlimited</strong> analysis, since egress
+charges often justify unlimited at high volumes.</li>
+<li>Improve resilience: second circuit at a different peering
+location.</li>
+</ul>
+<p><strong>Common mistakes:</strong> upsizing the circuit when the
+<strong>gateway</strong> is the limit, ignoring firewall throughput, and
+sending east-west traffic via on-premises. Always test changes in a
+maintenance window, and confirm SKU limits and upgrade behaviour in
+current Microsoft documentation.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

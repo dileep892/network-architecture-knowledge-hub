@@ -1,0 +1,1133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Architecture Case Studies Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Design scenarios for lead and architect roles: campus, DC, WAN, cloud, resilience, migration and documentation."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/architecture.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/architecture">Open the interactive version</a> · <a href="../">Home</a></p><h1>Architecture Case Studies</h1><p>Design scenarios for lead and architect roles: campus, DC, WAN, cloud, resilience, migration and documentation.</p>
+<h3
+id="q1-how-do-you-approach-a-network-design-from-scratch-starting-with-requirements">Q1:
+How do you approach a network design from scratch, starting with
+requirements?</h3>
+<p><strong>Answer:</strong> I treat design as a funnel from business
+intent to configuration, and I do not draw a topology until requirements
+are written down and agreed.</p>
+<p><strong>Requirements and assumptions</strong> - <strong>Business
+requirements</strong>: what the network must enable (new sites, product
+launch, compliance audit), expected growth over 3-5 years, and the
+budget envelope. - <strong>Technical requirements</strong>: bandwidth,
+latency and jitter targets, number of endpoints and tenants, multicast
+or L2 needs, and <strong>SLA</strong> targets such as availability and
+recovery time. - <strong>Constraints</strong>: existing cabling and
+power, vendor standards, staff skills, contract terms, regulatory
+boundaries, and fixed dates. - <strong>Assumptions</strong> are listed
+explicitly with an owner and a way to validate them, because an
+unvalidated assumption is a latent risk.</p>
+<p><strong>Proposed design process</strong> - Rank requirements (must,
+should, nice to have) and find the ones that drive the architecture,
+usually availability, scale and security zoning. - Generate two or three
+candidate options, score them against requirements and cost, then
+recommend one with the reasoning recorded in a decision log. - Produce a
+<strong>HLD</strong> first for stakeholder agreement, then the
+<strong>LLD</strong> for implementers.</p>
+<p><strong>Trade-offs</strong>: more requirements discovery slows the
+start but avoids rework; I time-box it and mark open items rather than
+blocking.</p>
+<p><strong>Failure modes of the process</strong>: solutioning before
+requirements, copying a previous design, and ignoring operational
+ownership.</p>
+<p><strong>Follow-up questions</strong> - What do you do when
+stakeholders give conflicting requirements? - How do you handle an
+assumption that turns out to be wrong after build starts?</p>
+<div class="accuracy">
+<p>A design is not "the topology diagram". The decisions, constraints
+and rejected options are part of the design and must be kept with
+it.</p>
+</div>
+<h3
+id="q2-compare-hierarchical-three-tier-collapsed-core-and-spine-leaf.-when-do-you-choose-each">Q2:
+Compare hierarchical three-tier, collapsed core and spine-leaf. When do
+you choose each?</h3>
+<p><strong>Answer:</strong> The choice follows traffic pattern, scale
+and failure-domain needs, not fashion.</p>
+<p><strong>Requirements and assumptions</strong>: assume a mix of campus
+and data center workloads and ask whether traffic is mostly north-south
+(users to servers or internet) or east-west (server to server).</p>
+<p><strong>Proposed design</strong> - <strong>Three-tier (access,
+distribution, core)</strong>: modular, with the distribution layer as an
+aggregation and policy boundary. Best for large campuses with many
+buildings, where the core is a pure fast L3 transit. - <strong>Collapsed
+core</strong>: merges core and distribution. Fewer devices, lower
+<strong>CAPEX</strong> and simpler operations; suits a single building
+or small campus. It limits growth because each new distribution block
+adds full-mesh links to the shared pair. - <strong>Spine-leaf
+(Clos)</strong>: every leaf connects to every spine, so any two leaves
+are the same hop count apart and <strong>ECMP</strong> spreads load.
+Scale out by adding spines for bandwidth and leaves for ports. Best for
+east-west heavy data centers.</p>
+<p><strong>Why</strong>: predictable latency and non-blocking-ish
+capacity in Clos; modular fault isolation in three-tier.</p>
+<p><strong>Trade-offs and failure modes</strong> - Spine-leaf needs more
+cabling and optics and a disciplined L3 or EVPN design. - Collapsed core
+makes the shared pair a larger <strong>blast radius</strong>. -
+Three-tier oversubscription accumulates at each tier and is easy to
+forget.</p>
+<p><strong>Migration</strong>: collapsed core can grow into three-tier
+by inserting a core when distribution blocks exceed roughly three or
+four.</p>
+<p><strong>Follow-up questions</strong> - Where would you use a 5-stage
+Clos? - Why not use spine-leaf in a campus?</p>
+<h3
+id="q3-why-bgp-in-the-data-center-and-how-do-ospf-is-is-and-bgp-compare-as-an-underlay">Q3:
+Why BGP in the data center, and how do OSPF, IS-IS and BGP compare as an
+underlay?</h3>
+<p><strong>Answer:</strong> All three can work. The real question is
+operational fit, scale and policy control.</p>
+<p><strong>Proposed design options</strong> - <strong>OSPF</strong>:
+familiar, fast, good for small to medium fabrics. Area design adds
+constraints, and flooding scales with the whole topology in one area. -
+<strong>IS-IS</strong>: runs directly over L2 (not IP), has a clean TLV
+extensibility model and handles a large single flat level well; common
+in large fabrics and service providers. - <strong>eBGP
+underlay</strong>: each hop is a policy-capable session. Commonly spines
+share one ASN and each leaf (or rack pair) has its own, using ECMP over
+many equal paths.</p>
+<p><strong>Why BGP is popular</strong> - Failures are handled hop by hop
+with no network-wide flooding, so the <strong>blast radius</strong> of a
+bad update is smaller. - Rich policy (communities, route maps) allows
+controlled drain and maintenance, for example setting local preference
+or AS-path prepend to move traffic away before work. - It is the same
+protocol used by EVPN for the overlay, so one skill set covers both. -
+Fast failure detection comes from <strong>BFD</strong> and fast external
+failover.</p>
+<p><strong>Trade-offs</strong>: eBGP needs ASN planning (private ASN
+range limits, <code>allowas-in</code> or ASN reuse rules), a tuned
+<code>maximum-paths</code> (with multipath relax when peers use
+different ASNs), and timer tuning. OSPF/IS-IS need less initial
+configuration.</p>
+<p><strong>Failure modes</strong>: a flat IGP can suffer SPF churn; BGP
+can black-hole if a leaf advertises routes before forwarding is ready
+(use delayed advertisement or overload-style features).</p>
+<p><strong>Follow-up questions</strong> - iBGP with route reflectors
+versus eBGP for an underlay? - How do you drain a spine with no packet
+loss?</p>
+<h3
+id="q4-how-do-slas-rto-and-rpo-translate-into-concrete-network-design-decisions">Q4:
+How do SLAs, RTO and RPO translate into concrete network design
+decisions?</h3>
+<p><strong>Answer:</strong> They convert business tolerance for outage
+and data loss into redundancy level, failover mechanism and cost.</p>
+<p><strong>Definitions</strong> - <strong>SLA/SLO</strong>: availability
+promised, for example 99.9% allows about 8.8 hours of downtime a year;
+99.99% allows about 52 minutes. - <strong>RTO</strong>: how long a
+service may be down. <strong>RPO</strong>: how much data loss is
+acceptable, which drives replication mode (synchronous or asynchronous)
+and therefore latency and bandwidth between sites.</p>
+<p><strong>Mapping to design</strong> - RTO of minutes with no human
+action requires automatic failover: dual devices, <strong>BFD</strong>,
+tuned routing convergence, health-checked DNS or anycast. - RTO of hours
+can accept manual or scripted failover to a warm site and cheaper links.
+- RPO near zero implies synchronous replication, which constrains
+distance (roughly metro, because every write waits one round trip) and
+demands a dedicated, low-jitter link. - A serial chain multiplies
+availability, so a service depending on five components at 99.9% each is
+about 99.5%; I calculate end-to-end, not per device.</p>
+<p><strong>Trade-offs</strong>: every extra nine costs
+disproportionately more, so I ask the business to price downtime and
+compare it with the redundancy cost.</p>
+<p><strong>Failure modes</strong>: SLAs measured at the wrong point,
+planned maintenance excluded without agreement, and shared risk such as
+two carriers in one conduit.</p>
+<p><strong>Follow-up questions</strong> - How would you prove a design
+meets 99.99%? - What do you do when the business wants zero RTO and a
+small budget?</p>
+<h3
+id="q5-how-do-you-weigh-capex-against-opex-and-manage-risk-when-comparing-design-options">Q5:
+How do you weigh CAPEX against OPEX and manage risk when comparing
+design options?</h3>
+<p><strong>Answer:</strong> I compare options on total cost of ownership
+over the lifecycle and on a risk-adjusted basis, not on purchase
+price.</p>
+<p><strong>Requirements and assumptions</strong>: a defined planning
+horizon (often 5 years), a discount for support contracts, and agreement
+on which risks matter most.</p>
+<p><strong>Proposed approach</strong> - <strong>CAPEX</strong>:
+hardware, optics, licences, cabling, build labour.
+<strong>OPEX</strong>: support contracts, subscriptions, circuits, power
+and cooling, staffing, training, tooling. - Build a simple table for
+each option with one-time costs, annual costs, and growth costs (cost to
+add the next 20% capacity). - Add a <strong>risk register</strong>:
+probability and impact for items like vendor end-of-life,
+single-engineer knowledge, migration risk and security exposure, with
+mitigation and a residual score. - Consider soft factors: skills in the
+team, vendor lock-in, time to deliver and operational complexity, which
+often outweigh licence savings.</p>
+<p><strong>Trade-offs</strong> - Subscription or managed services
+(SD-WAN, SSE) shift CAPEX to OPEX and speed delivery, but make cost
+recurring and dependent on the provider. - Buying more capacity upfront
+reduces future disruption but ties up capital.</p>
+<p><strong>Failure modes</strong>: ignoring operational cost of
+complexity, assuming list price, and not costing the migration itself,
+which can exceed hardware cost.</p>
+<p><strong>Follow-up questions</strong> - How would you justify spending
+on redundancy to a finance lead? - How do you treat end-of-life dates in
+the design?</p>
+<h3
+id="q6-design-a-campus-network-for-a-multi-building-site.-why-routed-access">Q6:
+Design a campus network for a multi-building site. Why routed
+access?</h3>
+<p><strong>Answer:</strong> I would use a <strong>hierarchical</strong>
+design with a routed boundary pushed as close to the user as
+practical.</p>
+<p><strong>Requirements and assumptions</strong>: for example 4
+buildings, 3,000 wired ports, heavy Wi-Fi, voice, IoT and guest
+segments, and sub-second convergence expected.</p>
+<p><strong>Proposed design</strong> - <strong>Access</strong>: PoE
+switches, one VLAN set per closet or building zone, dual uplinks. -
+<strong>Distribution</strong>: a redundant pair per building, acting as
+first-hop gateway and policy point. - <strong>Core</strong>: two routers
+or switches carrying only routed links, no VLANs. - <strong>Routed
+access</strong> means L3 point-to-point uplinks from each access switch
+to distribution, so there is no spanning tree between tiers, no
+dependence on STP convergence and every uplink forwards using
+<strong>ECMP</strong>.</p>
+<p><strong>Why</strong>: L2 domains shrink, so broadcast storms and
+loops affect one closet instead of a building. Convergence is governed
+by IGP/BFD (typically sub-second) rather than STP.</p>
+<p><strong>Trade-offs</strong> - VLANs cannot span closets, which breaks
+designs that need building-wide L2 (some legacy devices, wireless
+roaming on older models, voice VLAN stretch). Fabric or overlay
+approaches (campus EVPN-VXLAN or vendor fabrics) restore flexibility. -
+Higher licensing needs for L3 features at access and more IP addressing
+planning.</p>
+<p><strong>Failure modes</strong>: black-holing if an access switch
+loses its uplink but keeps advertising; address summarisation hides
+failures.</p>
+<p><strong>Migration</strong>: convert one closet at a time, keep the
+old trunk as fallback until routing is stable.</p>
+<p><strong>Follow-up questions</strong> - How does a guest or IoT
+segment cross buildings? - Where do you terminate wireless
+controllers?</p>
+<h3
+id="q7-stackwise-vpc-and-mlag-for-access-and-distribution-redundancy.-what-are-the-trade-offs">Q7:
+StackWise, vPC and MLAG for access and distribution redundancy. What are
+the trade-offs?</h3>
+<p><strong>Answer:</strong> They all present two or more physical
+switches as one logical attachment, but they differ in control-plane and
+failure-domain behaviour.</p>
+<p><strong>Proposed options</strong> - <strong>Stacking / virtual
+stack</strong> (for example stack cables or a virtual stack over data
+links): a <strong>single control plane</strong> and one management IP.
+Simple to operate and cable. The cost is that one software bug, upgrade
+or split can affect the whole stack, and the stack is one failure
+domain. - <strong>vPC</strong> (Nexus-style) and generic
+<strong>MLAG</strong>: two independent control planes with a peer link
+and keepalive. Each switch has its own configuration, so upgrades can be
+done one at a time, while the downstream device sees one LACP
+partner.</p>
+<p><strong>Why choose which</strong> - Stack for small access closets
+where simplicity wins. - vPC/MLAG for distribution or server access
+where independent upgrades and fault isolation matter. - Routed access
+with ECMP avoids the need for either in many campus designs.</p>
+<p><strong>Trade-offs and failure modes</strong> - vPC: peer-link
+failure, orphan ports, <strong>split brain</strong> when the keepalive
+path shares fate with the peer link, configuration consistency checks,
+and extra care with routing over vPC. - Stack: dual-active detection is
+required, and stack-wide reload during upgrades unless an in-service
+method is supported. - Both: the pair is a shared fate unit, so I size
+each member to carry full load.</p>
+<p><strong>Follow-up questions</strong> - How do you carry the vPC
+keepalive? - Why might you prefer EVPN multihoming over vPC in a
+fabric?</p>
+<h3
+id="q8-how-do-you-integrate-wireless-and-nac-into-a-campus-design">Q8:
+How do you integrate wireless and NAC into a campus design?</h3>
+<p><strong>Answer:</strong> I design identity-based access as a service
+layered on the campus, with the wired and wireless paths enforcing the
+same policy.</p>
+<p><strong>Requirements and assumptions</strong>: corporate, BYOD,
+guest, IoT and contractor populations, a RADIUS-capable identity source,
+certificates for corporate devices, and roaming for voice.</p>
+<p><strong>Proposed design</strong> - <strong>Wireless</strong>:
+controllers (or cloud management) in a redundant pair, APs on a
+management VLAN or routed subnet, with tunnelled or locally switched
+data planes chosen per site. Plan RF using a survey, with channel width
+and power for density rather than coverage only. - <strong>NAC</strong>:
+<strong>802.1X</strong> with EAP-TLS for managed devices, MAC
+authentication bypass for headless IoT with profiling, and a captive
+portal or sponsor flow for guests. - Authorisation returns a role, VLAN
+or <strong>security group tag</strong> (SGT), and downloadable ACLs, so
+policy follows identity and not the port. - Policy decision points
+(RADIUS servers) are deployed in at least two locations, with local
+survivability.</p>
+<p><strong>Why</strong>: consistent enforcement, easier audit, and no
+manual VLAN assignment.</p>
+<p><strong>Trade-offs</strong>: tunnelled wireless eases mobility and
+centralises policy but concentrates traffic at the controller; local
+switching scales better.</p>
+<p><strong>Failure modes</strong>: RADIUS outage locking users out (use
+fail-open or critical VLAN policy), certificate expiry, and 802.1X on
+devices lacking supplicants.</p>
+<p><strong>Migration</strong>: start in monitor or open mode, collect
+logs, then enforce site by site.</p>
+<p><strong>Follow-up questions</strong> - How do you handle printers and
+medical devices? - Where does the guest internet breakout happen?</p>
+<h3
+id="q9-design-a-data-center-fabric-using-leaf-spine-and-evpn-vxlan.">Q9:
+Design a data center fabric using leaf-spine and EVPN-VXLAN.</h3>
+<p><strong>Answer:</strong> I would build an L3 underlay with
+<strong>leaf-spine</strong> and use a BGP EVPN control plane to deliver
+VXLAN overlays for L2 and L3 services.</p>
+<p><strong>Requirements and assumptions</strong>: for example 40 racks,
+mixed virtualised and bare-metal workloads, VM mobility needs, multiple
+tenants, and 25G server attachment.</p>
+<p><strong>Proposed design</strong> - <strong>Underlay</strong>:
+point-to-point routed links, eBGP (or IS-IS/OSPF), loopbacks for VTEPs,
+jumbo MTU of at least 9000 end to end to carry the VXLAN header (about
+50 bytes). - <strong>Overlay</strong>: EVPN with route type 2 (MAC/IP),
+type 3 (BUM membership), type 5 (IP prefix). Spines act as route
+reflectors or eBGP transit. - <strong>Symmetric IRB</strong> with an L3
+VNI per tenant VRF and an L2 VNI per segment. - <strong>Anycast
+gateway</strong> on all leaves so any VM keeps its gateway when it
+moves. - ARP suppression reduces flooding; BUM handled by ingress
+replication or underlay multicast.</p>
+<p><strong>Why</strong>: standards-based, multi-vendor, no
+flood-and-learn across the whole fabric, and clear tenant isolation.</p>
+<p><strong>Trade-offs</strong>: more concepts to learn, MTU discipline,
+and VNI/route-target planning. Troubleshooting needs overlay and
+underlay views.</p>
+<p><strong>Failure modes</strong>: MTU mismatches cause silent drops on
+large frames, duplicate MAC or MAC mobility loops (use mobility
+damping), and loss of both spines isolating leaves, so use at least four
+spines in larger fabrics.</p>
+<p><strong>Follow-up questions</strong> - Asymmetric versus symmetric
+IRB? - How do you do multihoming without vPC?</p>
+<h3
+id="q10-where-do-the-anycast-gateway-border-leaf-and-firewalls-go-in-an-evpn-fabric">Q10:
+Where do the anycast gateway, border leaf and firewalls go in an EVPN
+fabric?</h3>
+<p><strong>Answer:</strong> Hosts use a distributed gateway, while
+services and exits are concentrated on dedicated leaves so the compute
+leaves stay simple.</p>
+<p><strong>Proposed design</strong> - <strong>Anycast gateway</strong>:
+the same IP and virtual MAC configured on every leaf serving a segment,
+which gives local first-hop routing and seamless workload mobility. -
+<strong>Border leaf</strong>: connects the fabric to the WAN, internet
+and external networks. It runs VRF-lite or MPLS/BGP towards the outside,
+imports and exports tenant routes and is where default routes enter the
+overlay. - <strong>Service leaf</strong> (or the border) attaches
+firewalls and load balancers.</p>
+<p><strong>Firewall insertion models</strong> - <strong>Perimeter
+firewall</strong> between tenant VRFs and external networks: simplest,
+with L3 attachment and routed handoff. - <strong>Firewall as
+gateway</strong> for sensitive segments: the segment has no anycast
+gateway, so all inter-segment traffic is inspected, at the cost of
+hairpinning and firewall capacity. - <strong>Service chaining</strong>
+with policy-based routing or VRF stitching to force chosen flows through
+a firewall.</p>
+<p><strong>Trade-offs</strong>: active/standby firewall clusters need
+symmetric flows, so pin traffic with a single exit or use state sync;
+active/active clusters add complexity.</p>
+<p><strong>Failure modes</strong>: asymmetric routing dropping stateful
+flows, firewall becoming a bottleneck for east-west traffic, and border
+leaf pair failure cutting the fabric from outside, so deploy at least
+two border leaves per site with dual uplinks.</p>
+<p><strong>Follow-up questions</strong> - How would you scale firewall
+throughput? - Where does NAT live in this design?</p>
+<h3
+id="q11-multi-pod-versus-multi-site-how-do-you-design-for-multiple-data-centers-and-dci">Q11:
+Multi-pod versus multi-site: how do you design for multiple data centers
+and DCI?</h3>
+<p><strong>Answer:</strong> I decide how much control-plane and fault
+sharing the business will accept between locations.</p>
+<p><strong>Requirements and assumptions</strong>: two or three data
+centers, some metro-distance, some distant; need for workload mobility,
+disaster recovery and a single operational view.</p>
+<p><strong>Proposed design</strong> - <strong>Multi-pod</strong>:
+separate leaf-spine pods inside one site (or close sites) share a single
+overlay and control plane via an inter-pod layer. Easier operations but
+a shared failure domain. - <strong>Multi-site</strong>: each site is an
+independent fabric with its own control plane and VNIs, connected by
+border gateways that re-originate EVPN routes. Failure and configuration
+errors stay local. - <strong>DCI</strong>: dark fibre or DWDM for low
+latency, routed L3 over a provider for most traffic, and L2 extension
+only for workloads that truly require it.</p>
+<p><strong>Why</strong>: scoped failure domains matter more than a
+single pane of glass for critical workloads.</p>
+<p><strong>Trade-offs and failure modes</strong> - Stretched L2 carries
+broadcast storms and split-brain risk, and encourages
+<strong>tromboning</strong> traffic across the DCI. I prefer L3 and
+application-level resilience. - With a stretched subnet, use anycast
+gateways and host-route advertisement so traffic enters at the correct
+site. - Synchronous storage replication limits distance.</p>
+<p><strong>Migration and rollback</strong>: extend a subnet temporarily
+for migration, then retire the extension.</p>
+<p><strong>Follow-up questions</strong> - How do you prevent DCI link
+failure from causing split brain? - Active/active data centers: where
+does state live?</p>
+<h3
+id="q12-how-do-you-design-multi-tenancy-and-east-west-segmentation-inside-the-data-center">Q12:
+How do you design multi-tenancy and east-west segmentation inside the
+data center?</h3>
+<p><strong>Answer:</strong> I separate tenants with VRFs at the macro
+level and then apply policy inside a tenant for the east-west traffic
+that matters.</p>
+<p><strong>Requirements and assumptions</strong>: internal business
+units or external customers, overlapping IP space possible, compliance
+zones such as payment systems, and an audit need.</p>
+<p><strong>Proposed design</strong> - <strong>Tenant isolation</strong>:
+one VRF (and L3 VNI) per tenant, with route-targets controlling leaks.
+Overlapping addresses are supported inside separate VRFs. -
+<strong>Shared services</strong> (DNS, NTP, monitoring) live in a shared
+VRF with controlled route leaking. - <strong>East-west control</strong>
+by tiers: switch-fabric ACLs or group-based policy for coarse zones,
+<strong>distributed firewall</strong> or host agents for per-workload
+rules, and an inline firewall only where deep inspection is needed. -
+Policies are written as intent (tags or groups), not IP lists.</p>
+<p><strong>Why</strong>: perimeter-only controls miss lateral movement;
+per-flow inspection of every east-west flow is expensive and creates
+bottlenecks.</p>
+<p><strong>Trade-offs</strong>: more VRFs mean more route-target and
+leaking complexity; host-based policy needs an agent or hypervisor
+support.</p>
+<p><strong>Failure modes</strong>: accidental route leaks that merge
+tenants, default-allow rules left from migration, and policy drift
+between sites. Use automated compliance checks.</p>
+<p><strong>Common mistakes</strong>: segmenting by subnet only, when
+workloads move; no logging on denies.</p>
+<p><strong>Follow-up questions</strong> - How do you validate that
+tenant A cannot reach tenant B? - How do you migrate to default-deny
+without breaking applications?</p>
+<h3
+id="q13-mpls-internet-vpn-and-sd-wan-how-do-you-choose-a-wan-architecture">Q13:
+MPLS, internet VPN and SD-WAN: how do you choose a WAN
+architecture?</h3>
+<p><strong>Answer:</strong> I match transport to application
+sensitivity, site count, geography and operational model.</p>
+<p><strong>Requirements and assumptions</strong>: for example 150
+branches, a mix of SaaS, voice and ERP, two data centers, and a small
+network team.</p>
+<p><strong>Options</strong> - <strong>MPLS L3VPN</strong>:
+carrier-managed, with SLA, class-of-service and predictable latency.
+Higher cost per Mbps and slow provisioning. - <strong>Internet
+VPN</strong> (IPsec, DMVPN): cheap and fast, no SLA, and path quality
+varies. - <strong>SD-WAN</strong>: overlay across any transport with
+centralised policy, <strong>application-aware routing</strong>,
+zero-touch provisioning and per-path SLA measurement.</p>
+<p><strong>Proposed design</strong>: SD-WAN overlay with two transports
+per site (a business internet circuit plus a second diverse circuit or
+LTE/5G), MPLS retained only where a strict SLA or legacy requirement
+demands it, and regional hubs for DC and cloud access.</p>
+<p><strong>Why</strong>: transport independence, lower cost, faster
+rollout, and policy by application.</p>
+<p><strong>Trade-offs</strong>: reliance on the vendor's controller and
+licensing, internet quality outside your control, and security design
+shifts to the branch edge.</p>
+<p><strong>Failure modes</strong>: controller outage (data plane should
+keep running), brownouts that do not trigger failover without SLA
+probes, and underlay and overlay routing conflicts.</p>
+<p><strong>Migration</strong>: pilot sites, run SD-WAN alongside MPLS,
+then move traffic classes gradually.</p>
+<p><strong>Follow-up questions</strong> - When would you keep MPLS? -
+How is the SD-WAN controller protected?</p>
+<h3
+id="q14-design-a-branch-with-dual-carriers-dia-and-regional-hubs.">Q14:
+Design a branch with dual carriers, DIA and regional hubs.</h3>
+<p><strong>Answer:</strong> I build a standard branch template with two
+diverse paths and local internet breakout, backed by regional hubs for
+private resources.</p>
+<p><strong>Requirements and assumptions</strong>: hypothetical 20
+branches per region, voice and POS traffic, SaaS-heavy usage, and an RTO
+of seconds for failover.</p>
+<p><strong>Proposed design</strong> - <strong>Two edge devices</strong>
+in larger branches (or one device with two WAN ports for small ones),
+each on a different carrier and, ideally, different physical path and
+last-mile technology. - <strong>DIA (direct internet access)</strong>
+for SaaS and general web, secured by a branch firewall feature set or by
+steering to a cloud security service. - <strong>Regional hubs</strong>
+terminating overlay tunnels from branches and providing access to DC and
+cloud, rather than a full mesh. Dynamic spoke-to-spoke tunnels for voice
+between branches if needed. - Routing: BGP or OSPF at LAN edge, overlay
+routing tuned with SLA-based path selection.</p>
+<p><strong>Why</strong>: local breakout avoids backhauling SaaS traffic,
+hubs limit tunnel counts and give a place for shared inspection.</p>
+<p><strong>Trade-offs</strong>: DIA expands the attack surface at each
+branch; hubs add a dependency and potential for suboptimal paths.</p>
+<p><strong>Failure modes</strong>: both carriers sharing a conduit or
+the same upstream provider, asymmetric return paths through NAT, and hub
+failure (deploy hubs in pairs across locations).</p>
+<p><strong>Follow-up questions</strong> - How do you avoid a hub
+becoming a bandwidth bottleneck? - What is the branch behaviour if both
+WAN links fail?</p>
+<h3 id="q15-how-do-you-design-wan-qos-and-cloud-on-ramp">Q15: How do you
+design WAN QoS and cloud on-ramp?</h3>
+<p><strong>Answer:</strong> QoS protects critical traffic when links are
+congested, and cloud on-ramp gives branches a predictable, secure path
+to cloud workloads and SaaS.</p>
+<p><strong>QoS design</strong> - Define a small number of
+<strong>traffic classes</strong> (for example voice, interactive video,
+business-critical, default, scavenger), typically 4-8. - Mark at the
+trust boundary (DSCP), classify by application, and apply
+<strong>hierarchical shaping</strong> to the contracted rate so queuing
+happens on your device and not in the carrier. - Use priority queuing
+for voice with a cap, and bandwidth guarantees for the rest. - On the
+internet the underlay gives no QoS guarantee, so QoS governs only your
+egress; the overlay compensates with path selection. - Re-mark to match
+carrier class mappings on MPLS.</p>
+<p><strong>Cloud on-ramp</strong> - Options include direct private
+connection (colocation with dedicated cloud links), a virtual cloud
+router in the cloud VPC/VNet extending the SD-WAN fabric, or using
+regional internet breakout to a cloud security service. - The goal is a
+short, measured path from user to workload.</p>
+<p><strong>Trade-offs</strong>: dedicated links cost more but give
+predictable latency; virtual routers add per-hour cost and throughput
+limits.</p>
+<p><strong>Failure modes</strong>: markings stripped by carriers,
+shaping set above actual rate, and encryption hiding application
+signatures.</p>
+<p><strong>Follow-up questions</strong> - How do you handle SaaS such as
+video conferencing that uses many ports? - How do you measure user
+experience end to end?</p>
+<h3
+id="q16-design-internet-multihoming-with-bgp-and-the-policy-behind-it.">Q16:
+Design internet multihoming with BGP and the policy behind it.</h3>
+<p><strong>Answer:</strong> I use two or more providers with BGP,
+applying clear outbound and inbound policy and strong route
+filtering.</p>
+<p><strong>Requirements and assumptions</strong>: own
+provider-independent address space and ASN, two upstreams at two sites,
+target of automatic failover and balanced use.</p>
+<p><strong>Proposed design</strong> - <strong>Outbound</strong>: choose
+between default-only, default plus partial table, or full tables.
+Control with <strong>local preference</strong> per provider and prefer
+the cheaper or lower-latency one; use full tables only if you need
+per-destination decisions and the hardware has memory. -
+<strong>Inbound</strong>: advertise your prefixes with <strong>AS-path
+prepending</strong>, provider communities (such as local-pref or prepend
+triggers), or more-specific prefixes split across providers (IPv4 /24 is
+typically the smallest accepted). - <strong>Safety</strong>: prefix
+lists on both sides, <strong>max-prefix</strong>, bogon and private ASN
+filtering, <strong>RPKI</strong> origin validation, and BCP38 uRPF to
+limit spoofing. Never become a transit between providers by accident. -
+Use <strong>BFD</strong> for fast peer failure detection.</p>
+<p><strong>Why</strong>: this gives provider diversity, but inbound
+control is only influence, because other networks decide their best
+path.</p>
+<p><strong>Trade-offs</strong>: full tables need bigger routers;
+provider-assigned space is simpler but locks you in.</p>
+<p><strong>Failure modes</strong>: route leaks, accidental transit,
+session flaps with huge route tables, and both providers sharing a
+single upstream.</p>
+<p><strong>Follow-up questions</strong> - How do you balance inbound
+traffic roughly 50/50? - What happens when a provider withdraws your /24
+incorrectly?</p>
+<h3
+id="q17-where-do-ddos-protection-firewalls-and-natcgnat-sit-in-the-internet-edge">Q17:
+Where do DDoS protection, firewalls and NAT/CGNAT sit in the internet
+edge?</h3>
+<p><strong>Answer:</strong> I layer defences, with the volumetric
+defence outside the link, stateful controls inside, and NAT placed where
+logging and scale are manageable.</p>
+<p><strong>Proposed design</strong> - <strong>Edge routers</strong>
+terminate BGP, apply filters, and support <strong>RTBH</strong> or
+<strong>Flowspec</strong> for fast mitigation. - <strong>DDoS</strong>:
+volumetric attacks exceed your link, so use an upstream or cloud
+scrubbing service with traffic diversion (BGP announcement or DNS), and
+on-premises appliances for application-layer or short attacks. Always-on
+versus on-demand is a cost and latency trade-off. -
+<strong>Firewall</strong>: behind the edge routers, with an outside, DMZ
+and inside zone split. Stateful firewalls are weak against
+state-exhaustion floods, so keep them off the path of volumetric traffic
+where possible. - <strong>NAT</strong>: source NAT for outbound at the
+firewall; destination NAT or load balancers for published services.
+<strong>CGNAT</strong> (shared address space 100.64.0.0/10) is used by
+service providers to share scarce IPv4 addresses and brings port-block
+allocation and mandatory logging for traceability.</p>
+<p><strong>Trade-offs</strong>: CGNAT breaks inbound connections and
+some applications, while IPv6 and NAT64/DNS64 reduce the pressure.</p>
+<p><strong>Failure modes</strong>: firewall session table exhaustion,
+NAT pool depletion, scrubbing diversion misconfiguration causing outage,
+and log storage overflow.</p>
+<p><strong>Follow-up questions</strong> - How fast can you divert to
+scrubbing, and who triggers it? - How do you plan IPv6 at the edge?</p>
+<h3
+id="q18-how-do-you-design-hybrid-cloud-connectivity-across-aws-azure-and-gcp">Q18:
+How do you design hybrid cloud connectivity across AWS, Azure and
+GCP?</h3>
+<p><strong>Answer:</strong> I use private dedicated connectivity for
+production, an encrypted internet path as backup, and a consistent
+routing and security model across clouds.</p>
+<p><strong>Requirements and assumptions</strong>: two data centers,
+workloads in two or three clouds, predictable latency, data egress cost
+concerns and compliance for some data.</p>
+<p><strong>Proposed design</strong> - <strong>Dedicated links</strong>:
+AWS Direct Connect, Azure ExpressRoute and GCP Cloud Interconnect,
+ordered as two diverse circuits at two locations per cloud for
+resilience, often via a colocation facility or an interconnect provider
+that reaches all clouds. - <strong>Backup</strong>: IPsec VPN over the
+internet using BGP, with lower preference than the dedicated path. -
+<strong>Routing</strong>: BGP everywhere, with communities or local
+preference to control path choice, and route summarisation to stay
+within cloud route-table limits. - <strong>Encryption</strong>:
+dedicated links are private but not encrypted by default, so use MACsec
+where the provider and port type support it (check current provider
+documentation) or overlay IPsec for sensitive data.</p>
+<p><strong>Why</strong>: predictable performance and lower egress rates
+than internet.</p>
+<p><strong>Trade-offs</strong>: dedicated circuits take weeks to
+provision; each cloud has different constructs (gateways, hubs, route
+limits), so abstraction needs a standard model.</p>
+<p><strong>Failure modes</strong>: both links in one facility,
+asymmetric routing through stateful cloud firewalls, and exceeding route
+limits.</p>
+<p><strong>Follow-up questions</strong> - What do you do about
+multi-cloud-to-multi-cloud traffic? - When is a cloud exchange worth
+it?</p>
+<h3
+id="q19-design-a-cloud-transit-hub-with-shared-services-and-centralised-egress-inspection.">Q19:
+Design a cloud transit hub with shared services and centralised egress
+inspection.</h3>
+<p><strong>Answer:</strong> A hub-and-spoke model centralises
+connectivity and control, while each workload account or subscription
+stays an isolated spoke.</p>
+<p><strong>Proposed design</strong> - <strong>Transit hub</strong> per
+region (a managed transit gateway or virtual WAN hub): spokes attach to
+it, and the hub attaches to on-premises links. Route tables separate
+environments (prod, non-prod, shared) so spokes cannot reach each other
+unless allowed. - <strong>Shared services</strong> spoke for DNS
+resolvers, identity, logging, artifact repositories and management
+tools. - <strong>Egress inspection</strong>: default route from spokes
+goes to an inspection spoke running firewalls or a managed firewall
+service behind a gateway load balancer, then to NAT and the internet.
+East-west inspection between environments can use the same path. To keep
+flows symmetric, pin each flow to one firewall (for example, same-zone
+handling or appliance-mode style attachment settings; check current
+provider documentation). - <strong>DNS</strong>: private zones linked to
+spokes, and conditional forwarders or resolver endpoints to on-premises,
+with a clear zone ownership model.</p>
+<p><strong>Why</strong>: single enforcement point, simple audit, fewer
+public IPs and controlled outbound destinations.</p>
+<p><strong>Trade-offs</strong>: centralised inspection adds per-GB
+processing cost and potential bottleneck; cross-zone traffic costs
+money; a hub is a larger <strong>blast radius</strong>, so run
+per-region hubs and keep infrastructure as code.</p>
+<p><strong>Failure modes</strong>: asymmetric routing around the
+firewall, route table limits, and a misapplied route that bypasses
+inspection.</p>
+<p><strong>Follow-up questions</strong> - Would you inspect every
+spoke-to-spoke flow? - How do you give app teams self-service without
+losing control?</p>
+<h3
+id="q20-how-do-you-plan-the-ip-address-space-and-handle-overlapping-addresses-across-on-premises-and-cloud">Q20:
+How do you plan the IP address space and handle overlapping addresses
+across on-premises and cloud?</h3>
+<p><strong>Answer:</strong> I treat addressing as a governed resource
+with one authoritative plan, and I plan for overlap as an exception, not
+a norm.</p>
+<p><strong>Requirements and assumptions</strong>: growth for 5-10 years,
+many cloud accounts, acquisitions, and IPv6 readiness.</p>
+<p><strong>Proposed design</strong> - <strong>Hierarchical
+allocation</strong> from a master RFC 1918 plan: big blocks per region,
+sub-blocks per environment and function, so summarisation works and
+firewall rules stay short. - Keep reserved space for growth and for
+future M&amp;A, and track everything in an <strong>IPAM</strong> or
+source of truth with an approval workflow. - Use larger, non-overlapping
+ranges in cloud (cloud networks are hard to renumber), and consider IPv6
+for new services. - <strong>Overlap handling</strong> when it already
+exists - NAT at the boundary (static one-to-one or a translated range),
+accepting that applications with embedded addresses may fail. -
+Service-level exposure, such as private link style endpoints or a proxy,
+so only the service is reachable instead of the whole network. -
+Renumbering the smaller side when practical. - <strong>DNS</strong> must
+return translated addresses on each side (split-horizon or DNS
+rewriting).</p>
+<p><strong>Trade-offs</strong>: NAT adds state and troubleshooting
+complexity; renumbering is disruptive but permanent.</p>
+<p><strong>Failure modes</strong>: undocumented overlap discovered at
+connection time, exhausted subnets in cloud, and NAT table limits.</p>
+<p><strong>Follow-up questions</strong> - How do you reclaim unused
+space? - What is your strategy for a /8 shortage after many
+acquisitions?</p>
+<h3
+id="q21-explain-macro-and-micro-segmentation-in-a-zero-trust-architecture.">Q21:
+Explain macro and micro-segmentation in a Zero Trust architecture.</h3>
+<p><strong>Answer:</strong> <strong>Zero Trust</strong> means no
+implicit trust from network location. Every request is authenticated,
+authorised and ideally inspected, and segmentation limits what a
+compromised asset can reach.</p>
+<p><strong>Proposed design</strong> -
+<strong>Macro-segmentation</strong>: coarse zones such as users,
+servers, IoT, guests, PCI, using VRFs, VLANs and firewalls. Easy to
+understand and audit, with a small set of rules at zone borders. -
+<strong>Micro-segmentation</strong>: fine controls between workloads
+inside a zone, using host firewalls, hypervisor or container policies,
+or fabric group tags (for example SGTs). Policies are based on identity
+or labels, not IP addresses. - <strong>Supporting pillars</strong>:
+strong identity (MFA, device certificates), device posture checks,
+least-privilege policies, continuous monitoring and logging of every
+deny.</p>
+<p><strong>Approach</strong> - Start by mapping application flows, then
+define zones, then enforce in monitor mode, and then move to
+default-deny in stages. - Prioritise crown-jewel systems and identity
+infrastructure first.</p>
+<p><strong>Trade-offs</strong>: micro-segmentation yields strong
+containment but needs accurate application knowledge and operational
+tooling; too granular rules become unmanageable.</p>
+<p><strong>Failure modes</strong>: policy gaps from unknown flows,
+break-glass access that becomes permanent, and agent coverage holes.</p>
+<div class="accuracy">
+<p>Zero Trust is an architecture and operating model, not a product. A
+firewall or VPN replacement alone does not deliver it.</p>
+</div>
+<p><strong>Follow-up questions</strong> - How do you discover
+dependencies before enforcing? - How do you segment legacy systems that
+cannot run agents?</p>
+<h3
+id="q22-where-do-sase-sse-and-ztna-fit-and-how-do-they-change-the-network-design">Q22:
+Where do SASE, SSE and ZTNA fit, and how do they change the network
+design?</h3>
+<p><strong>Answer:</strong> They move security enforcement from a
+central data center perimeter to a distributed, cloud-delivered layer
+close to users.</p>
+<p><strong>Definitions</strong> - <strong>SSE</strong> (security service
+edge): secure web gateway, CASB, <strong>ZTNA</strong>, and often
+firewall-as-a-service, delivered from the cloud. -
+<strong>SASE</strong>: SSE combined with SD-WAN and network services. -
+<strong>ZTNA</strong>: per-application access after verifying user
+identity and device posture, replacing broad network-level VPN access
+with brokered connections.</p>
+<p><strong>Proposed design</strong> - Branches use SD-WAN with local
+internet breakout, and web and SaaS traffic is steered to the nearest
+SSE point of presence. - Remote users run a client or agentless access
+to ZTNA for private applications, with connectors placed in data centers
+and clouds that make outbound connections only. - Keep a data center
+firewall for server segmentation and for traffic that cannot use
+SSE.</p>
+<p><strong>Why</strong>: users are everywhere, SaaS dominates traffic,
+and backhauling to a data center adds latency and cost.</p>
+<p><strong>Trade-offs</strong>: dependence on the provider's
+availability and PoP coverage, inspection limits (certificate pinning,
+non-web protocols), and licensing cost per user.</p>
+<p><strong>Failure modes</strong>: SSE outage with no bypass policy,
+identity provider as a single point of failure, and inconsistent policy
+between SSE and on-premises firewalls.</p>
+<p><strong>Migration</strong>: pilot with one user group, run VPN and
+ZTNA in parallel, move apps in waves.</p>
+<p><strong>Follow-up questions</strong> - How do you handle
+latency-sensitive voice and video? - What is the failure plan if the SSE
+provider is down?</p>
+<h3 id="q23-activeactive-versus-activestandby-how-do-you-decide">Q23:
+Active/active versus active/standby: how do you decide?</h3>
+<p><strong>Answer:</strong> Active/standby is simpler and predictable;
+active/active uses capacity better but only if each side can carry the
+full load after a failure.</p>
+<p><strong>Requirements and assumptions</strong>: required RTO, the
+nature of the state (stateless routing versus stateful firewalls or
+databases), and operational maturity.</p>
+<p><strong>Proposed design</strong> - <strong>Active/standby</strong>:
+one node forwards, the other waits with synchronised state. Failover is
+a clear event and troubleshooting is simpler, but half the hardware is
+idle. - <strong>Active/active</strong>: both forward, using
+<strong>ECMP</strong>, anycast, or load-sharing groups. Failure causes
+loss of half the capacity. - Stateless layers (L3 fabric, routers) lend
+themselves to active/active; stateful layers (firewalls, NAT, load
+balancers) need symmetric flow handling or state sync, which makes
+active/standby common.</p>
+<p><strong>Why</strong>: choose by failure behaviour, not by
+utilisation. An active/active pair running at 70% each is effectively
+not redundant, since one node cannot take 140%.</p>
+<p><strong>Trade-offs</strong>: active/active gives higher aggregate
+throughput in normal times but is harder to test and reason about.</p>
+<p><strong>Failure modes</strong>: split brain in clusters when the
+heartbeat fails, flapping failover, and asymmetric traffic into stateful
+devices.</p>
+<p><strong>Common mistakes</strong>: not testing failover under load,
+and sharing a power feed or line card between both members.</p>
+<p><strong>Follow-up questions</strong> - How do you design for stateful
+active/active across two sites? - How do you prevent failover loops?</p>
+<h3
+id="q24-explain-failure-domains-blast-radius-and-graceful-degradation-in-design.">Q24:
+Explain failure domains, blast radius and graceful degradation in
+design.</h3>
+<p><strong>Answer:</strong> A <strong>failure domain</strong> is the set
+of things that fail together; <strong>blast radius</strong> is how much
+business impact one failure causes. Good design keeps both small and
+makes failure partial instead of total.</p>
+<p><strong>Proposed design principles</strong> - <strong>Segment shared
+fate</strong>: separate L2 domains, routing domains (areas, ASNs, sites)
+and control planes. For example, multi-site overlays keep a bad
+configuration push or a flooding event confined to one site. -
+<strong>Diverse physical paths</strong>: separate power, conduits,
+carriers and line cards, and avoid hidden shared risk groups such as two
+circuits on one fibre route. - <strong>Limit what a change can
+touch</strong>: stage rollouts per site, per pod or per pair, so a
+mistake hits a small part first. - <strong>Graceful
+degradation</strong>: design a defined reduced mode, for example when
+the internet link fails, critical apps use a backup circuit and
+low-priority traffic is dropped by QoS; when the controller fails, the
+data plane continues; when DNS fails, caches persist. - <strong>Size for
+N+1</strong> so the loss of one element still meets the required
+performance.</p>
+<p><strong>Trade-offs</strong>: more domains mean more devices,
+interconnects and cost; extreme isolation can hurt flexibility.</p>
+<p><strong>Failure modes</strong>: control-plane or management-plane
+dependencies (the out-of-band network that depends on the in-band one),
+automation pushing a bad change everywhere at once, and cascading
+overload after a failover.</p>
+<p><strong>Follow-up questions</strong> - How do you find hidden shared
+risk in an existing network? - How do you design the out-of-band
+network?</p>
+<h3
+id="q25-how-would-you-design-disaster-recovery-for-the-network-and-test-it">Q25:
+How would you design disaster recovery for the network and test it?</h3>
+<p><strong>Answer:</strong> DR is a documented, rehearsed capability
+that follows the application recovery plan, with the network ready
+before the applications need it.</p>
+<p><strong>Requirements and assumptions</strong>: RTO and RPO per
+application tier, a secondary site (hot, warm or cold), and agreed
+ownership of the failover decision.</p>
+<p><strong>Proposed design</strong> - <strong>Pre-built
+secondary</strong> with equivalent connectivity: WAN, internet,
+firewalls, load balancers, and cloud links already provisioned and
+configured, with address space available for the recovered workloads. -
+<strong>Traffic steering</strong>: BGP route advertisement or
+withdrawal, anycast, global load balancing or health-checked DNS with
+sensible TTLs. - <strong>Same addressing</strong> at DR if workloads
+fail over without renumbering, or a planned re-IP with DNS updates. -
+<strong>Dependencies first</strong>: DNS, identity, time, monitoring and
+out-of-band access must be recoverable before business applications. -
+<strong>Testing</strong>: tabletop reviews, partial failovers (one
+application), then a full planned failover with measured RTO, and
+rollback. Document results and fix gaps.</p>
+<p><strong>Why</strong>: untested DR frequently fails on details such as
+missing firewall rules, license limits or stale configuration.</p>
+<p><strong>Trade-offs</strong>: a hot site costs near double; a warm or
+cold site saves money but increases RTO.</p>
+<p><strong>Failure modes</strong>: configuration drift between sites,
+split brain after partial failover, and DR links with less bandwidth
+than needed for catch-up replication.</p>
+<p><strong>Follow-up questions</strong> - How do you keep DR config in
+sync? - Who has authority to declare a disaster?</p>
+<h3
+id="q26-how-do-you-approach-capacity-planning-and-oversubscription">Q26:
+How do you approach capacity planning and oversubscription?</h3>
+<p><strong>Answer:</strong> I plan from measured demand and growth, set
+utilisation thresholds, and validate that the network still meets
+targets after the worst single failure.</p>
+<p><strong>Requirements and assumptions</strong>: baseline traffic data
+over at least several months, growth forecasts from the business, and
+application critical periods.</p>
+<p><strong>Proposed design</strong> - <strong>Measure</strong> with flow
+data and interface counters, using 95th percentile for steady load and
+peak plus burst analysis for sizing. Include microbursts, which averages
+hide, by checking queue drops and buffer statistics. -
+<strong>Thresholds</strong>: start planning upgrades at roughly 60-70%
+sustained utilisation, because lead times for optics, circuits or
+hardware are long. - <strong>Oversubscription</strong>: as illustrative,
+workload-dependent figures, access layers often accept high ratios (for
+example 20:1 or more) at the edge because users rarely peak together,
+campus uplinks are often kept at roughly 4:1 or lower, and leaf-spine
+commonly runs about 1:1 to 3:1. Storage and AI/HPC traffic usually needs
+1:1. - <strong>Failure-case capacity</strong>: model the loss of a
+spine, a link or a carrier and confirm remaining paths stay below
+saturation. - <strong>Review cycle</strong>: quarterly trends and a
+forecast report to finance.</p>
+<p><strong>Trade-offs</strong>: low oversubscription is costly; high
+oversubscription risks congestion during synchronised events such as
+backups or software updates.</p>
+<p><strong>Failure modes</strong>: ECMP hash polarisation making some
+links hot while others are idle, elephant flows, and cloud egress cost
+surprises.</p>
+<p><strong>Follow-up questions</strong> - How would you size a WAN link
+for a new SaaS rollout? - How do you detect microbursts?</p>
+<h3
+id="q27-plan-a-data-center-migration-to-a-new-facility-with-minimal-downtime.">Q27:
+Plan a data center migration to a new facility with minimal
+downtime.</h3>
+<p><strong>Answer:</strong> I migrate by application group on a stable,
+pre-built target network, with a temporary connectivity bridge and an
+explicit rollback for each move wave.</p>
+<p><strong>Requirements and assumptions</strong>: a defined list of
+applications and dependencies, business freeze windows, and a decision
+on whether IP addresses are retained.</p>
+<p><strong>Proposed design</strong> - <strong>Discovery</strong>: map
+dependencies (flows, DNS, firewall rules, hard-coded IPs) and group
+applications into <strong>move groups</strong> that can migrate
+together. - <strong>Build</strong> the new facility completely first:
+fabric, firewalls, WAN and cloud links, DNS and monitoring. Validate
+with test workloads. - <strong>Connect</strong> old and new sites with
+L3 routing and, where needed, a temporary L2 extension for VLANs that
+cannot be re-IPed. Keep the extension time-boxed. -
+<strong>Move</strong> by wave, using virtualisation tools or
+replication, then shift routing (for example advertising host routes or
+the subnet from the new site) or update DNS. -
+<strong>Decommission</strong> only after a soak period and confirmation
+of no remaining flows.</p>
+<p><strong>Trade-offs</strong>: IP retention reduces application risk
+but needs L2 stretch and careful gateway placement; renumbering is
+cleaner but needs application owner effort.</p>
+<p><strong>Failure modes</strong>: traffic tromboning between sites,
+hidden dependencies, asymmetric routing through firewalls, and MTU
+limits on the interconnect.</p>
+<p><strong>Rollback</strong>: keep source systems intact until
+acceptance, and define a point of no return with clear criteria.</p>
+<p><strong>Follow-up questions</strong> - How do you keep stretched L2
+from becoming permanent? - What goes into the go/no-go decision?</p>
+<h3
+id="q28-design-the-migration-from-one-firewall-vendor-to-another.">Q28:
+Design the migration from one firewall vendor to another.</h3>
+<p><strong>Answer:</strong> I treat it as a policy and traffic
+migration, not a hardware swap, and use staging to prove equivalence
+before cutting over.</p>
+<p><strong>Requirements and assumptions</strong>: a large rule base
+accumulated over years, VPNs, NAT, routing and HA, and low tolerance for
+outage.</p>
+<p><strong>Proposed design</strong> - <strong>Clean up first</strong>:
+use hit counts and logs to find unused rules, duplicate objects and
+overly broad rules. Do not migrate noise. - <strong>Translate</strong>
+policy with tooling, then manually review. Differences matter: rule
+evaluation order, implicit deny, application identification versus
+ports, NAT order of operations, zone models and default inspection
+behaviour. - <strong>Build in parallel</strong>: the new firewalls are
+configured and connected, with logging only or traffic mirroring to
+compare verdicts. - <strong>Cutover by zone or segment</strong>: move
+one network or tenant at a time by changing the next hop or routing,
+starting with a low-risk segment. Lower DNS TTLs and prepare IPsec peers
+with new tunnels. - <strong>Soak</strong> and tune, then retire the old
+pair.</p>
+<p><strong>Trade-offs</strong>: IP-preserving swaps are simplest at a
+single maintenance window; staged cutover needs temporary routing and
+adds weeks.</p>
+<p><strong>Failure modes</strong>: missing NAT rules, session loss
+during cutover, throughput lower than expected with threat inspection
+enabled, and licence or feature gaps.</p>
+<p><strong>Rollback</strong>: revert the routing change, keeping the old
+firewall policy frozen, with a defined time limit.</p>
+<p><strong>Follow-up questions</strong> - How do you test
+application-aware rules before cutover? - How do you manage VPN peers
+outside your control?</p>
+<h3
+id="q29-how-do-you-migrate-a-brownfield-network-to-evpn-vxlan-or-change-igp-and-bgp-designs-safely">Q29:
+How do you migrate a brownfield network to EVPN-VXLAN, or change IGP and
+BGP designs, safely?</h3>
+<p><strong>Answer:</strong> I build the target next to the existing
+network, interconnect them, and move services in small increments,
+keeping both paths available until proven.</p>
+<p><strong>Brownfield to EVPN</strong> - Deploy the new fabric (underlay
+and overlay) alongside the legacy network. - Connect through
+<strong>border leaves</strong> with L2 handoff (trunk to legacy
+distribution) and L3 handoff (routing to the legacy core). - Migrate
+VLAN by VLAN or rack by rack, moving the default gateway last: hosts
+keep using the legacy gateway across the L2 handoff until the final host
+moves, then the gateway is cut over once. Never run two active gateways
+with the same IP and different MACs. - Remove the L2 handoff once the
+last host is moved.</p>
+<p><strong>IGP or BGP migration</strong> - Run both protocols together
+(<strong>ships in the night</strong>) with administrative distance or
+preference to control which is used, then flip preference per site. -
+Redistribution between domains must use tags and filters to prevent
+routing loops and feedback, ideally in only one direction at a time. -
+For BGP changes (such as adding route reflectors or changing ASNs), add
+the new sessions first at lower preference, verify the tables, then
+shift preference.</p>
+<p><strong>Trade-offs</strong>: coexistence doubles complexity
+temporarily; big-bang is faster but riskier.</p>
+<p><strong>Failure modes</strong>: loops from mutual redistribution, STP
+topology change events during L2 handoff, MTU mismatch, and duplicate
+gateway MAC conflicts.</p>
+<p><strong>Rollback</strong>: each step needs a tested revert, like
+restoring preference or shutting a new session.</p>
+<p><strong>Follow-up questions</strong> - How do you detect
+redistribution loops early? - What pre- and post-checks do you
+capture?</p>
+<h3
+id="q30-how-do-you-design-change-management-and-rollback-planning-for-risky-network-changes">Q30:
+How do you design change management and rollback planning for risky
+network changes?</h3>
+<p><strong>Answer:</strong> I classify changes by risk, shrink the blast
+radius, and require a rollback that is as rehearsed as the change
+itself.</p>
+<p><strong>Proposed approach</strong> - <strong>Risk-based
+classification</strong>: standard (pre-approved, repeatable), normal
+(reviewed), emergency (expedited with after-the-fact review). Risk is
+based on impact scope, reversibility and time of day. - <strong>Peer
+review</strong> of the plan and the configuration diff, ideally from
+templates and automation. - <strong>Pre-checks and post-checks</strong>:
+capture routing tables, neighbours, interface errors, and application
+test results before and after, and compare automatically. -
+<strong>Staged execution</strong>: start with a canary device or site,
+then expand after observation. - <strong>Rollback plan</strong>: exact
+commands or a saved configuration, a <strong>decision point</strong>
+(for example at 50% of the window if validation is not green), and an
+owner empowered to call it. - <strong>Communication</strong>:
+stakeholders, support desk and on-call informed, with a bridge during
+the change.</p>
+<p><strong>Trade-offs</strong>: heavy process slows delivery, so I
+automate approvals for standard changes and reserve scrutiny for high
+risk.</p>
+<p><strong>Failure modes</strong>: rollback that depends on the very
+path being changed (lose reachability), configuration commit that cannot
+be reverted automatically, and untested rollback commands. Use
+commit-confirm or timed revert features where the platform supports
+them.</p>
+<p><strong>Follow-up questions</strong> - How do you handle a change
+that has no real rollback? - How do you reduce emergency changes over
+time?</p>
+<h3
+id="q31-what-goes-into-an-hld-an-lld-and-a-mop-and-how-do-they-differ">Q31:
+What goes into an HLD, an LLD and a MOP, and how do they differ?</h3>
+<p><strong>Answer:</strong> They serve different readers at different
+stages, moving from intent to detail to execution.</p>
+<p><strong>HLD (high-level design)</strong>: audience is stakeholders
+and reviewers. It explains why and what. - Requirements, assumptions,
+constraints, options considered and the decision. - Logical topology,
+protocols, security zones, redundancy model, capacity, and risks.</p>
+<p><strong>LLD (low-level design)</strong>: audience is engineers
+building it. It explains exactly how. - Device models, interface maps,
+IP and VLAN/VNI tables, routing policies, QoS, ACLs, and configuration
+templates and variables.</p>
+<p><strong>MOP (method of procedure)</strong>: audience is the person
+executing a change. - Scope, prerequisites, timeline, step-by-step
+commands, verification after each step, rollback steps and communication
+plan.</p>
+<pre><code>MOP outline
+1. Purpose, scope, impact, window
+2. Pre-requisites and approvals
+3. Pre-checks (commands, expected output)
+4. Implementation steps (numbered, with verification)
+5. Post-checks and acceptance criteria
+6. Rollback triggers and steps
+7. Contacts and escalation</code></pre>
+<p><strong>Why separate</strong>: executives need not read config, and
+engineers need unambiguous details. Keeping documents versioned with the
+design repository avoids drift.</p>
+<p><strong>Common mistakes</strong>: LLD that contradicts the HLD, MOPs
+with steps like "configure routing" without commands, and no expected
+output.</p>
+<p><strong>Follow-up questions</strong> - Where do decision records and
+diagrams live? - How do you keep documents current after go-live?</p>
+<h3
+id="q32-how-do-automation-and-a-source-of-truth-fit-into-network-design">Q32:
+How do automation and a source of truth fit into network design?</h3>
+<p><strong>Answer:</strong> I design the network to be generated and
+validated from data, so consistency is enforced by the system rather
+than by people.</p>
+<p><strong>Proposed design</strong> - A <strong>source of truth</strong>
+holds intended state: devices, interfaces, IP and VLAN allocations,
+circuits, tenants and roles, accessed through an API. -
+<strong>Templates</strong> (for example Jinja-style) combine data with
+standard design patterns to produce configurations; standardised roles
+(leaf, border, edge) reduce special cases. - A <strong>pipeline</strong>
+applies changes: linting, a diff against intended state, test in a lab
+or emulator, peer review, staged deploy, and post-checks. -
+<strong>Drift detection</strong> compares running configuration with
+intent and reports or remediates differences. - Separate
+<strong>intent</strong> (what should be) from <strong>operational
+state</strong> (what is), and keep secrets in a vault.</p>
+<p><strong>Why</strong>: repeatable builds, faster change, auditable
+history and fewer manual errors.</p>
+<p><strong>Trade-offs</strong>: needs investment in data quality and
+skills; a poor data model is hard to change later. Start small with one
+domain (IP management, then config generation).</p>
+<p><strong>Failure modes</strong>: the source of truth becoming stale
+because people bypass it, a bad template pushed everywhere at once (use
+staged rollouts and canaries), and automation credentials with excessive
+rights.</p>
+<p><strong>Design implication</strong>: standard patterns and naming
+conventions are prerequisites, so I design for uniformity.</p>
+<p><strong>Follow-up questions</strong> - How do you onboard a
+brownfield network into the source of truth? - What do you automate
+first?</p>
+<h3
+id="q33-how-do-you-design-monitoring-and-observability-for-a-network">Q33:
+How do you design monitoring and observability for a network?</h3>
+<p><strong>Answer:</strong> I design from the questions operators must
+answer during an incident, not from the list of available metrics.</p>
+<p><strong>Requirements and assumptions</strong>: define service-level
+indicators such as reachability, latency, loss and throughput per
+critical path, with alert targets aligned to the SLA.</p>
+<p><strong>Proposed design</strong> - <strong>Metrics</strong>:
+streaming telemetry (gNMI or similar) for high-resolution data, with
+SNMP retained for compatibility. Collect interface errors, queue drops,
+CPU, memory, BGP and optical power. - <strong>Flow data</strong>
+(NetFlow/IPFIX/sFlow) for who-talks-to-whom and capacity trends. -
+<strong>Logs and events</strong>: syslog, config change events and AAA
+logs, centralised and correlated with timestamps (accurate NTP). -
+<strong>Synthetic probes</strong> from branch and cloud locations to
+measure application experience independently of device health. -
+<strong>Topology and dependency</strong> views, so an alert shows its
+impact. - <strong>Alerting</strong>: alert on symptoms and SLO breach,
+route by ownership, and deduplicate. Avoid alert floods from every
+downstream device. - <strong>Out-of-band</strong> monitoring, so you can
+still observe the network when it fails.</p>
+<p><strong>Trade-offs</strong>: more telemetry costs storage and
+processing; sampling reduces cost but loses detail.</p>
+<p><strong>Failure modes</strong>: monitoring that depends on the
+production network it watches, alert fatigue, and blind spots in cloud
+and SaaS paths.</p>
+<p><strong>Follow-up questions</strong> - How do you prove a problem is
+not the network? - What would you retain for 13 months and why?</p>
+<h3 id="q34-design-the-network-integration-after-an-acquisition.">Q34:
+Design the network integration after an acquisition.</h3>
+<p><strong>Answer:</strong> I stage integration by risk: first safe
+connectivity, then identity and services, then consolidation, with a
+clear decision on whether to merge or coexist.</p>
+<p><strong>Requirements and assumptions</strong>: the acquired company
+has unknown security posture, possible address overlap, different
+vendors, its own identity and internet exit, and business wants day-one
+email and collaboration.</p>
+<p><strong>Proposed design</strong> - <strong>Day one</strong>: assess
+the target (inventory, address space, internet exposure, security
+findings), then connect through a controlled boundary, such as a
+firewall with a small set of allowed services, instead of full routing.
+- <strong>Addressing</strong>: if ranges overlap, use NAT at the
+boundary or a translated range for shared resources, and plan
+renumbering for later. - <strong>Identity and DNS</strong>: federate
+identity or set up trusts, and use conditional DNS forwarding. -
+<strong>Phase two</strong>: extend core services (logging, vulnerability
+management, endpoint protection), standardise remote access and move
+internet breakout to the shared security stack. -
+<strong>Consolidation</strong>: decide per site whether to rehome WAN,
+replace equipment, or leave it until end of life, based on cost and
+synergy goals. Tie the plan to contract end dates.</p>
+<p><strong>Trade-offs</strong>: speed of integration against the risk of
+importing compromised systems; early deep integration brings value but
+also exposure.</p>
+<p><strong>Failure modes</strong>: undocumented shared infrastructure,
+hidden connections to third parties, and licence or compliance
+conflicts.</p>
+<p><strong>Rollback</strong>: keep the boundary firewall as the single
+disconnect point.</p>
+<p><strong>Follow-up questions</strong> - What do you do if you find an
+active compromise? - When would you refuse to connect the networks?</p>
+<h3
+id="q35-how-do-you-run-a-design-review-and-present-trade-offs-to-executives">Q35:
+How do you run a design review and present trade-offs to
+executives?</h3>
+<p><strong>Answer:</strong> I make the reasoning visible, challenge it
+with structured review, and translate technical choices into business
+risk, cost and time.</p>
+<p><strong>Design review practice</strong> - Circulate the HLD ahead of
+time, with requirements, options and a recommendation, and invite
+reviewers from security, operations, application teams and finance. -
+Review against a checklist: unclear requirements, <strong>single points
+of failure</strong> and hidden shared fate, capacity in failure state,
+operability (who runs it at 3 a.m.), security and compliance,
+observability, migration and rollback, and exit options from vendors. -
+Record decisions and dissent in a decision log.</p>
+<p><strong>Common pitfalls</strong> - Designing for a headline feature
+instead of the stated requirement, or for the résumé. - Complexity
+without an owner, and over-engineering beyond the SLA. - Ignoring the
+migration path, the skills of the team and lifecycle dates. - Averages
+instead of failure scenarios.</p>
+<p><strong>Executive communication</strong> - Lead with the decision
+needed, the recommendation and the cost. - Present two or three options
+with risk, cost, time and what each does not give. - Express
+availability as business impact, for example expected downtime per year
+and what it costs. - Be honest about uncertainty and give triggers for
+revisiting the decision.</p>
+<p><strong>Trade-offs</strong>: speed versus thoroughness, so I time-box
+reviews and tier them by risk.</p>
+<p><strong>Follow-up questions</strong> - How do you handle a senior
+stakeholder pushing a poor design? - How do you measure whether your
+designs are succeeding after go-live?</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

@@ -1,0 +1,2070 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>EIGRP &amp; IS-IS Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="EIGRP DUAL and design, IS-IS levels, DIS, metrics, fast convergence, comparison and troubleshooting."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/eigrp-isis.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/eigrp-isis">Open the interactive version</a> · <a href="../">Home</a></p><h1>EIGRP &amp; IS-IS</h1><p>EIGRP DUAL and design, IS-IS levels, DIS, metrics, fast convergence, comparison and troubleshooting.</p>
+<h3 id="q1-what-is-eigrp-and-what-are-its-defining-characteristics">Q1:
+What is EIGRP and what are its defining characteristics?</h3>
+<p><strong>Answer:</strong> <strong>EIGRP</strong> (Enhanced Interior
+Gateway Routing Protocol) is an advanced
+<strong>distance-vector</strong> protocol that uses the
+<strong>DUAL</strong> algorithm to guarantee loop-free paths. It began
+as a Cisco proprietary protocol; the basic functionality was published
+as informational <strong>RFC 7868</strong> in 2016, but the stub,
+named-mode and wide-metric extras remain largely Cisco territory.</p>
+<p>Key characteristics:</p>
+<ul>
+<li><strong>Transport:</strong> runs directly over IP <strong>protocol
+88</strong> (not TCP/UDP). Hellos go to multicast
+<strong>224.0.0.10</strong> (IPv6: <strong>FF02::A</strong>).</li>
+<li><strong>Partial, triggered updates:</strong> after the initial sync
+there are no periodic full updates. Only changes are sent, and only to
+the routers affected.</li>
+<li><strong>Three tables:</strong> the <strong>neighbor table</strong>,
+the <strong>topology table</strong> (every advertised path, feasible or
+not) and the <strong>routing table</strong> (best paths only).</li>
+<li><strong>Composite metric:</strong> bandwidth and delay by default,
+with optional load and reliability.</li>
+<li><strong>Administrative distance:</strong> <strong>90</strong>
+internal, <strong>170</strong> external, <strong>5</strong> for the
+Null0 summary route.</li>
+<li><strong>Load sharing:</strong> equal-cost and, uniquely among common
+IGPs, <strong>unequal-cost</strong> via <strong>variance</strong>.</li>
+<li><strong>Convergence:</strong> with a <strong>feasible
+successor</strong> it switches over locally without querying
+anyone.</li>
+<li><strong>Scaling tools:</strong> <strong>stub</strong> routers,
+manual <strong>summarization</strong> anywhere in the topology, and
+distribute-lists.</li>
+</ul>
+<p>There is no area hierarchy. Scope is controlled by summarization and
+stubs rather than by flooding domains, so good design discipline matters
+more than in OSPF or IS-IS.</p>
+<h3
+id="q2-explain-feasible-distance-reported-distance-successor-feasible-successor-and-the-feasibility-condition.">Q2:
+Explain feasible distance, reported distance, successor, feasible
+successor and the feasibility condition.</h3>
+<p><strong>Answer:</strong> DUAL evaluates every neighbor-advertised
+path to a prefix using these terms:</p>
+<ul>
+<li><strong>Reported distance (RD)</strong>, also called advertised
+distance: the metric the neighbor itself reports to the
+destination.</li>
+<li><strong>Feasible distance (FD)</strong>: the best total metric from
+this router to the destination, which is the neighbor's RD plus the cost
+of the link to that neighbor.</li>
+<li><strong>Successor</strong>: the neighbor offering the lowest FD. It
+is installed in the routing table.</li>
+<li><strong>Feasible successor (FS)</strong>: a backup neighbor that
+satisfies the <strong>feasibility condition (FC)</strong>: its
+<strong>RD is strictly less than the current FD</strong> of the
+successor.</li>
+<li>The FC is a sufficient, not necessary, loop-free test: a neighbor
+whose RD is lower than my FD cannot be routing through me, because its
+own path to the destination is shorter than my whole path.</li>
+</ul>
+<p>Example for prefix X on R1:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Neighbor</th>
+<th>RD</th>
+<th>FD via neighbor</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>R2</td>
+<td>20</td>
+<td>30</td>
+<td>Successor</td>
+</tr>
+<tr class="even">
+<td>R3</td>
+<td>25</td>
+<td>40</td>
+<td>Feasible successor (25 &lt; 30)</td>
+</tr>
+<tr class="odd">
+<td>R4</td>
+<td>35</td>
+<td>50</td>
+<td>Not feasible (35 &gt;= 30), stays in topology table only</td>
+</tr>
+</tbody>
+</table>
+<p>If R2 fails, R1 promotes R3 immediately and stays in
+<strong>Passive</strong> state. If no FS exists, R1 goes
+<strong>Active</strong> and sends <strong>Queries</strong>. Note that
+the FD used for the test is the lowest metric seen since the route last
+went passive, so a temporarily worse metric does not relax the
+condition.</p>
+<h3
+id="q3-how-is-the-classic-eigrp-metric-calculated-and-what-are-the-k-values">Q3:
+How is the classic EIGRP metric calculated and what are the
+K-values?</h3>
+<p><strong>Answer:</strong> The general <strong>classic metric</strong>
+formula is:</p>
+<p><code>metric = 256 x [ (K1 x BW + (K2 x BW)/(256 - load) + K3 x delay) x (K5/(reliability + K4)) ]</code></p>
+<p>When <strong>K5 = 0</strong> the final reliability term is dropped
+(treated as 1). <strong>Default K-values are K1=1, K2=0, K3=1, K4=0,
+K5=0</strong>, which reduces the formula to:</p>
+<p><code>metric = 256 x ( 10^7 / minimum bandwidth in kbps + cumulative delay in tens of microseconds )</code></p>
+<ul>
+<li><strong>Bandwidth</strong> is the <strong>lowest</strong> interface
+bandwidth along the path (integer division of 10^7 by kbps).</li>
+<li><strong>Delay</strong> is the <strong>sum</strong> of interface
+delays, in tens of microseconds.</li>
+<li>Load and reliability are ignored by default because they fluctuate
+and would cause constant recomputation.</li>
+</ul>
+<p>Worked example: two FastEthernet hops. Minimum bandwidth 100,000 kbps
+gives 100. Each FastEthernet delay is 100 microseconds, which is 10
+units, so the total is 20. Metric = 256 x (100 + 20) =
+<strong>30720</strong>. A single FastEthernet link is 256 x (100 + 10) =
+28160.</p>
+<div class="accuracy">
+<p>Tune path preference with the interface <strong>delay</strong>
+command, not <strong>bandwidth</strong>. Bandwidth is a path minimum, so
+changing it can alter unrelated routes. It also affects QoS percentages
+and EIGRP's own packet pacing.</p>
+</div>
+<p>K-values must match between neighbors or no adjacency forms, so
+changing them is rarely worth the risk.</p>
+<h3 id="q4-what-are-eigrp-wide-metrics-and-why-were-they-introduced">Q4:
+What are EIGRP wide metrics and why were they introduced?</h3>
+<p><strong>Answer:</strong> <strong>Wide metrics</strong> (also called
+<strong>64-bit metrics</strong>) arrived with <strong>named
+mode</strong> to fix limits of the classic 32-bit formula:</p>
+<ul>
+<li><strong>Bandwidth resolution:</strong> the classic formula uses 10^7
+divided by kbps, so every link at or above <strong>10 Gbps</strong>
+collapses to the same bandwidth term. 40G and 100G links cannot be
+distinguished from 10G.</li>
+<li><strong>Delay resolution:</strong> classic delay is in tens of
+microseconds. High-speed, low-latency links are rounded off, so
+differences vanish.</li>
+<li><strong>Wide metrics</strong> scale bandwidth with an extra factor
+of 65536 and measure latency in <strong>picoseconds</strong>, using a
+64-bit internal metric. A <strong>RIB-scale</strong> factor then
+converts it to the 32-bit value the RIB can hold.</li>
+<li>A new constant, <strong>K6</strong>, can weight additional
+attributes such as jitter and energy. The default K-values are
+unchanged.</li>
+<li>Wide metrics are used automatically in named mode. A classic-mode
+router in the same AS interoperates with it, because the metric is
+converted to a classic-compatible form. Mixed designs should be tested,
+as path choice can differ slightly.</li>
+</ul>
+<p>Practical impact: in a modern fabric with mixed 10G/40G/100G links,
+classic mode may produce equal-cost paths that you did not intend, while
+wide metrics give the real preference. Unequal-cost
+<strong>variance</strong> values also behave on a much larger numeric
+range, so values chosen for classic mode should be reviewed after
+conversion.</p>
+<h3
+id="q5-what-must-match-for-two-routers-to-form-an-eigrp-neighbor-adjacency">Q5:
+What must match for two routers to form an EIGRP neighbor
+adjacency?</h3>
+<p><strong>Answer:</strong> EIGRP is strict about a small set of
+parameters. All of these must line up:</p>
+<ul>
+<li><strong>Autonomous system number</strong> (in named mode, the number
+given in the address-family). A hello with a different AS is silently
+ignored.</li>
+<li><strong>K-values</strong> (the metric weights). A mismatch is logged
+as a K-value mismatch and the neighbor is rejected.</li>
+<li><strong>Same IP subnet</strong> on the connecting interface (primary
+addresses). Otherwise you see a "not on common subnet" message.</li>
+<li><strong>Authentication</strong> settings and keys, if configured on
+either side. Mismatches show as authentication failures.</li>
+<li><strong>Interface must not be passive</strong>, and the interface
+must be covered by a <strong>network</strong> statement (or enabled in
+named mode).</li>
+<li><strong>Connectivity for protocol 88</strong>: no ACL, firewall or
+control-plane policy dropping it, and multicast
+<strong>224.0.0.10</strong> must work on the segment (or use the
+<strong>neighbor</strong> command for unicast hellos).</li>
+</ul>
+<p>What does <strong>not</strong> have to match:</p>
+<ul>
+<li><strong>Hello and hold timers.</strong> Each router advertises its
+own hold time and the neighbor honors it, so asymmetric timers still
+form an adjacency.</li>
+<li>Classic versus wide metrics, or classic versus named mode.</li>
+<li>Router ID (but duplicate router IDs cause trouble for external
+routes).</li>
+</ul>
+<p>Adjacency states are simple: a router hears a hello, sends its Update
+with the init flag, and after the exchange both sides are in the table.
+There is no election and no multi-state machine.</p>
+<h3
+id="q6-what-are-the-eigrp-packet-types-and-how-does-the-reliable-transport-protocol-rtp-work">Q6:
+What are the EIGRP packet types and how does the Reliable Transport
+Protocol (RTP) work?</h3>
+<p><strong>Answer:</strong> EIGRP uses five packet types:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Packet</th>
+<th>Purpose</th>
+<th>Delivery</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Hello</strong></td>
+<td>Discover and keep neighbors alive</td>
+<td>Multicast, unreliable</td>
+</tr>
+<tr class="even">
+<td><strong>Update</strong></td>
+<td>Carry route information (full at adjacency start, partial
+afterward)</td>
+<td>Unicast at startup, multicast for changes, reliable</td>
+</tr>
+<tr class="odd">
+<td><strong>Query</strong></td>
+<td>Ask neighbors for a path to a route lost with no feasible
+successor</td>
+<td>Multicast (or unicast), reliable</td>
+</tr>
+<tr class="even">
+<td><strong>Reply</strong></td>
+<td>Answer a Query</td>
+<td>Unicast, reliable</td>
+</tr>
+<tr class="odd">
+<td><strong>ACK</strong></td>
+<td>Acknowledge a reliable packet; it is a Hello with no data</td>
+<td>Unicast, unreliable</td>
+</tr>
+</tbody>
+</table>
+<p><strong>RTP</strong> is EIGRP's own reliability layer over IP:</p>
+<ul>
+<li>Reliable packets carry a <strong>sequence number</strong> and
+require an acknowledgment.</li>
+<li>Per-neighbor <strong>SRTT</strong> and <strong>RTO</strong> values
+drive retransmission timing, and a <strong>multicast flow timer</strong>
+paces multicast.</li>
+<li>If a multicast packet is not acknowledged, the sender retransmits it
+as unicast to the non-responding neighbor.</li>
+<li>After roughly <strong>16 failed retransmissions</strong> the
+neighbor is declared down, producing the familiar "retry limit exceeded"
+log message.</li>
+<li>A <strong>conditional receive</strong> mechanism lets reliable
+multicasts be sent to a group while some slow neighbors are temporarily
+excluded.</li>
+<li>Only one unacknowledged reliable packet per neighbor is in flight at
+a time, which is why high-latency WAN links slow convergence.</li>
+</ul>
+<p>Hellos and ACKs are unreliable because losing one is tolerable and
+hold-time expiry handles persistent loss.</p>
+<h3
+id="q7-what-are-the-eigrp-hello-and-hold-timers-and-how-do-the-network-and-passive-interface-commands-work">Q7:
+What are the EIGRP hello and hold timers, and how do the network and
+passive-interface commands work?</h3>
+<p><strong>Answer:</strong> Default timers depend on link speed:</p>
+<ul>
+<li><strong>Hello 5 seconds / hold 15 seconds</strong> on most
+links.</li>
+<li><strong>Hello 60 seconds / hold 180 seconds</strong> on
+<strong>low-speed multipoint NBMA</strong> interfaces (T1 or
+slower).</li>
+<li>The hold time is advertised in the hello. A neighbor is dropped when
+it has not heard anything from you for your advertised hold time. This
+is why the two sides need not match.</li>
+</ul>
+<p>The <strong>network</strong> statement uses a wildcard mask.
+<code>network 10.1.0.0 0.0.255.255</code> enables EIGRP on every
+interface whose primary address falls in that range, causing it to send
+hellos and advertise the connected prefix.</p>
+<p><strong>Passive-interface</strong> stops hello transmission and
+reception on the interface. No adjacency can form, but the connected
+prefix is still advertised. Best practice is to make everything passive
+by default and enable only transit links.</p>
+<p><strong>Cisco IOS-XE configuration (classic mode):</strong></p>
+<pre><code>router eigrp 100
+ network 10.0.0.0 0.255.255.255
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ eigrp router-id 10.255.0.1</code></pre>
+<p>On the interface, <code>ip hello-interval eigrp 100 1</code> and
+<code>ip hold-time eigrp 100 3</code> shorten failure detection, but BFD
+is the better tool for sub-second detection.</p>
+<div class="accuracy">
+<p>Passive-interface does not hide the prefix. If you want a connected
+network not advertised at all, leave it out of the network statement or
+filter it.</p>
+</div>
+<h3
+id="q8-what-is-the-difference-between-eigrp-classic-mode-and-named-mode">Q8:
+What is the difference between EIGRP classic mode and named mode?</h3>
+<p><strong>Answer:</strong> <strong>Classic mode</strong> uses
+<code>router eigrp &lt;AS&gt;</code> with per-interface commands such as
+<code>ip hello-interval eigrp 100 ...</code>,
+<code>ip summary-address eigrp 100 ...</code> and
+<code>ip authentication mode eigrp 100 md5</code>. Configuration is
+scattered across the router and interface contexts, and IPv6 uses a
+separate <code>ipv6 router eigrp</code> process.</p>
+<p><strong>Named mode</strong> uses
+<code>router eigrp &lt;NAME&gt;</code> with a hierarchy:</p>
+<ul>
+<li><strong>address-family</strong> ipv4 or ipv6 (unicast, vrf) with the
+AS number inside it.</li>
+<li><strong>af-interface</strong> sub-mode for interface behavior:
+passive, hello and hold timers, summary-address, authentication,
+split-horizon, bandwidth-percent, BFD.</li>
+<li><strong>topology base</strong> for route-level behavior: variance,
+maximum-paths, redistribution, distribute-lists.</li>
+<li><strong>Wide metrics</strong> and K6, and the newer HMAC-SHA-256
+authentication, are available only in named mode.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (named mode):</strong></p>
+<pre><code>router eigrp CORP
+ address-family ipv4 unicast autonomous-system 100
+  af-interface default
+   passive-interface
+  exit-af-interface
+  af-interface GigabitEthernet0/0
+   no passive-interface
+   hello-interval 3
+  exit-af-interface
+  topology base
+   variance 2
+  exit-af-topology
+  network 10.0.0.0 0.255.255.255
+  eigrp router-id 10.255.0.1
+ exit-address-family</code></pre>
+<p>The <code>eigrp upgrade-cli</code> command converts a classic
+configuration to named mode. The process name is locally significant,
+but the AS number must still match neighbors. Use named mode for all new
+deployments.</p>
+<h3
+id="q9-how-does-the-eigrp-query-process-work-and-what-causes-a-stuck-in-active-sia-condition">Q9:
+How does the EIGRP query process work and what causes a Stuck-in-Active
+(SIA) condition?</h3>
+<p><strong>Answer:</strong> When a router loses its successor and has
+<strong>no feasible successor</strong>, DUAL moves the route to
+<strong>Active</strong> and sends a <strong>Query</strong> to all
+neighbors (except stubs and the one it learned the route from in some
+cases). Each neighbor either replies with a path, or, if it has none,
+propagates the Query to its own neighbors. The originator stays Active
+until it has a <strong>Reply from every neighbor</strong>. Then it picks
+the best path and returns to <strong>Passive</strong>.</p>
+<p><strong>Stuck-in-active</strong> happens when a Reply does not arrive
+within the <strong>active timer (3 minutes by default)</strong>. The
+router gives up, resets the unresponsive neighbor, and flushes routes
+learned from it. This causes large-scale instability.</p>
+<p>Typical causes:</p>
+<ul>
+<li>A very <strong>deep or wide query domain</strong> with no
+summarization or stubs, so Queries spread through the whole
+network.</li>
+<li><strong>Slow or lossy WAN links</strong> (congested tunnels, MTU
+problems, oversubscribed circuits).</li>
+<li><strong>CPU overload</strong> or a hung router in the query
+path.</li>
+<li>A neighbor that never replies because of a software bug or one-way
+connectivity.</li>
+</ul>
+<p><strong>Enhanced SIA</strong> (SIA-Query and SIA-Reply) improves
+this: roughly halfway through the active timer the querier sends an
+<strong>SIA-Query</strong>. The neighbor answers with an
+<strong>SIA-Reply</strong> to say it is still working, so a long but
+healthy query chain survives. A neighbor is only reset if it fails to
+answer. This reduces false resets but does not fix the root cause, which
+is query scope.</p>
+<h3
+id="q10-how-do-you-limit-the-scope-of-eigrp-queries-and-how-does-the-stub-feature-work">Q10:
+How do you limit the scope of EIGRP queries, and how does the stub
+feature work?</h3>
+<p><strong>Answer:</strong> Smaller query domains mean faster, safer
+convergence. The main tools:</p>
+<ul>
+<li><strong>EIGRP stub</strong>: a router configured with
+<code>eigrp stub</code> tells neighbors in its Hello that it is a stub.
+Neighbors <strong>do not send it Queries</strong>, and they assume it is
+not a transit path. By default a stub advertises <strong>connected and
+summary</strong> routes. Options include <strong>connected, static,
+summary, redistributed, receive-only</strong> and a
+<strong>leak-map</strong>.</li>
+<li><strong>Summarization</strong>: a router that has only a summary in
+its topology table and no matching specific route replies "unreachable"
+to a Query for a component prefix immediately, so the query stops
+there.</li>
+<li><strong>Distribute-lists or prefix-lists</strong>: filter what is
+advertised or accepted, so Queries for filtered prefixes are not
+propagated.</li>
+<li><strong>Separate autonomous systems or redistribution
+points</strong> at boundaries, although this adds complexity and is
+rarely the first choice.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (classic mode):</strong></p>
+<pre><code>router eigrp 100
+ eigrp stub connected summary</code></pre>
+<p>In named mode the same command is entered under the
+address-family.</p>
+<p>Design guidance for hub-and-spoke WANs: make every spoke a stub,
+summarize toward the core from each distribution block, and send a
+default route toward spokes. The hub then never queries 500 branches
+when a prefix disappears.</p>
+<div class="accuracy">
+<p>A stub does not stop the stub router from receiving routes. It
+restricts what it advertises (by default only connected and summary) and
+removes it from the query path. Without summarization toward the stub,
+the hub still sends it every route, so combine stubs with a summary or
+default route to the spokes.</p>
+</div>
+<h3
+id="q11-how-does-eigrp-summarization-work-and-what-is-auto-summary">Q11:
+How does EIGRP summarization work, and what is auto-summary?</h3>
+<p><strong>Answer:</strong> EIGRP can summarize <strong>at any router,
+on any interface</strong>, not only at area borders.</p>
+<ul>
+<li><strong>Classic:</strong> configured per interface with
+<code>ip summary-address eigrp &lt;AS&gt; &lt;prefix&gt; &lt;mask&gt;</code>.</li>
+<li><strong>Named mode:</strong>
+<code>summary-address &lt;prefix&gt; &lt;mask&gt;</code> under the
+<strong>af-interface</strong>.</li>
+<li>The summarizing router installs a <strong>Null0 route with AD
+5</strong>, to prevent loops for traffic to unreachable components. The
+summary's metric is the <strong>best (lowest) metric of its
+components</strong>, so it changes if the best component changes.
+Designs that need stability use a loopback component or a default
+summary.</li>
+<li>Queries for components within the summary are answered immediately,
+which bounds the query domain.</li>
+<li>A <strong>leak-map</strong> allows chosen specifics through the
+summary.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>interface GigabitEthernet0/1
+ ip summary-address eigrp 100 10.1.0.0 255.255.0.0</code></pre>
+<p><strong>Auto-summary</strong> summarizes to classful boundaries when
+advertising across a network boundary. It was historically
+<strong>on</strong> and is <strong>off by default in modern IOS
+releases</strong>. If enabled it breaks <strong>discontiguous
+networks</strong>, because two sites with subnets of the same classful
+network each advertise the same classful summary. Always verify with
+<code>no auto-summary</code>.</p>
+<p>Default-route trap:
+<code>ip summary-address eigrp 100 0.0.0.0 0.0.0.0</code> creates a
+Null0 default with AD 5 on that router, which can override a real
+default route. Add an administrative distance at the end of the command,
+for example <code>... 0.0.0.0 0.0.0.0 200</code>, to avoid that.</p>
+<h3
+id="q12-how-does-eigrp-unequal-cost-load-balancing-with-variance-work">Q12:
+How does EIGRP unequal-cost load balancing with variance work?</h3>
+<p><strong>Answer:</strong> By default EIGRP installs only equal-cost
+paths (up to the <strong>maximum-paths</strong> value, 4 by default on
+many IOS releases). The <strong>variance</strong> multiplier extends
+this to unequal-cost paths.</p>
+<p>A path is installed in the routing table if <strong>both</strong>
+conditions hold:</p>
+<ul>
+<li>It is a <strong>feasible successor</strong> (its RD is lower than
+the successor's FD), so it is guaranteed loop-free.</li>
+<li>Its FD is <strong>less than or equal to variance x the successor's
+FD</strong>.</li>
+</ul>
+<p>Example: successor FD 3000, a feasible successor with FD 5500 and RD
+2800. With variance 1 only the successor is used. With <strong>variance
+2</strong> the threshold is 6000, so both are installed. A third path
+with FD 7000 is excluded even if it is feasible, and a path with FD 4000
+but RD above 3000 is excluded because it fails the feasibility
+condition.</p>
+<p>Traffic is split <strong>in proportion to the metrics</strong> (by
+default <code>traffic-share balanced</code>), approximately inversely to
+path cost, using CEF hashing weights.</p>
+<p><strong>Cisco IOS-XE configuration (classic mode):</strong></p>
+<pre><code>router eigrp 100
+ variance 2
+ maximum-paths 6</code></pre>
+<p>In named mode, variance and maximum-paths go under
+<code>topology base</code>.</p>
+<p>Cautions: variance is a blunt instrument. Raising it to include slow
+paths can send more traffic than they can carry. Combined with delay
+manipulation it allows precise ratios, such as 2:1 over a 100M and a 50M
+circuit. OSPF and IS-IS have no equivalent to this feature.</p>
+<h3
+id="q13-how-does-redistribution-work-with-eigrp-and-what-is-the-external-ad-of-170-for">Q13:
+How does redistribution work with EIGRP, and what is the external AD of
+170 for?</h3>
+<p><strong>Answer:</strong> Routes redistributed into EIGRP are marked
+<strong>external</strong> with AD <strong>170</strong>, versus
+<strong>90</strong> for internal. The external marking records the
+originating protocol, the originating router ID, the original metric and
+an optional <strong>route tag</strong>. The higher AD means a native
+internal route always beats a redistributed copy.</p>
+<p>Key rules:</p>
+<ul>
+<li>A <strong>seed metric</strong> (bandwidth, delay, reliability, load,
+MTU) is required when redistributing from OSPF, BGP, RIP and so on.
+Without it routes are not advertised. Connected and static routes get a
+default metric automatically, as do routes between EIGRP processes on
+the same router.</li>
+<li>In the other direction, EIGRP routes redistributed into OSPF need
+the <strong>subnets</strong> keyword and receive a default metric (20,
+type E2).</li>
+<li>With <strong>two-way redistribution at two or more points</strong>,
+routes can loop back. For example, OSPF AD 110 beats EIGRP external 170,
+so the original OSPF route wins on the redistributing router, but the AD
+difference can create feedback elsewhere.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (tag-based loop
+prevention):</strong></p>
+<pre><code>route-map OSPF-TO-EIGRP deny 10
+ match tag 90
+route-map OSPF-TO-EIGRP permit 20
+ set tag 110
+route-map EIGRP-TO-OSPF deny 10
+ match tag 110
+route-map EIGRP-TO-OSPF permit 20
+ set tag 90
+router eigrp 100
+ redistribute ospf 1 metric 100000 10 255 1 1500 route-map OSPF-TO-EIGRP
+router ospf 1
+ redistribute eigrp 100 subnets route-map EIGRP-TO-OSPF</code></pre>
+<p>Each protocol's routes are tagged on entry and blocked from being
+redistributed back to where they came from.</p>
+<h3
+id="q14-how-is-eigrp-authentication-configured-and-what-are-its-limitations">Q14:
+How is EIGRP authentication configured and what are its
+limitations?</h3>
+<p><strong>Answer:</strong> EIGRP authenticates <strong>every
+packet</strong> between neighbors. Supported methods:</p>
+<ul>
+<li><strong>MD5</strong> with a key chain (classic and named mode).</li>
+<li><strong>HMAC-SHA-256</strong> (named mode only), which is stronger
+and the preferred choice on current software.</li>
+<li>There is <strong>no clear-text option</strong>.</li>
+</ul>
+<p>The <strong>key chain</strong> supplies key IDs, key strings and
+optional <strong>send-lifetime and accept-lifetime</strong> values, so
+keys can be rotated without outage. Lifetimes depend on accurate clocks,
+so use NTP; a clock error can cause key expiry and adjacency loss.</p>
+<p><strong>Cisco IOS-XE configuration (classic mode):</strong></p>
+<pre><code>key chain EIGRP-KEYS
+ key 1
+  key-string UseAStrongSecretHere
+interface GigabitEthernet0/0
+ ip authentication mode eigrp 100 md5
+ ip authentication key-chain eigrp 100 EIGRP-KEYS</code></pre>
+<p><strong>Cisco IOS-XE configuration (named mode, under the
+address-family):</strong></p>
+<pre><code>router eigrp CORP
+ address-family ipv4 unicast autonomous-system 100
+  af-interface GigabitEthernet0/0
+   authentication mode md5
+   authentication key-chain EIGRP-KEYS</code></pre>
+<p>Behavior to know:</p>
+<ul>
+<li>A mismatch (different key, mode or missing config on one side)
+prevents the adjacency and is logged as an authentication failure;
+<code>debug eigrp packets</code> shows the failure.</li>
+<li>Authentication protects the control plane but does not encrypt
+routes.</li>
+<li>On a multi-access segment, all routers must agree. When rotating,
+overlap key lifetimes by several minutes.</li>
+</ul>
+<h3 id="q15-how-is-eigrp-used-over-the-wan-and-in-dmvpn-designs">Q15:
+How is EIGRP used over the WAN and in DMVPN designs?</h3>
+<p><strong>Answer:</strong> EIGRP is popular on WANs because of its low
+steady-state traffic, quick convergence, built-in stub support and easy
+summarization. It is widely deployed over <strong>DMVPN</strong>.</p>
+<p><strong>Design considerations for DMVPN:</strong></p>
+<ul>
+<li><strong>Phase 1</strong> (hub-and-spoke): spokes point at the hub.
+Hub summarizes or sends a default route.</li>
+<li><strong>Phase 2</strong> (spoke-to-spoke): the hub must
+<strong>not</strong> rewrite the next hop and must <strong>not</strong>
+apply split horizon, so spokes learn each other's routes with the
+originating spoke as next hop.</li>
+<li><strong>Phase 3</strong>: the hub summarizes or sends a default
+route and uses NHRP redirect and shortcut for dynamic spoke-to-spoke
+tunnels. Summarization is allowed again.</li>
+<li>Make spokes <strong>stubs</strong> so the hub never queries
+them.</li>
+<li>Set an accurate tunnel <strong>bandwidth</strong>, because tunnels
+default to a very low value that skews metrics and EIGRP pacing. EIGRP
+packets are limited to <strong>50 percent</strong> of interface
+bandwidth by default, adjustable with
+<code>ip bandwidth-percent eigrp</code>.</li>
+<li>Use <strong>NHRP multicast mappings</strong> on the hub so hellos
+and updates reach spokes.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (hub tunnel, classic mode, Phase
+2):</strong></p>
+<pre><code>interface Tunnel0
+ no ip split-horizon eigrp 100
+ no ip next-hop-self eigrp 100</code></pre>
+<div class="accuracy">
+<p><strong>OTV</strong> is often discussed alongside EIGRP in
+data-center interconnect designs, but OTV's own control plane runs on
+<strong>IS-IS</strong>. EIGRP (or any IGP) runs separately on the routed
+side of the DCI edge devices.</p>
+</div>
+<h3 id="q16-how-do-you-tune-eigrp-for-fast-convergence">Q16: How do you
+tune EIGRP for fast convergence?</h3>
+<p><strong>Answer:</strong> Convergence has three parts: failure
+detection, local repair and propagation of the change.</p>
+<p><strong>Detection:</strong></p>
+<ul>
+<li>Use <strong>BFD</strong> for sub-second link or neighbor failure
+detection. Hello and hold timers can be reduced as a fallback, but
+aggressive timers add control-plane load and risk false failures.</li>
+<li>Enable fast physical-layer signaling (carrier-delay tuned, no slow
+Ethernet autonegotiation issues).</li>
+</ul>
+<p><strong>Local repair:</strong></p>
+<ul>
+<li>Design so that every important prefix has a <strong>feasible
+successor</strong>. A router that switches to an FS does so locally,
+without queries, in a few milliseconds. Equal-cost paths provide the
+same benefit.</li>
+<li>Use <strong>NSF/graceful restart</strong> on dual-supervisor
+platforms so a failover does not drop neighbors.</li>
+</ul>
+<p><strong>Propagation:</strong></p>
+<ul>
+<li><strong>Stub</strong> spokes and <strong>summarize</strong> at block
+boundaries so Queries and updates stay local.</li>
+<li>Avoid unnecessary Active states: a route in query mode must wait for
+all replies.</li>
+<li>Raise <code>ip bandwidth-percent eigrp</code> on low-bandwidth links
+if updates are being paced too slowly.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (classic mode):</strong></p>
+<pre><code>router eigrp 100
+ bfd all-interfaces
+interface GigabitEthernet0/0
+ bfd interval 300 min_rx 300 multiplier 3</code></pre>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li>Manipulating <strong>bandwidth</strong> values to steer traffic,
+which changes more than intended.</li>
+<li>Tuning hold timers to 1-3 seconds on congested WAN links, causing
+flaps that trigger query storms.</li>
+<li>Ignoring the active timer when links are slow.</li>
+</ul>
+<h3
+id="q17-how-does-eigrp-for-ipv6-differ-from-the-ipv4-implementation">Q17:
+How does EIGRP for IPv6 differ from the IPv4 implementation?</h3>
+<p><strong>Answer:</strong> <strong>EIGRP for IPv6</strong> uses the
+same DUAL logic, packet types, metric and timers, but it runs as a
+<strong>separate instance</strong> with its own neighbor, topology and
+routing tables. Differences:</p>
+<ul>
+<li><strong>Transport:</strong> hellos to multicast
+<strong>FF02::A</strong>, sourced from the interface <strong>link-local
+address</strong>. Neighbors are identified by link-local address, and
+the next hop in advertised routes is also link-local.</li>
+<li><strong>Enablement:</strong> classic mode enables EIGRP per
+interface with <code>ipv6 eigrp &lt;AS&gt;</code> rather than a network
+statement, under a process created by
+<code>ipv6 router eigrp &lt;AS&gt;</code>.</li>
+<li><strong>Router ID:</strong> it is still a 32-bit dotted value. If
+the router has no IPv4 address it must be set manually with
+<code>eigrp router-id</code>.</li>
+<li><strong>Authentication:</strong> supported (MD5 in classic,
+HMAC-SHA-256 in named mode).</li>
+<li><strong>Named mode</strong> handles both families as
+address-families in one process, giving common syntax.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (named mode):</strong></p>
+<pre><code>router eigrp CORP
+ address-family ipv6 unicast autonomous-system 100
+  af-interface default
+   passive-interface
+  exit-af-interface
+  af-interface GigabitEthernet0/0
+   no passive-interface
+  exit-af-interface
+  eigrp router-id 10.255.0.1
+ exit-address-family</code></pre>
+<p>An interface can be enabled for IPv4 and IPv6 independently, and an
+adjacency in one family does not imply the other. Prefix summarization
+and stubs apply per address family, and
+<code>ipv6 unicast-routing</code> must be enabled globally.</p>
+<h3
+id="q18-how-would-you-migrate-a-network-from-eigrp-to-ospf-or-bgp-with-minimal-disruption">Q18:
+How would you migrate a network from EIGRP to OSPF or BGP with minimal
+disruption?</h3>
+<p><strong>Answer:</strong> Run both protocols in parallel and move
+traffic gradually, using administrative distance and redistribution to
+control which protocol wins.</p>
+<p><strong>Scenario:</strong> an enterprise campus and WAN on EIGRP AS
+100 moves to OSPF.</p>
+<p><strong>Steps:</strong></p>
+<ol type="1">
+<li><strong>Design the target first</strong>: OSPF areas aligned with
+distribution blocks, summarization points and the address plan.</li>
+<li>Enable OSPF on every router and link while EIGRP stays active. By
+default EIGRP internal (<strong>AD 90</strong>) beats OSPF (<strong>AD
+110</strong>), so nothing changes in forwarding. Verify the OSPF
+database and neighbor state against EIGRP.</li>
+<li>Where one protocol covers only part of the network, use
+<strong>mutual redistribution</strong> at one controlled point, with
+<strong>route tags</strong> to prevent loops. EIGRP externals (AD 170)
+lose to OSPF routes, so be aware of which copy wins.</li>
+<li>Switch region by region, by lowering the OSPF distance on selected
+routers or removing EIGRP from them. Compare routing tables before and
+after.</li>
+<li>Remove redistribution and finally the EIGRP process after a soak
+period.</li>
+</ol>
+<p><strong>Considerations for BGP:</strong> eBGP as the sole IGP suits
+very large fabrics, using a private ASN per node or tier. Plan for BGP's
+slower default timers (tune with BFD), no automatic neighbor discovery,
+and the need for policy to emulate EIGRP features like stub
+behavior.</p>
+<p><strong>Common mistakes:</strong> doing a flag-day cutover, leaving
+mutual redistribution in two places without tags, and forgetting that
+metrics are not comparable (EIGRP unequal-cost behavior will not exist
+in OSPF).</p>
+<h3
+id="q19-two-eigrp-routers-will-not-become-neighbors.-how-do-you-troubleshoot">Q19:
+Two EIGRP routers will not become neighbors. How do you
+troubleshoot?</h3>
+<p><strong>Answer:</strong> Work from Layer 1 upward, checking the
+requirements for an adjacency in order.</p>
+<p><strong>Troubleshooting checklist:</strong></p>
+<ul>
+<li><strong>Layer 1-3:</strong> the interfaces are up and the routers
+can ping each other directly. Check that the addresses are in the
+<strong>same subnet</strong> (secondary addresses do not count).</li>
+<li><strong>Process and interface:</strong>
+<code>show ip eigrp interfaces</code> should list the interface. If it
+does not, the <strong>network</strong> statement does not match or the
+interface is <strong>passive</strong> (<code>show ip protocols</code>
+shows passive interfaces and the network ranges).</li>
+<li><strong>AS number and K-values:</strong>
+<code>show ip protocols</code> on both routers. Compare the AS and the
+K1-K5 line.</li>
+<li><strong>Authentication:</strong> compare modes, key chains, key
+strings and lifetimes. <code>debug eigrp packets</code> shows
+authentication failures.</li>
+<li><strong>Filtering:</strong> an interface ACL, firewall or CoPP
+policy can block <strong>IP protocol 88</strong> or multicast
+224.0.0.10. Hellos may be seen one way only.</li>
+<li><strong>Log messages:</strong> "Neighbor not on common subnet",
+"K-value mismatch" and authentication errors identify the cause
+directly.</li>
+</ul>
+<p><strong>Cisco IOS-XE commands:</strong></p>
+<pre><code>show ip eigrp neighbors
+show ip eigrp interfaces detail
+show ip protocols
+debug eigrp packets hello</code></pre>
+<p>Use debugs sparingly in production. If one side sees hellos and the
+other does not, test with a temporary
+<code>neighbor &lt;ip&gt; &lt;interface&gt;</code> statement to use
+unicast; success suggests a multicast problem on the transport (for
+example a Layer 2 overlay, an NBMA cloud or a missing NHRP multicast
+mapping).</p>
+<h3
+id="q20-an-eigrp-neighbor-keeps-flapping-with-retry-limit-exceeded.-what-do-you-check">Q20:
+An EIGRP neighbor keeps flapping with "retry limit exceeded". What do
+you check?</h3>
+<p><strong>Answer:</strong> The log message
+<code>%DUAL-5-NBRCHANGE ... Neighbor ... (interface) is down: retry limit exceeded</code>
+means reliable packets (usually Updates, Queries or Replies) were sent
+repeatedly without an ACK. Hellos often still get through, so the
+neighbor comes back up and then fails again.</p>
+<p><strong>Typical causes:</strong></p>
+<ul>
+<li><strong>MTU mismatch or path MTU problems.</strong> Small hellos
+pass but a full Update packet is dropped. This is common on tunnels
+(GRE/IPsec overhead) and Layer 2 services.</li>
+<li><strong>Unidirectional or lossy transport</strong>: errors, duplex
+mismatch, congested or policed queues dropping EIGRP traffic, or QoS
+that does not protect protocol 88.</li>
+<li><strong>Multicast handling problems</strong> on a Layer 2 overlay or
+provider service, with unicast working but multicast failing.</li>
+<li><strong>High CPU</strong> or a very slow peer.</li>
+</ul>
+<p><strong>What to check:</strong></p>
+<ul>
+<li><code>show ip eigrp neighbors detail</code>: look at
+<strong>SRTT</strong>, <strong>RTO</strong> and especially <strong>Q
+Cnt</strong>. A queue count that stays above zero or an RTO at its
+ceiling shows reliable packets are stuck.</li>
+<li><code>show ip eigrp traffic</code>: retransmissions, and Updates,
+Queries and ACKs counts.</li>
+<li>Interface counters (<code>show interfaces</code>): CRC, drops, input
+errors.</li>
+<li>Test with large DF-bit pings between the neighbor addresses to
+detect MTU problems.</li>
+<li>Review QoS and CoPP, and consider
+<code>ip bandwidth-percent eigrp</code> if the link is heavily pacing
+EIGRP.</li>
+</ul>
+<p>The fix is whichever transport defect is found. Reducing hold timers
+or raising them only hides the symptom.</p>
+<h3
+id="q21-a-prefix-is-in-the-eigrp-topology-table-but-not-the-routing-table-or-there-is-no-backup-path.-how-do-you-investigate">Q21:
+A prefix is in the EIGRP topology table but not the routing table, or
+there is no backup path. How do you investigate?</h3>
+<p><strong>Answer:</strong> The topology table holds all advertised
+paths; only successors (and variance-eligible feasible successors) reach
+the routing table. Look at the full detail:</p>
+<p><strong>Cisco IOS-XE commands:</strong></p>
+<pre><code>show ip eigrp topology
+show ip eigrp topology all-links
+show ip eigrp topology 10.1.1.0/24
+show ip route 10.1.1.0</code></pre>
+<p><code>show ip eigrp topology</code> normally lists successors and
+feasible successors only. <strong>all-links</strong> also shows paths
+that fail the feasibility condition, with their (FD/RD) pair.</p>
+<p><strong>Common reasons:</strong></p>
+<ul>
+<li><strong>Not a feasible successor</strong>: the neighbor's RD is
+greater than or equal to the current FD. The path is loop-free in
+reality but EIGRP cannot prove it, so there is no instant backup. Fix by
+adjusting delay or topology so the RD becomes smaller, or accept
+querying.</li>
+<li><strong>Variance not set</strong> or too low, so a valid feasible
+successor is not installed. Check <code>show ip protocols</code> for
+variance and maximum-paths.</li>
+<li><strong>Another source has lower AD</strong>: static, OSPF or an
+external vs internal conflict. Check the RIB entry.</li>
+<li><strong>Filtering</strong>: distribute-list, prefix-list or
+route-map inbound or outbound, or a <strong>stub</strong> neighbor
+advertising only connected and summary routes.</li>
+<li><strong>Split horizon</strong> on a hub tunnel preventing spokes
+from learning each other's routes.</li>
+<li><strong>Route in Active state</strong> (<code>A</code> flag). Use
+<code>show ip eigrp topology active</code>.</li>
+<li><strong>Summary hiding specifics</strong> or an interface-level
+<strong>next-hop-self</strong> effect.</li>
+</ul>
+<p>Compare the (FD/RD) numbers with the metric formula to see why a path
+does not qualify.</p>
+<h3
+id="q22-scenario-a-branch-flap-triggers-eigrp-sia-events-across-the-wan.-how-do-you-diagnose-and-fix-it">Q22:
+Scenario: a branch flap triggers EIGRP SIA events across the WAN. How do
+you diagnose and fix it?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> a regional hub
+logs <code>%DUAL-3-SIA</code> errors and neighbors reset whenever a
+branch link bounces. Hundreds of branches exist behind multiple
+hubs.</p>
+<p><strong>Diagnosis:</strong></p>
+<ul>
+<li>Run <code>show ip eigrp topology active</code> during the event.
+Routes in Active state show the neighbors still owing replies, flagged
+with <strong>r</strong>. Repeated appearance of the same neighbor
+identifies the slow or broken part of the query path.</li>
+<li>Check <code>show ip eigrp neighbors detail</code> for that neighbor:
+SRTT, RTO and Q Cnt.</li>
+<li>Check link utilization, packet loss and CPU on the suspect router
+and the path to it. An overloaded tunnel with no QoS for EIGRP is a
+classic cause.</li>
+<li>Look at how far the Query travelled: with no stubs or summaries, a
+branch prefix loss is queried through all hubs and every other
+branch.</li>
+</ul>
+<p><strong>Fix, in order of value:</strong></p>
+<ol type="1">
+<li>Configure branches as <strong>stub</strong> routers, so they are
+excluded from query processing.</li>
+<li><strong>Summarize</strong> branch prefixes toward the core and send
+a default route toward branches, so lost specifics stop at the hub.</li>
+<li>Fix the transport problem: correct MTU, QoS priority or guaranteed
+bandwidth for EIGRP, and <code>ip bandwidth-percent eigrp</code> where
+links are small.</li>
+<li>Make sure all routers run software with <strong>enhanced
+SIA</strong>, which prevents unnecessary resets.</li>
+<li>Only then consider the active timer value.</li>
+</ol>
+<p><strong>Follow-up questions:</strong> how would you prove the query
+domain boundary? What happens to queries toward a stub? Why not simply
+increase the active timer?</p>
+<h3 id="q23-what-is-is-is-and-how-does-nsapnet-addressing-work">Q23:
+What is IS-IS and how does NSAP/NET addressing work?</h3>
+<p><strong>Answer:</strong> <strong>IS-IS</strong> (Intermediate System
+to Intermediate System, ISO 10589) is a <strong>link-state</strong>
+protocol originally designed for the OSI <strong>CLNS</strong> stack.
+<strong>Integrated IS-IS</strong> (RFC 1195) carries IP prefixes as
+well. It runs <strong>directly over Layer 2</strong>, not over IP, so it
+does not depend on IP addressing to form adjacencies.</p>
+<p>Every IS-IS router needs a <strong>NET (Network Entity
+Title)</strong>, an <strong>NSAP</strong> address with the N-selector
+set to zero:</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>AFI</strong></td>
+<td>Authority and format identifier, for example <strong>49</strong>
+(private use)</td>
+</tr>
+<tr class="even">
+<td><strong>Area ID</strong></td>
+<td>Variable length, for example 0001</td>
+</tr>
+<tr class="odd">
+<td><strong>System ID</strong></td>
+<td>Unique router identifier, typically <strong>6 bytes</strong></td>
+</tr>
+<tr class="even">
+<td><strong>NSEL (N-selector)</strong></td>
+<td><strong>00</strong> for a router</td>
+</tr>
+</tbody>
+</table>
+<p>Example: <code>49.0001.1921.6800.1001.00</code>. Here
+<code>49.0001</code> is the area address, <code>1921.6800.1001</code> is
+the system ID (derived from the loopback 192.168.1.1, padded to
+192.168.001.001) and <code>00</code> is the selector. Total NET length
+is 8 to 20 bytes.</p>
+<p>Rules:</p>
+<ul>
+<li>The <strong>System ID must be unique in the domain</strong> and the
+same length throughout it.</li>
+<li>Routers in the same area share the area address. A router may have
+several area addresses (useful for area merges and migrations).</li>
+<li>The area ID matters for <strong>L1 adjacency</strong>; the system ID
+identifies the node in LSPs.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router isis CORE
+ net 49.0001.1921.6800.1001.00
+ is-type level-2-only
+ metric-style wide
+interface Loopback0
+ ip router isis CORE</code></pre>
+<h3
+id="q24-explain-is-is-levels-l1-l2-l1l2-and-how-area-design-works.">Q24:
+Explain IS-IS levels (L1, L2, L1/L2) and how area design works.</h3>
+<p><strong>Answer:</strong> IS-IS has a two-level hierarchy:</p>
+<ul>
+<li><strong>Level 1 (L1)</strong>: intra-area routing. L1 routers know
+only their own area's topology, and use the <strong>nearest L1/L2
+router</strong> as their default exit.</li>
+<li><strong>Level 2 (L2)</strong>: inter-area routing, the
+<strong>backbone</strong>. L2 routers must form a
+<strong>contiguous</strong> chain, but the backbone is not tied to a
+specific area; L2 adjacency forms across areas and within them.</li>
+<li><strong>Level 1/2</strong>: participates in both, with a separate
+link-state database per level. It resembles an OSPF ABR.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Router type</th>
+<th>Databases</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>L1 only</td>
+<td>L1</td>
+<td>Sees only its area, default via attached L1/L2</td>
+</tr>
+<tr class="even">
+<td>L2 only</td>
+<td>L2</td>
+<td>Backbone or flat design</td>
+</tr>
+<tr class="odd">
+<td>L1/L2</td>
+<td>L1 and L2</td>
+<td>Default type on Cisco IOS</td>
+</tr>
+</tbody>
+</table>
+<p>Key points:</p>
+<ul>
+<li>Area <strong>boundaries are on links</strong>, not on routers. A
+router lives in exactly one area, and the border is the link between
+routers with different area addresses.</li>
+<li>L1 prefixes are <strong>automatically advertised into L2</strong>.
+L2 prefixes are <strong>not</strong> advertised into L1 unless you
+configure <strong>route leaking</strong>.</li>
+<li>There is no "area 0" requirement or virtual link.</li>
+<li>Many networks, especially service provider cores, simply run all
+routers as <strong>L2 only</strong> in a single flat design. It is
+simple and scales to thousands of nodes with modern CPUs.</li>
+<li>Use L1/L2 hierarchy when you want to hide topology, limit LSP
+flooding and reduce SPF scope.</li>
+</ul>
+<p>Cisco IOS defaults to L1/L2, so set <code>is-type</code> explicitly.
+Junos enables both levels on an interface unless disabled.</p>
+<h3 id="q25-what-are-the-is-is-pdu-types-and-what-does-each-do">Q25:
+What are the IS-IS PDU types and what does each do?</h3>
+<p><strong>Answer:</strong> IS-IS defines four PDU families, each with
+level-specific versions.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>PDU</th>
+<th>Types</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>IIH</strong> (IS-IS Hello)</td>
+<td>LAN L1 (15), LAN L2 (16), <strong>point-to-point</strong> (17)</td>
+<td>Discover neighbors, advertise area addresses and hold time, elect
+the DIS on LANs</td>
+</tr>
+<tr class="even">
+<td><strong>LSP</strong> (Link State PDU)</td>
+<td>L1 (18), L2 (20)</td>
+<td>Carry topology and prefix information inside
+<strong>TLVs</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>CSNP</strong> (Complete Sequence Number PDU)</td>
+<td>L1 (24), L2 (25)</td>
+<td>Summarize the entire LSP database (LSP ID, sequence, lifetime,
+checksum) so peers can compare</td>
+</tr>
+<tr class="even">
+<td><strong>PSNP</strong> (Partial Sequence Number PDU)</td>
+<td>L1 (26), L2 (27)</td>
+<td>Acknowledge LSPs (point-to-point) or request missing or newer
+LSPs</td>
+</tr>
+</tbody>
+</table>
+<p>Details:</p>
+<ul>
+<li>On <strong>point-to-point</strong> links a single IIH type is used
+for both levels and a <strong>three-way handshake</strong> confirms
+bidirectionality.</li>
+<li>On <strong>LANs</strong> separate L1 and L2 hellos go to the
+multicast MACs for all L1 and all L2 intermediate systems.</li>
+<li>An LSP is identified by <strong>LSP ID = system ID + pseudonode ID +
+fragment number</strong>.</li>
+<li>LSP content is encoded as <strong>TLVs</strong> (type-length-value),
+which makes the protocol easy to extend for IPv6, traffic engineering,
+segment routing and more.</li>
+<li>Default hello interval is <strong>10 seconds</strong> with a
+multiplier of 3, giving a 30 second hold time. DIS hellos are sent three
+times faster.</li>
+</ul>
+<p>Because these are not IP packets, they cannot be seen by IP ACLs, and
+troubleshooting uses CLNS-aware tools.</p>
+<h3
+id="q26-how-do-is-is-adjacencies-form-and-which-routers-form-which-level-of-adjacency">Q26:
+How do IS-IS adjacencies form, and which routers form which level of
+adjacency?</h3>
+<p><strong>Answer:</strong> Routers exchange IIHs; an adjacency forms
+per level only if the rules for that level are met.</p>
+<p><strong>Adjacency matrix:</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>Router A</th>
+<th>Router B</th>
+<th>Same area?</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>L1</td>
+<td>L1</td>
+<td>Yes</td>
+<td>L1 adjacency</td>
+</tr>
+<tr class="even">
+<td>L1</td>
+<td>L1</td>
+<td>No</td>
+<td><strong>No adjacency</strong></td>
+</tr>
+<tr class="odd">
+<td>L1</td>
+<td>L2-only</td>
+<td>any</td>
+<td><strong>No adjacency</strong></td>
+</tr>
+<tr class="even">
+<td>L1</td>
+<td>L1/L2</td>
+<td>Yes</td>
+<td>L1 adjacency</td>
+</tr>
+<tr class="odd">
+<td>L1</td>
+<td>L1/L2</td>
+<td>No</td>
+<td><strong>No adjacency</strong></td>
+</tr>
+<tr class="even">
+<td>L2</td>
+<td>L2</td>
+<td>any</td>
+<td>L2 adjacency</td>
+</tr>
+<tr class="odd">
+<td>L1/L2</td>
+<td>L1/L2</td>
+<td>Yes</td>
+<td>L1 <strong>and</strong> L2 adjacencies</td>
+</tr>
+<tr class="even">
+<td>L1/L2</td>
+<td>L1/L2</td>
+<td>No</td>
+<td><strong>L2 only</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Other requirements:</p>
+<ul>
+<li><strong>Unique system IDs</strong> (duplicates break
+everything).</li>
+<li>Matching <strong>authentication</strong> on hellos, if
+configured.</li>
+<li>Compatible <strong>MTU</strong>: hellos are padded to the interface
+MTU, so an MTU mismatch prevents the adjacency instead of silently
+failing later.</li>
+<li>Hello timers do not need to match: hold time is carried in the
+hello.</li>
+<li>The interface must be enabled for IS-IS and, on a broadcast
+interface, the link type must agree.</li>
+</ul>
+<p>On a <strong>point-to-point</strong> link, the three-way handshake
+(adjacency states Down, Initializing, Up) is carried in the hello (RFC
+5303). On a LAN the hello lists neighbors seen, giving a two-way
+check.</p>
+<p>On Ethernet with only two routers, set
+<code>isis network point-to-point</code>, which avoids DIS election and
+the pseudonode, reducing flooding and speeding convergence.</p>
+<h3
+id="q27-how-does-the-dis-election-work-on-broadcast-links-and-why-is-there-no-backup-dis">Q27:
+How does the DIS election work on broadcast links, and why is there no
+backup DIS?</h3>
+<p><strong>Answer:</strong> On a broadcast network IS-IS elects a
+<strong>Designated Intermediate System (DIS)</strong> per level, similar
+in purpose to the OSPF DR.</p>
+<p><strong>Election rules:</strong></p>
+<ul>
+<li>Highest <strong>interface priority</strong> wins (default
+<strong>64</strong>, range 0-127).</li>
+<li>If tied, the highest <strong>SNPA</strong> (the MAC address on
+Ethernet) wins.</li>
+<li>The election is <strong>preemptive</strong>: a router that arrives
+with a higher priority takes over immediately. L1 and L2 elect
+separately and can have different DIS routers.</li>
+</ul>
+<p><strong>DIS responsibilities:</strong></p>
+<ul>
+<li>Creates a <strong>pseudonode</strong> and floods an LSP on behalf of
+the LAN, listing every attached router. This keeps the LSP count from
+growing as a full mesh.</li>
+<li>Multicasts a <strong>CSNP</strong> every 10 seconds so all routers
+keep their databases synchronized.</li>
+<li>Sends hellos three times faster (about 3.3 seconds), so a failed DIS
+is detected quickly.</li>
+</ul>
+<p><strong>No backup DIS:</strong> every router forms adjacencies with
+<strong>all</strong> other routers on the LAN, not just the DIS, so they
+all hold the full topology. When the DIS fails, another router is
+elected within a few hello intervals and the pseudonode LSP is
+regenerated, with no database loss or resynchronization penalty. A
+backup would add complexity with no benefit.</p>
+<div class="accuracy">
+<p>In IS-IS, priority <strong>0 does not make a router
+ineligible</strong> to be DIS (unlike OSPF). It simply has the lowest
+priority and can still win if nobody better is present.</p>
+</div>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>interface GigabitEthernet0/0
+ isis priority 100 level-2</code></pre>
+<h3
+id="q28-how-does-is-is-flood-lsps-and-keep-databases-synchronized">Q28:
+How does IS-IS flood LSPs and keep databases synchronized?</h3>
+<p><strong>Answer:</strong> Each LSP is identified by <strong>LSP
+ID</strong> (system ID, pseudonode number, fragment number). A single
+node can originate up to <strong>256 fragments</strong>. Fragment 00 of
+pseudonode 00 is the router's own main LSP. Pseudonode LSPs (non-zero
+pseudonode ID) describe LANs and are originated by the DIS.</p>
+<p><strong>Version comparison</strong> when two copies are received:</p>
+<ul>
+<li>Higher <strong>sequence number</strong> is newer. Sequence numbers
+are 32 bits.</li>
+<li>With equal sequence numbers, a copy with <strong>remaining lifetime
+0</strong> (a purge) is treated as newer. Otherwise the copies are
+considered identical, and the checksum is used only to detect
+corruption.</li>
+</ul>
+<p><strong>Aging:</strong> the maximum LSP lifetime is <strong>1200
+seconds</strong> and a router refreshes its own LSPs before expiry
+(Cisco IOS default refresh interval <strong>900 seconds</strong>).</p>
+<p><strong>Reliable flooding differs by link type:</strong></p>
+<ul>
+<li><strong>Point-to-point:</strong> when an adjacency comes up, a
+<strong>CSNP</strong> is sent once. Every LSP is acknowledged with an
+explicit <strong>PSNP</strong>.</li>
+<li><strong>Broadcast:</strong> the <strong>DIS multicasts a CSNP
+periodically</strong> as an implicit acknowledgment. A router that
+notices a missing or older LSP in the CSNP requests it with a
+<strong>PSNP</strong>, and a router that sees the DIS holding an older
+version re-floods its newer one. No per-LSP ACK is sent.</li>
+</ul>
+<p>Internally, per-interface flags track what is pending:
+<strong>SRM</strong> (send routing message) for LSPs to transmit and
+<strong>SSN</strong> (send sequence number message) for acknowledgments
+to send.</p>
+<p>Triggers: topology or prefix change causes a new LSP with an
+incremented sequence number. If the LSP content did not change in a way
+that matters, a refresh still uses the same content with a new sequence
+number.</p>
+<h3
+id="q29-what-is-the-difference-between-narrow-and-wide-is-is-metrics">Q29:
+What is the difference between narrow and wide IS-IS metrics?</h3>
+<p><strong>Answer:</strong> The original IS-IS metric format is
+<strong>narrow</strong>; the extended format is
+<strong>wide</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Narrow</th>
+<th>Wide</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Interface metric</td>
+<td>6 bits, max <strong>63</strong></td>
+<td>24 bits, max <strong>16,777,214</strong></td>
+</tr>
+<tr class="even">
+<td>Total path metric</td>
+<td>10 bits, max <strong>1023</strong></td>
+<td>32 bits, max about <strong>4.26 billion</strong></td>
+</tr>
+<tr class="odd">
+<td>IS reachability TLV</td>
+<td>2</td>
+<td><strong>22</strong> (extended IS reachability)</td>
+</tr>
+<tr class="even">
+<td>IP reachability TLV</td>
+<td>128 (internal), 130 (external)</td>
+<td><strong>135</strong> (extended IP reachability)</td>
+</tr>
+<tr class="odd">
+<td>Sub-TLVs (TE, SR)</td>
+<td>Not supported</td>
+<td>Supported</td>
+</tr>
+<tr class="even">
+<td>Internal/external distinction</td>
+<td>Yes</td>
+<td>No (uses up/down bit and tags)</td>
+</tr>
+</tbody>
+</table>
+<p>Why it matters:</p>
+<ul>
+<li>Narrow metrics are too coarse for modern networks, since a 63
+maximum per link gives poor path differentiation and a 1023 path
+ceiling.</li>
+<li><strong>Traffic engineering, segment routing, multi-topology and
+prefix tags</strong> all need wide TLVs.</li>
+<li><strong>Cisco IOS defaults to narrow</strong>, so enable it with
+<code>metric-style wide</code>. The default interface metric is
+<strong>10</strong> regardless of bandwidth.</li>
+<li>Routers that understand only one format cannot read the other. Use
+<code>metric-style transition</code> temporarily, which sends and
+accepts both, during migrations.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router isis CORE
+ metric-style wide
+interface GigabitEthernet0/0
+ isis metric 100</code></pre>
+<p>Unlike OSPF there is no automatic bandwidth-based cost on most
+platforms, so you must assign metrics deliberately, usually through a
+design standard.</p>
+<h3
+id="q30-how-does-route-leaking-from-l2-to-l1-work-and-how-do-the-attached-bit-and-default-route-fit-in">Q30:
+How does route leaking from L2 to L1 work, and how do the attached bit
+and default route fit in?</h3>
+<p><strong>Answer:</strong> By default L1 routers know only intra-area
+prefixes. An <strong>L1/L2</strong> router sets the <strong>attached
+(ATT) bit</strong> in its L1 LSPs when it has an L2 adjacency to a
+different area. L1 routers then install a <strong>default route
+0.0.0.0/0</strong> toward the nearest attached L1/L2 router, by SPF
+distance within L1.</p>
+<p>Consequences:</p>
+<ul>
+<li>It is <strong>simple and small</strong>, but an L1 router chooses
+the <strong>closest exit</strong>, which may give suboptimal routing
+toward other areas.</li>
+<li>Services needing specific routes break with defaults alone. For
+example <strong>MPLS LDP</strong> needs an exact IGP route to remote
+loopbacks, so loopbacks (and segment routing prefix SIDs) must be leaked
+into L1.</li>
+</ul>
+<p><strong>Route leaking</strong> redistributes selected L2 routes into
+L1. Leaked routes carry the <strong>up/down bit</strong> so an L1/L2
+router will not send them back up to L2, preventing loops.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>access-list 10 permit 10.255.0.0 0.0.255.255
+router isis CORE
+ redistribute isis ip level-2 into level-1 distribute-list 10</code></pre>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set policy-options policy-statement L2-TO-L1 term 1 from protocol isis
+set policy-options policy-statement L2-TO-L1 term 1 from level 2
+set policy-options policy-statement L2-TO-L1 term 1 to level 1
+set policy-options policy-statement L2-TO-L1 term 1 then accept
+set protocols isis export L2-TO-L1</code></pre>
+<p><strong>Common mistakes:</strong> leaking everything (defeating the
+hierarchy), forgetting wide metrics (needed for large metrics and
+extended features), and relying on the attached bit when the L1/L2
+router has lost its real path to the backbone.</p>
+<h3 id="q31-what-is-the-is-is-overload-bit-and-when-do-you-use-it">Q31:
+What is the IS-IS overload bit and when do you use it?</h3>
+<p><strong>Answer:</strong> The <strong>overload (OL) bit</strong> is a
+flag in the LSP header. A router that sets it tells others "do not use
+me for <strong>transit</strong> traffic". Other routers exclude it from
+their SPF as an intermediate hop, but still reach its <strong>directly
+connected prefixes</strong> and loopback.</p>
+<p><strong>Uses:</strong></p>
+<ul>
+<li><strong>Maintenance:</strong> set overload before reloading or
+upgrading a router, so traffic drains gracefully before the
+failure.</li>
+<li><strong>Startup:</strong> hold overload for a period, or until BGP
+has converged, so the router does not attract transit traffic before its
+BGP and forwarding tables are ready. This avoids black-holing.</li>
+<li><strong>Resource protection:</strong> an IS-IS router that cannot
+store the whole LSP database (memory exhausted) is required to set
+overload, since its view is incomplete.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router isis CORE
+ set-overload-bit on-startup wait-for-bgp</code></pre>
+<p><code>set-overload-bit</code> alone sets it immediately and until
+removed.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set protocols isis overload timeout 300</code></pre>
+<p>Details: the bit is per level. Routes to prefixes behind the
+overloaded router are lost for other nodes, which is the intended
+effect. Because it is a protocol-native drain mechanism with no metric
+changes, it is simpler than adjusting costs, and it is a staple of
+service provider maintenance procedures.</p>
+<h3 id="q32-how-is-is-is-authentication-implemented">Q32: How is IS-IS
+authentication implemented?</h3>
+<p><strong>Answer:</strong> IS-IS authentication is applied at
+<strong>two scopes</strong>:</p>
+<ul>
+<li><strong>Hello (IIH) authentication</strong>, per interface and
+level. A mismatch <strong>prevents the adjacency</strong> from
+forming.</li>
+<li><strong>LSP and SNP authentication</strong>, per level and applied
+under the routing process (area password for L1, domain password for
+L2). A mismatch <strong>does not break the adjacency</strong> but the
+LSPs and sequence number PDUs are rejected, so the database is silently
+incomplete.</li>
+</ul>
+<p><strong>Types:</strong> clear text (insecure),
+<strong>HMAC-MD5</strong>, and <strong>HMAC-SHA</strong> family (RFC
+5310, for example SHA-256), the latter being the recommended modern
+option. Key chains support lifetimes for rollover, and require accurate
+time.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>key chain ISIS-KEYS
+ key 1
+  key-string UseAStrongSecretHere
+router isis CORE
+ authentication mode md5 level-2
+ authentication key-chain ISIS-KEYS level-2
+interface GigabitEthernet0/0
+ isis authentication mode md5 level-2
+ isis authentication key-chain ISIS-KEYS level-2</code></pre>
+<p><strong>Troubleshooting insight:</strong> if adjacencies are Up but
+routes are missing, check LSP authentication first. The neighbor appears
+healthy because hellos pass, but databases do not sync. Look for
+authentication failure counters or log messages, and compare
+<code>show isis database</code> between routers.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Use the same scheme on all routers in a level.</li>
+<li>Plan the rollover with overlapping keys.</li>
+<li>Authentication protects against rogue routers but, because IS-IS is
+not routed over IP, the attack surface is already limited to the local
+segment.</li>
+</ul>
+<h3 id="q33-how-does-is-is-support-ipv6-and-what-is-multi-topology">Q33:
+How does IS-IS support IPv6, and what is multi-topology?</h3>
+<p><strong>Answer:</strong> IS-IS carries IPv6 with new TLVs
+(<strong>232</strong> IPv6 interface address, <strong>236</strong> IPv6
+reachability) and the NLPID for IPv6. No new protocol instance is
+needed, so one process can handle both families.</p>
+<p><strong>Single topology (default):</strong> IPv4 and IPv6 share
+<strong>one SPF and one set of metrics</strong>. This is simple but
+requires every IS-IS interface to be enabled for <strong>both</strong>
+families. If a link supports only IPv4, IPv6 traffic computed over it is
+black-holed, because the topology is common.</p>
+<p><strong>Multi-topology (MT, RFC 5120):</strong> separate topologies
+and SPF runs are used per address family. IPv4 stays in the default
+topology (MT ID 0), and IPv6 unicast uses <strong>MT ID 2</strong> (TLVs
+222, 235 and 237). Benefits:</p>
+<ul>
+<li>IPv4-only or IPv6-only links and routers can coexist.</li>
+<li>Different metrics per family, so different paths if needed.</li>
+<li>Safe incremental IPv6 deployment in a core that is already running
+IPv4.</li>
+</ul>
+<p><strong>Requirements:</strong> <strong>wide metrics</strong> are
+mandatory for MT and all routers in the area should be consistently
+configured.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router isis CORE
+ net 49.0001.1921.6800.1001.00
+ metric-style wide
+ address-family ipv6
+  multi-topology
+ exit-address-family
+interface GigabitEthernet0/0
+ ip router isis CORE
+ ipv6 router isis CORE</code></pre>
+<p><strong>Common mistake:</strong> enabling MT on only some routers,
+which makes the routers disagree on which topology carries IPv6 and
+breaks reachability. Roll it out consistently.</p>
+<h3
+id="q34-how-is-is-is-used-in-service-provider-and-data-center-networks">Q34:
+How is IS-IS used in service provider and data-center networks?</h3>
+<p><strong>Answer:</strong> <strong>Service providers</strong> have
+favored IS-IS for decades for the following reasons:</p>
+<ul>
+<li>It runs at <strong>Layer 2</strong>, independent of IP addressing,
+so it is less exposed to IP-level errors or attacks and works before IP
+is configured on a link.</li>
+<li><strong>TLV extensibility</strong> let new features (traffic
+engineering, multi-topology, segment routing, flex-algo) be added
+without redesigning the protocol.</li>
+<li>It scales well with flat <strong>L2-only</strong> designs, or a
+modest L1/L2 hierarchy for large regional networks.</li>
+<li>The DIS and pseudonode concept is rarely needed because core links
+are <strong>point-to-point</strong>.</li>
+</ul>
+<p><strong>Data-center and overlay uses:</strong></p>
+<ul>
+<li><strong>Cisco FabricPath</strong> and <strong>TRILL</strong> use
+IS-IS to distribute switch IDs and compute multi-path trees in Layer 2
+fabrics.</li>
+<li><strong>Cisco OTV</strong> uses IS-IS as its overlay control plane
+to advertise MAC reachability between sites.</li>
+<li><strong>IEEE 802.1aq (SPB)</strong> uses IS-IS.</li>
+<li><strong>Cisco ACI</strong> uses IS-IS for fabric infrastructure
+reachability.</li>
+<li>Proposals such as <strong>OpenFabric</strong> adapt IS-IS to large
+Clos fabrics with optimized flooding, as an alternative to BGP-only
+underlays.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Mixed use cases favor IS-IS because one protocol can carry IP, MAC
+and label information.</li>
+<li>Staff familiarity is the main drawback. Many enterprises have little
+IS-IS experience and CLNS addressing feels foreign.</li>
+<li>Tooling and vendor support for IS-IS in campus is thinner than for
+OSPF.</li>
+</ul>
+<p>In new data centers, eBGP underlays and IS-IS or OSPF underlays are
+all viable. IS-IS is chosen when the platform already uses it for the
+overlay or when SR is planned.</p>
+<h3
+id="q35-how-does-is-is-support-segment-routing-and-what-is-ti-lfa-at-a-conceptual-level">Q35:
+How does IS-IS support Segment Routing, and what is TI-LFA at a
+conceptual level?</h3>
+<p><strong>Answer:</strong> <strong>Segment Routing (SR)</strong> uses
+source-routed paths built from <strong>segments</strong> (SIDs). IS-IS
+distributes the SR information, so no separate label distribution
+protocol (LDP or RSVP-TE) is needed.</p>
+<p><strong>What IS-IS advertises:</strong></p>
+<ul>
+<li><strong>Prefix SIDs</strong> (sub-TLVs in extended IP reachability):
+a globally meaningful identifier for a node loopback, derived from an
+index into the <strong>SRGB</strong> (SR Global Block).</li>
+<li><strong>Adjacency SIDs</strong> (sub-TLVs in extended IS
+reachability): locally significant identifiers for a specific link.</li>
+<li>The SRGB and SR capabilities in the router-capability TLV. A common
+Cisco default block is 16000 to 23999.</li>
+<li>The same mechanisms can carry <strong>SRv6 locators</strong> and
+<strong>Flexible Algorithm</strong> definitions for constrained
+paths.</li>
+</ul>
+<p><strong>Cisco IOS-XR configuration (SR-MPLS in IS-IS):</strong></p>
+<pre><code>router isis CORE
+ is-type level-2-only
+ net 49.0001.0000.0000.0001.00
+ address-family ipv4 unicast
+  metric-style wide
+  segment-routing mpls
+ !
+ interface Loopback0
+  address-family ipv4 unicast
+   prefix-sid index 1</code></pre>
+<p><strong>TI-LFA (Topology-Independent Loop-Free Alternate):</strong> a
+<strong>fast reroute</strong> technique. The router precomputes, for
+each destination, a backup path based on the <strong>post-convergence
+topology</strong> (the path that would be used after the failure). The
+<strong>P-space</strong> is the set of nodes the protecting router can
+reach without crossing the failed link, and the <strong>Q-space</strong>
+is the set of nodes that can reach the destination without crossing it.
+If they do not overlap, the backup is built by pushing a short
+<strong>SID list</strong> to steer around the gap.</p>
+<ul>
+<li>It gives <strong>sub-50 ms</strong> repair target for link, node or
+SRLG failures.</li>
+<li>It has <strong>100 percent coverage</strong> in many topologies,
+unlike classic LFA or remote LFA.</li>
+<li>Because the backup is the post-convergence path, it avoids the
+transient congestion of ordinary backup paths.</li>
+</ul>
+<p>TI-LFA is enabled per interface and address-family on the router (the
+exact keywords vary by release). Micro-loop avoidance complements it
+when the IGP reconverges.</p>
+<h3 id="q36-how-do-you-tune-is-is-for-fast-convergence">Q36: How do you
+tune IS-IS for fast convergence?</h3>
+<p><strong>Answer:</strong> Convergence time is the sum of failure
+detection, LSP generation and flooding, SPF and route computation, and
+FIB update.</p>
+<p><strong>Techniques:</strong></p>
+<ul>
+<li><strong>BFD</strong> for fast failure detection on links, usually
+50-300 ms intervals depending on platform.</li>
+<li><strong>Point-to-point link type</strong> on Ethernet core links:
+removes DIS election and pseudonode overhead.</li>
+<li><strong>LSP generation throttling</strong> (initial wait, secondary
+wait, maximum wait): the first event is processed quickly, and repeated
+events back off exponentially to protect the CPU.</li>
+<li><strong>SPF throttling</strong> with the same exponential backoff
+logic.</li>
+<li><strong>PRC (Partial Route Calculation):</strong> when only a prefix
+changes and the topology does not, only the affected routes are
+recomputed instead of running full SPF.</li>
+<li><strong>iSPF (incremental SPF):</strong> recalculates only the
+affected portion of the tree. The gain on modern CPUs is small and it is
+not always supported.</li>
+<li><strong>LSP flooding and pacing tuning</strong>, and prioritizing
+IS-IS packets in QoS or CoPP.</li>
+<li><strong>Fast reroute</strong> (LFA, rLFA or TI-LFA) to cover the
+time until reconvergence completes.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router isis CORE
+ spf-interval 5 50 200
+ prc-interval 5 50 200
+ lsp-gen-interval 5 50 200
+ ispf level-1-2
+interface TenGigabitEthernet0/0/0
+ isis network point-to-point
+ isis bfd</code></pre>
+<p>The three numbers are maximum wait in seconds, initial wait in
+milliseconds and secondary wait in milliseconds.</p>
+<p><strong>Common mistakes:</strong> very short timers combined with
+unstable links causing SPF storms, large flat areas with heavy churn,
+and BFD set more aggressively than the platform can support.</p>
+<h3
+id="q37-how-would-you-design-the-is-is-hierarchy-for-a-large-service-provider-network">Q37:
+How would you design the IS-IS hierarchy for a large service provider
+network?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> a national
+provider with a core and 30 regional PoPs must choose between a flat L2
+network and a multi-area L1/L2 hierarchy.</p>
+<p><strong>Option A, flat L2-only:</strong></p>
+<ul>
+<li>Single level, every router in the backbone. Simplest operations,
+fully optimal routing, all loopbacks visible so MPLS and SR work without
+leaking.</li>
+<li>Scales to thousands of nodes on current hardware when prefix churn
+is controlled. Limits are SPF time, LSP database size and flooding
+load.</li>
+</ul>
+<p><strong>Option B, L1/L2 hierarchy:</strong></p>
+<ul>
+<li>Each PoP or region is an <strong>L1 area</strong>, with L1/L2
+routers at its edge connecting to a <strong>L2 core</strong>.</li>
+<li>Smaller databases and SPF in the access, and summarization at area
+borders.</li>
+<li>Cost: <strong>suboptimal routing</strong> via the nearest attached
+router, and the need for <strong>leaking</strong> of loopbacks into L1
+for MPLS LDP, BGP next-hop resolution or SR prefix SIDs. Operations
+become more complex.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Start flat unless a real scaling limit exists. Many large providers
+do.</li>
+<li>If a hierarchy is needed, keep <strong>L1/L2 routers
+redundant</strong> (at least two per area) and ensure the L2 backbone is
+contiguous.</li>
+<li>Use <strong>wide metrics</strong>, consistent metric policy and
+<strong>overload</strong> procedures for maintenance.</li>
+<li>Keep summarization in mind: L1 to L2 summaries hide detail but
+reduce failure visibility for BGP next-hops.</li>
+</ul>
+<p><strong>Common mistakes:</strong> placing the L2 backbone across a
+single link with no redundancy, leaking too much, and relying on the
+attached-bit default in an MPLS network without leaking loopbacks.</p>
+<h3
+id="q38-an-is-is-adjacency-will-not-come-up-or-is-stuck-in-init.-how-do-you-troubleshoot">Q38:
+An IS-IS adjacency will not come up or is stuck in Init. How do you
+troubleshoot?</h3>
+<p><strong>Answer:</strong> Check in this order, since there is no
+IP-layer dependency to rely on.</p>
+<p><strong>Checklist:</strong></p>
+<ul>
+<li><strong>Interface and circuit:</strong> interface up/up, IS-IS
+enabled on it (<code>ip router isis &lt;tag&gt;</code> on IOS) and the
+right circuit type. Check <code>show clns interface</code> or
+<code>show isis interface</code>.</li>
+<li><strong>Levels and areas:</strong> apply the adjacency matrix. Two
+L1-only routers with different area addresses will never form an
+adjacency. An L1-only router facing an L2-only router never forms one
+either.</li>
+<li><strong>System ID:</strong> must be unique and the same length.</li>
+<li><strong>Authentication:</strong> mismatch on hellos blocks the
+adjacency.</li>
+<li><strong>MTU:</strong> IS-IS pads hellos to the full interface MTU,
+so a mismatch causes the larger-MTU side's padded hellos to be dropped
+by the smaller side. The result is one-way hellos and a neighbor stuck
+in <strong>Init</strong>. Fix the MTU. Hello padding can be disabled
+with <code>no isis hello padding</code> on the interface as a diagnostic
+or workaround, but correcting the MTU is the real fix.</li>
+<li><strong>Link-type mismatch:</strong> one side configured
+point-to-point and the other broadcast.</li>
+<li><strong>Filtering:</strong> Layer 2 ACLs or devices that drop CLNS
+frames. Plain IPsec tunnels carry only IP, so IS-IS needs GRE
+inside.</li>
+</ul>
+<p><strong>Cisco IOS-XE commands:</strong></p>
+<pre><code>show isis neighbors
+show clns neighbors detail
+show clns interface GigabitEthernet0/0
+debug isis adj-packets</code></pre>
+<p><strong>Junos commands:</strong>
+<code>show isis adjacency detail</code>,
+<code>show isis interface</code>.</p>
+<p>Init on one side and no entry on the other means hellos go one way.
+Then examine the Layer 2 path, MTU and filters.</p>
+<h3
+id="q39-is-is-adjacencies-are-up-but-routes-are-missing.-what-do-you-check">Q39:
+IS-IS adjacencies are Up but routes are missing. What do you check?</h3>
+<p><strong>Answer:</strong> An Up adjacency only proves hellos work.
+Missing routes point to the LSP database, TLV handling or the SPF/RIB
+step.</p>
+<p><strong>Checks:</strong></p>
+<ul>
+<li><strong>Metric style mismatch:</strong> if one router sends only
+narrow TLVs and a neighbor accepts only wide (or the reverse), adjacency
+stays Up but prefixes and links are ignored. Compare
+<code>show isis</code> or
+<code>show running-config | section isis</code> for
+<code>metric-style</code>. Use <code>transition</code> during
+migration.</li>
+<li><strong>LSP authentication mismatch:</strong> hellos pass, LSPs and
+SNPs are rejected. Compare databases between routers.</li>
+<li><strong>Level issues:</strong> a prefix that exists only in L2 is
+invisible to an L1-only router unless it is <strong>leaked</strong> or
+an <strong>attached bit</strong> default exists. Confirm the L1/L2
+router has an L2 adjacency to another area, so it sets ATT.</li>
+<li><strong>Interface not advertised:</strong> the loopback or LAN
+interface is not enabled for IS-IS (<code>ip router isis</code>) or is
+missing from the process; use passive on interfaces you want advertised
+but with no adjacency.</li>
+<li><strong>Overload bit</strong> set on a transit router.</li>
+<li><strong>Filtering or leaking policy</strong> removing prefixes.</li>
+<li><strong>RIB selection:</strong> another protocol with lower AD
+(IS-IS is <strong>115</strong> on Cisco) holds the route.</li>
+</ul>
+<p><strong>Cisco IOS-XE commands:</strong></p>
+<pre><code>show isis database
+show isis database detail
+show isis topology
+show ip route isis</code></pre>
+<p>In the database output, the <strong>ATT/P/OL</strong> column shows
+the attached, partition and overload bits for each LSP. Use
+<code>detail</code> to confirm the TLV with the missing prefix is
+actually present and to read its metric.</p>
+<h3
+id="q40-is-is-shows-frequent-spf-runs-or-lsp-churn-or-you-suspect-a-duplicate-system-id.-how-do-you-investigate">Q40:
+IS-IS shows frequent SPF runs or LSP churn, or you suspect a duplicate
+system ID. How do you investigate?</h3>
+<p><strong>Answer:</strong> Constant SPF activity means some LSP keeps
+changing. Find who is originating it and why.</p>
+<p><strong>Cisco IOS-XE commands:</strong></p>
+<pre><code>show isis lsp-log
+show isis spf-log
+show isis database detail
+show isis hostname</code></pre>
+<ul>
+<li><code>show isis lsp-log</code> shows recent LSP changes and what
+triggered them. <code>show isis spf-log</code> shows each SPF run, its
+trigger (for example a new LSP from a given system or an adjacency
+change) and duration.</li>
+<li>In <code>show isis database</code>, repeatedly check the
+<strong>sequence number</strong> of an LSP. A number rising rapidly
+across successive runs, or an LSP lifetime that never ages normally,
+indicates a flapping interface, unstable prefix or competing
+originators.</li>
+</ul>
+<p><strong>Duplicate system ID:</strong> two routers with the same
+system ID each regenerate the other's LSP with a higher sequence number.
+Symptoms are a database that thrashes, sequence numbers racing upward,
+and routes appearing and disappearing for both nodes. The dynamic
+hostname mapping may show the conflicting names. Confirm by comparing
+the NETs on suspected devices, and fix by assigning unique IDs. The
+common cause is cloned configurations.</p>
+<p><strong>Junos commands:</strong> <code>show isis spf log</code>,
+<code>show isis database extensive</code>,
+<code>show isis statistics</code>.</p>
+<p><strong>Other causes of churn:</strong></p>
+<ul>
+<li>An interface flapping or an unstable external prefix redistributed
+into IS-IS.</li>
+<li>Redistribution loops between protocols.</li>
+<li>Hold-down or throttle timers set too low, so every event triggers a
+full computation.</li>
+</ul>
+<p>Fix the source first. Throttling timers only limit the damage.</p>
+<h3
+id="q41-which-show-commands-do-you-use-for-is-is-troubleshooting-on-cisco-and-junos">Q41:
+Which show commands do you use for IS-IS troubleshooting on Cisco and
+Junos?</h3>
+<p><strong>Answer:</strong> The same questions apply on every platform:
+are neighbors up, is the database complete, did SPF compute the route,
+and is the route in the RIB?</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Cisco IOS-XE</th>
+<th>Cisco IOS-XR</th>
+<th>Junos</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Neighbors and adjacency state</td>
+<td><code>show isis neighbors</code>,
+<code>show clns neighbors</code></td>
+<td><code>show isis neighbors</code>,
+<code>show isis adjacency</code></td>
+<td><code>show isis adjacency</code></td>
+</tr>
+<tr class="even">
+<td>Interfaces, circuit type, level</td>
+<td><code>show clns interface</code></td>
+<td><code>show isis interface</code></td>
+<td><code>show isis interface</code></td>
+</tr>
+<tr class="odd">
+<td>Link-state database</td>
+<td><code>show isis database</code>,
+<code>show isis database detail</code></td>
+<td><code>show isis database detail</code></td>
+<td><code>show isis database</code>,
+<code>show isis database extensive</code></td>
+</tr>
+<tr class="even">
+<td>SPF tree and routes</td>
+<td><code>show isis topology</code>,
+<code>show ip route isis</code></td>
+<td><code>show isis route</code>, <code>show isis topology</code></td>
+<td><code>show isis route</code>,
+<code>show route protocol isis</code></td>
+</tr>
+<tr class="odd">
+<td>SPF activity</td>
+<td><code>show isis spf-log</code></td>
+<td><code>show isis spf-log</code></td>
+<td><code>show isis spf log</code></td>
+</tr>
+<tr class="even">
+<td>Hostname mapping</td>
+<td><code>show isis hostname</code></td>
+<td><code>show isis hostname</code></td>
+<td><code>show isis hostname</code></td>
+</tr>
+<tr class="odd">
+<td>Counters</td>
+<td><code>show isis statistics</code></td>
+<td><code>show isis statistics</code></td>
+<td><code>show isis statistics</code></td>
+</tr>
+</tbody>
+</table>
+<p>Interpretation tips:</p>
+<ul>
+<li>In a database listing, an asterisk marks the local router's LSPs. A
+pseudonode LSP has a non-zero pseudonode number, for example
+<code>R1.01-00</code>.</li>
+<li><strong>ATT/P/OL</strong> flags: attached, partition-repair,
+overload.</li>
+<li>Narrow versus wide TLVs appear in <code>detail</code> or
+<code>extensive</code> output, so you can verify metric style and see
+leaked routes by their up/down bit.</li>
+<li>For packet-level issues use <code>debug isis adj-packets</code> and
+<code>debug isis update-packets</code> on Cisco, or trace options in the
+Junos IS-IS protocol configuration, and limit the scope as these
+generate heavy output.</li>
+</ul>
+<p>Always confirm the <strong>same LSP ID</strong> has the same sequence
+number on two routers. A mismatch that persists indicates a flooding or
+authentication problem.</p>
+<h3
+id="q42-scenario-you-must-migrate-a-live-is-is-network-from-narrow-to-wide-metrics.-how-do-you-do-it-safely">Q42:
+Scenario: you must migrate a live IS-IS network from narrow to wide
+metrics. How do you do it safely?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> a provider with
+200 routers, still on Cisco default <strong>narrow</strong> metrics,
+wants to use segment routing, traffic engineering and metrics above 63.
+A direct change on some routers while others stay narrow would partition
+routing visibility.</p>
+<p><strong>Why it is risky:</strong> a router sending only wide TLVs and
+a neighbor reading only narrow TLVs will keep the adjacency up, but each
+ignores the other's links and prefixes. Routing breaks silently.</p>
+<p><strong>Procedure:</strong></p>
+<ol type="1">
+<li><strong>Inventory</strong> software to confirm every router supports
+wide metrics, and take a baseline of routes and database
+(<code>show isis database detail</code>).</li>
+<li>Configure <code>metric-style transition</code> on
+<strong>all</strong> routers, in small batches with checks between them.
+Transition mode sends and accepts both formats. In a stable state it
+changes no path selection, as long as the metric values are
+unchanged.</li>
+<li>Verify that all routers see both TLV types and that route counts
+match the baseline.</li>
+<li>Change to <code>metric-style wide</code> router by router. Because
+every router still accepts both formats until the last narrow sender is
+gone, there is a short mixed state that is safe.</li>
+<li>Only after every router is wide, assign <strong>new metric
+values</strong> greater than 63 (a standard based on link speed or
+latency), preferably one link at a time with before-and-after path
+checks.</li>
+<li>Re-check route leaking policies and any redistribution into
+IS-IS.</li>
+</ol>
+<p><strong>Common mistakes:</strong> changing metrics and metric style
+in one step, forgetting an old router or a lab device, and leaving
+transition on indefinitely, which doubles the TLV content and LSP
+size.</p>
+<h3
+id="q43-compare-eigrp-ospf-and-is-is.-when-would-you-choose-each">Q43:
+Compare EIGRP, OSPF and IS-IS. When would you choose each?</h3>
+<p><strong>Answer:</strong> All three converge quickly when designed
+properly; the differences lie in operations, openness and
+extensibility.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>EIGRP</th>
+<th>OSPF</th>
+<th>IS-IS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Algorithm</td>
+<td>DUAL (advanced distance-vector)</td>
+<td>SPF (link-state)</td>
+<td>SPF (link-state)</td>
+</tr>
+<tr class="even">
+<td>Transport</td>
+<td>IP protocol 88</td>
+<td>IP protocol 89</td>
+<td>Directly over Layer 2 (CLNS)</td>
+</tr>
+<tr class="odd">
+<td>AD (Cisco)</td>
+<td>90 internal, 170 external</td>
+<td>110</td>
+<td>115</td>
+</tr>
+<tr class="even">
+<td>Hierarchy</td>
+<td>None built in (stubs and summaries)</td>
+<td>Areas, backbone area 0</td>
+<td>L1 / L2, boundary on links</td>
+</tr>
+<tr class="odd">
+<td>Metric</td>
+<td>Bandwidth + delay (wide metric in named mode)</td>
+<td>Cost from reference bandwidth</td>
+<td>Manually set (default 10)</td>
+</tr>
+<tr class="even">
+<td>Unequal-cost multipath</td>
+<td><strong>Yes</strong> (variance)</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Multi-vendor</td>
+<td>Limited (RFC 7868 exists, features are Cisco)</td>
+<td>Universal</td>
+<td>Broad (strong in SP)</td>
+</tr>
+<tr class="even">
+<td>IPv6</td>
+<td>Separate instance or address-family</td>
+<td>OSPFv3</td>
+<td>Same process, single or multi-topology</td>
+</tr>
+<tr class="odd">
+<td>Extensibility</td>
+<td>Moderate</td>
+<td>LSA types, Opaque LSAs</td>
+<td><strong>TLVs</strong>, easiest to extend</td>
+</tr>
+</tbody>
+</table>
+<p>Choose:</p>
+<ul>
+<li><strong>EIGRP:</strong> a Cisco-only enterprise, especially WAN or
+DMVPN with many branches and simple operations, or where unequal-cost
+sharing is valued.</li>
+<li><strong>OSPF:</strong> the default for multi-vendor enterprise and
+campus, broad skill base, and rich area types.</li>
+<li><strong>IS-IS:</strong> service provider cores, large flat L2
+designs, networks adopting segment routing or TE, and fabrics using
+IS-IS-based overlays.</li>
+</ul>
+<p>Junos uses different default preferences (OSPF internal 10, IS-IS L1
+15 and L2 18), so AD comparisons are vendor-specific.</p>
+<h3
+id="q44-scenario-you-are-designing-the-igp-for-a-new-multi-vendor-national-backbone-with-mpls-and-segment-routing.-which-protocol-do-you-choose-and-how-do-you-lay-it-out">Q44:
+Scenario: you are designing the IGP for a new multi-vendor national
+backbone with MPLS and segment routing. Which protocol do you choose and
+how do you lay it out?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> 400 routers from
+two vendors, 10G to 400G links, MPLS services today, SR-MPLS and TI-LFA
+planned, IPv4 and IPv6, strict maintenance windows.</p>
+<p><strong>Choice: IS-IS</strong> (OSPFv2/v3 is a defensible
+alternative) because:</p>
+<ul>
+<li><strong>EIGRP</strong> is ruled out by multi-vendor
+requirements.</li>
+<li>IS-IS supports SR, TE, multi-topology, flex-algo and SRv6 through
+TLVs, with mature interoperability in provider environments.</li>
+<li>A single process carries IPv4 and IPv6.</li>
+<li>It is independent of IP addressing and is robust during
+bring-up.</li>
+</ul>
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>Flat L2-only</strong> to start. All loopbacks visible so
+LDP, BGP next-hops and SR prefix SIDs work without leaking. Revisit
+hierarchy only if SPF or flooding limits are reached.</li>
+<li><strong>Wide metrics</strong> from day one, metrics assigned from
+link speed or measured latency in a documented standard.</li>
+<li><strong>Point-to-point</strong> link type on all core links, no
+DIS.</li>
+<li><strong>Multi-topology</strong> for IPv6 if any link is not
+dual-stack, or single topology if everything is dual-stack.</li>
+<li><strong>Authentication</strong> with HMAC-SHA key chains and
+rollover procedure.</li>
+<li><strong>Overload bit</strong> on startup and in maintenance
+workflows, with wait-for-BGP for provider edge routers.</li>
+<li><strong>BFD</strong> plus throttle tuning, <strong>TI-LFA</strong>
+on all core interfaces, and micro-loop avoidance.</li>
+<li>Unique system IDs from loopback addresses, a consistent area
+address, and dynamic hostname enabled.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> how would you introduce a
+regional L1 area later? What changes for LDP-to-SR migration? Which
+vendor feature gaps (TI-LFA support, flex-algo) need validating in a lab
+first?</p>
+<h3
+id="q45-scenario-two-companies-merge-one-running-eigrp-and-the-other-ospf.-how-do-you-integrate-and-what-is-the-long-term-protocol-plan">Q45:
+Scenario: two companies merge, one running EIGRP and the other OSPF. How
+do you integrate and what is the long-term protocol plan?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> Company A runs
+EIGRP AS 100 with DMVPN to 300 branches. Company B runs OSPF with a
+campus and data center. They are being interconnected, with overlapping
+use of some address space.</p>
+<p><strong>Short term: coexistence</strong></p>
+<ul>
+<li>Connect the networks at <strong>two redundant border
+routers</strong> and redistribute <strong>one way or two ways with
+filtering</strong>. Use <strong>route tags</strong> and prefix-lists so
+routes cannot loop back, and set explicit seed metrics.</li>
+<li>Remember AD: EIGRP external is 170, OSPF is 110. Where both sides
+learn a prefix from the other protocol, the preferred copy may not be
+the intended one, so test each case. Prefer <strong>summaries or a
+default</strong> across the boundary rather than redistributing
+everything, which also limits EIGRP queries and OSPF LSAs.</li>
+<li>Resolve <strong>overlapping address space</strong> with NAT or
+renumbering before routes are exchanged.</li>
+</ul>
+<p><strong>Medium term: choose the target</strong> by weighing the
+following:</p>
+<ul>
+<li>EIGRP serves the branch DMVPN well, especially with stubs, but is
+Cisco-centric.</li>
+<li>OSPF already exists in the campus and data center and has a
+multi-vendor future.</li>
+<li>One protocol everywhere reduces operations and redistribution
+risk.</li>
+</ul>
+<p>A common outcome is standardizing on <strong>OSPF</strong> (or BGP at
+the WAN edge), migrating the EIGRP regions in phases with the
+parallel-run method (OSPF initially at higher AD than EIGRP, then
+flipped region by region).</p>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li>Redistributing at multiple points without tags.</li>
+<li>Treating metrics as comparable between protocols.</li>
+<li>Letting the temporary design become permanent.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> how would you protect the EIGRP
+query domain from the OSPF side? What monitoring shows a redistribution
+loop early?</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

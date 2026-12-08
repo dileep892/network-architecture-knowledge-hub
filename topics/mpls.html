@@ -1,0 +1,2818 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>MPLS Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Labels, LDP, L3VPN, L2VPN/EVPN, RSVP-TE, Segment Routing, vendor configs, troubleshooting and design."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/mpls.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/mpls">Open the interactive version</a> · <a href="../">Home</a></p><h1>MPLS</h1><p>Labels, LDP, L3VPN, L2VPN/EVPN, RSVP-TE, Segment Routing, vendor configs, troubleshooting and design.</p>
+<h3
+id="q1-what-is-mpls-and-why-do-service-providers-and-enterprises-use-it">Q1:
+What is MPLS and why do service providers and enterprises use it?</h3>
+<p><strong>Answer:</strong> <strong>Multiprotocol Label Switching
+(MPLS)</strong> forwards packets using short fixed-length
+<strong>labels</strong> instead of a longest-prefix IP lookup at every
+hop. Packets are classified once at the network edge into a
+<strong>Forwarding Equivalence Class (FEC)</strong>, given a label, and
+then switched along a <strong>Label Switched Path (LSP)</strong> by
+swapping labels. It sits between Layer 2 and Layer 3, which is why it is
+called a "2.5" protocol.</p>
+<p>Why it is used:</p>
+<ul>
+<li><strong>L3VPN and L2VPN services</strong>: many customers share one
+backbone with isolated routing tables (VRFs) and overlapping address
+space.</li>
+<li><strong>BGP-free core</strong>: core (P) routers only need IGP
+routes to loopbacks and labels, not the full Internet or customer
+table.</li>
+<li><strong>Traffic engineering</strong>: <strong>RSVP-TE</strong> or
+<strong>Segment Routing</strong> steer traffic over non-shortest paths
+and provide <strong>fast reroute</strong>.</li>
+<li><strong>QoS</strong>: the 3-bit <strong>TC</strong> field carries
+class information across the core.</li>
+</ul>
+<div class="accuracy">
+<p>A common misconception is that MPLS exists because it is "faster".
+Hardware CEF/ASIC lookups removed any real speed advantage years ago.
+The value is <strong>service flexibility</strong> (VPNs, TE, FRR), not
+raw forwarding speed.</p>
+</div>
+<p><strong>Common mistake:</strong> equating "MPLS" with a WAN product.
+MPLS is a forwarding technology; an "MPLS WAN" is typically a
+provider-run L3VPN built on it.</p>
+<h3 id="q2-describe-the-mpls-label-format-and-the-label-stack.">Q2:
+Describe the MPLS label format and the label stack.</h3>
+<p><strong>Answer:</strong> An MPLS header entry (sometimes called the
+<strong>shim header</strong>) is <strong>32 bits</strong>:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Size</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Label</strong></td>
+<td>20 bits</td>
+<td>Forwarding identifier (values 0-15 are reserved)</td>
+</tr>
+<tr class="even">
+<td><strong>TC (Traffic Class)</strong></td>
+<td>3 bits</td>
+<td>QoS marking, formerly called <strong>EXP</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>S (bottom of stack)</strong></td>
+<td>1 bit</td>
+<td>Set to 1 on the last label in the stack</td>
+</tr>
+<tr class="even">
+<td><strong>TTL</strong></td>
+<td>8 bits</td>
+<td>Loop prevention, normally copied from the IP TTL at ingress</td>
+</tr>
+</tbody>
+</table>
+<p>Entries are stacked, <strong>top label first</strong>, between the
+Layer 2 header and the IP header. Ethertype is <strong>0x8847</strong>
+for unicast and <strong>0x8848</strong> for multicast.</p>
+<p>Three label operations exist:</p>
+<ul>
+<li><strong>Push</strong>: ingress LER adds a label (or several).</li>
+<li><strong>Swap</strong>: LSR replaces the top label.</li>
+<li><strong>Pop</strong>: label is removed, at the penultimate hop or
+the egress.</li>
+</ul>
+<p>The stack allows hierarchy: in an L3VPN the <strong>outer (transport)
+label</strong> reaches the egress PE and the <strong>inner (VPN)
+label</strong> selects the VRF or interface. With TE/FRR or Inter-AS,
+more labels are added.</p>
+<p><strong>MTU impact:</strong> each label adds <strong>4
+bytes</strong>, so two labels add 8 bytes. Core links must carry the
+customer MTU plus the label stack, or large packets get dropped or
+fragmented.</p>
+<h3 id="q3-explain-the-roles-ce-pe-p-lsr-and-ler.">Q3: Explain the roles
+CE, PE, P, LSR and LER.</h3>
+<p><strong>Answer:</strong> These terms describe both
+<strong>customer/provider roles</strong> and <strong>forwarding
+roles</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>CE (Customer Edge)</strong></td>
+<td>Customer router connecting to the provider. It has no MPLS awareness
+and just runs a routing protocol or static routes toward the PE.</td>
+</tr>
+<tr class="even">
+<td><strong>PE (Provider Edge)</strong></td>
+<td>Provider router facing customers. It holds <strong>VRFs</strong>,
+runs <strong>MP-BGP</strong>, and pushes/pops labels.</td>
+</tr>
+<tr class="odd">
+<td><strong>P (Provider)</strong></td>
+<td>Core router with no customer connections. It only swaps labels and
+holds no customer routes.</td>
+</tr>
+<tr class="even">
+<td><strong>LSR (Label Switching Router)</strong></td>
+<td>Any router that forwards based on labels, i.e. P and PE.</td>
+</tr>
+<tr class="odd">
+<td><strong>LER (Label Edge Router)</strong></td>
+<td>An LSR at the edge of the MPLS domain that imposes (ingress) or
+disposes (egress) labels. A PE is normally an LER.</td>
+</tr>
+</tbody>
+</table>
+<p>Key point: <strong>CE/PE/P</strong> is a topological, service-level
+view, while <strong>LSR/LER</strong> describes the label operation. A PE
+is an LER; a P is a pure LSR.</p>
+<p><strong>Design notes:</strong></p>
+<ul>
+<li>Customer routes live only on PEs (and route reflectors), which is
+why the core scales.</li>
+<li>Some operators use <strong>PE-P combined</strong> devices in small
+networks; this is valid but increases the blast radius.</li>
+<li>A device may also be an <strong>ASBR</strong> or <strong>route
+reflector</strong>, roles layered on top of these.</li>
+</ul>
+<h3 id="q4-how-does-ldp-establish-sessions-and-distribute-labels">Q4:
+How does LDP establish sessions and distribute labels?</h3>
+<p><strong>Answer:</strong> <strong>Label Distribution Protocol
+(LDP)</strong> assigns labels to IGP prefixes and exchanges them with
+neighbours.</p>
+<ol type="1">
+<li><strong>Discovery</strong>: LSRs send <strong>UDP 646 Hello</strong>
+messages to the all-routers multicast <strong>224.0.0.2</strong> on
+MPLS-enabled links (targeted LDP uses unicast hellos).</li>
+<li><strong>Session</strong>: the router with the <strong>higher
+transport address</strong> opens a <strong>TCP 646</strong> connection.
+By default the transport address is the <strong>LDP router-ID</strong>,
+so that address must be reachable (usually a loopback).</li>
+<li><strong>Label exchange</strong>: each LSR advertises a binding for
+each FEC.</li>
+</ol>
+<p>The LDP identifier is a 4-byte router-ID plus a 2-byte label space (0
+for platform-wide labels).</p>
+<p>Typical modes on Ethernet (frame-mode) MPLS:</p>
+<ul>
+<li><strong>Downstream unsolicited</strong> advertisement.</li>
+<li><strong>Liberal label retention</strong>: bindings from all
+neighbours are kept in the LIB, not only from the current next hop,
+which speeds convergence.</li>
+<li><strong>Control mode</strong> (ordered or independent) varies by
+platform and is covered in Q10; Cisco IOS frame-mode normally behaves as
+independent control.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>mpls ldp router-id Loopback0 force
+interface GigabitEthernet0/0/0
+ mpls ip</code></pre>
+<p><strong>Common mistakes:</strong> the loopback not being advertised
+in the IGP (session never forms), ACLs blocking TCP/UDP 646, and
+summarising loopbacks so the exact /32 FEC has no label. Use
+<strong>LDP-IGP synchronisation</strong> to avoid black-holing traffic
+while LDP is down after a link recovers.</p>
+<h3
+id="q5-what-is-php-and-what-are-implicit-and-explicit-null-labels">Q5:
+What is PHP, and what are implicit and explicit null labels?</h3>
+<p><strong>Answer:</strong> <strong>Penultimate Hop Popping
+(PHP)</strong> means the second-to-last LSR removes the transport label
+before sending the packet to the egress LSR. The egress then avoids a
+wasted label lookup followed by an IP lookup.</p>
+<p>The egress LSR triggers PHP by advertising a special <strong>reserved
+label</strong> for its own connected or loopback prefix:</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Label</th>
+<th>Name</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>3</strong></td>
+<td><strong>Implicit null</strong></td>
+<td>Upstream router pops the label (PHP). Never appears on the
+wire.</td>
+</tr>
+<tr class="even">
+<td><strong>0</strong></td>
+<td><strong>IPv4 explicit null</strong></td>
+<td>Label is kept, egress pops it. Preserves the <strong>TC</strong>
+bits.</td>
+</tr>
+<tr class="odd">
+<td><strong>2</strong></td>
+<td><strong>IPv6 explicit null</strong></td>
+<td>Same idea for IPv6.</td>
+</tr>
+<tr class="even">
+<td><strong>1</strong></td>
+<td>Router alert</td>
+<td>Forces software processing.</td>
+</tr>
+</tbody>
+</table>
+<p>Implicit null is the <strong>default</strong> on Cisco. Use
+<strong>explicit null</strong> when the egress must see the TC value,
+for example with the <strong>pipe QoS model</strong> where the
+provider's marking determines egress queuing.</p>
+<p>In an L3VPN, thanks to PHP the egress PE receives a packet carrying
+<strong>only the VPN label</strong>; the transport label was already
+popped. If you see two labels arriving at the egress PE, PHP is not in
+play (explicit null, or a different design).</p>
+<p><strong>Pitfall:</strong> PHP exposes the inner header to the
+penultimate router, which is harmless for L3VPN but matters for features
+that expect labels on the final hop (some OAM and QoS designs).</p>
+<h3 id="q6-explain-the-difference-between-rib-lib-lfib-and-fib-cef.">Q6:
+Explain the difference between RIB, LIB, LFIB and FIB (CEF).</h3>
+<p><strong>Answer:</strong></p>
+<ul>
+<li><strong>RIB</strong>: IP routing table, populated by
+IGP/BGP/static.</li>
+<li><strong>LIB (Label Information Base)</strong>: control-plane table
+of <strong>all label bindings</strong> learned from LDP neighbours (and
+local ones), for every prefix.</li>
+<li><strong>LFIB (Label Forwarding Information Base)</strong>:
+data-plane table used to forward <strong>labelled</strong> packets. It
+contains only the binding from the <strong>chosen next hop</strong> (the
+one the RIB selects). Entries: incoming label, action (swap/pop),
+outgoing label, outgoing interface, next hop.</li>
+<li><strong>FIB (CEF)</strong>: data-plane table for
+<strong>unlabelled</strong> IP packets, extended with the outgoing label
+for packets that must be labelled (push).</li>
+</ul>
+<p>Process: the IGP chooses the best path; LDP looks up which neighbour
+is the next hop for the prefix; the label that neighbour advertised
+becomes the outgoing label; this is installed in the LFIB (for transit)
+and CEF (for ingress).</p>
+<p>Verification commands on Cisco IOS-XE:</p>
+<pre><code>show ip route 10.0.0.5
+show mpls ldp bindings 10.0.0.5 32
+show mpls forwarding-table 10.0.0.5
+show ip cef 10.0.0.5 detail</code></pre>
+<div class="accuracy">
+<p><strong>CEF is mandatory</strong> for MPLS on Cisco platforms. If CEF
+is disabled, labels are not imposed. Entries showing <strong>No
+Label</strong> or <strong>Untagged</strong> as the outgoing label mean
+the next hop has not advertised a binding, usually because LDP is down
+or the prefix is summarised.</p>
+</div>
+<h3
+id="q7-what-are-vrfs-route-distinguishers-and-route-targets-and-how-do-rd-and-rt-differ">Q7:
+What are VRFs, Route Distinguishers and Route Targets, and how do RD and
+RT differ?</h3>
+<p><strong>Answer:</strong> A <strong>VRF</strong> is a separate routing
+and forwarding table on a PE, used to isolate customers and allow
+overlapping IP space.</p>
+<ul>
+<li><strong>Route Distinguisher (RD)</strong>: an
+<strong>8-byte</strong> value prepended to the 4-byte IPv4 prefix to
+form a 12-byte <strong>VPNv4 prefix</strong>. It only makes routes
+<strong>unique</strong> in BGP. It does not control who receives
+them.</li>
+<li><strong>Route Target (RT)</strong>: an <strong>extended
+community</strong> attached to the route that controls <strong>import
+and export</strong> between VRFs. <strong>Export RT</strong> is attached
+when the route is advertised into MP-BGP; a VRF imports routes whose RT
+matches one of its <strong>import RTs</strong>.</li>
+</ul>
+<p>Short version: <strong>RD = uniqueness, RT = policy</strong>. A VRF
+has one RD but can have many import/export RTs.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>vrf definition CUST_A
+ rd 65000:100
+ address-family ipv4
+  route-target export 65000:100
+  route-target import 65000:100
+ exit-address-family
+!
+interface GigabitEthernet0/0/1
+ vrf forwarding CUST_A
+ ip address 192.0.2.1 255.255.255.252</code></pre>
+<p><strong>Design tips:</strong></p>
+<ul>
+<li>Use a <strong>unique RD per VRF per PE</strong> (for example
+embedding the PE loopback). This lets route reflectors keep multiple
+paths for the same prefix, enabling multipath and faster
+convergence.</li>
+<li>Re-enter the IP address after applying <code>vrf forwarding</code>,
+because it removes the existing address.</li>
+<li>RTs must be agreed between sites for the intended topology (full
+mesh, hub-and-spoke, extranet).</li>
+</ul>
+<h3 id="q8-walk-through-how-a-packet-travels-across-an-mpls-l3vpn.">Q8:
+Walk through how a packet travels across an MPLS L3VPN.</h3>
+<p><strong>Answer:</strong></p>
+<p><strong>Control plane first:</strong></p>
+<ol type="1">
+<li>PE2 learns CE2's prefix through the PE-CE protocol into VRF
+CUST_A.</li>
+<li>PE2 exports it into MP-BGP as a <strong>VPNv4 route</strong> with
+the RD, <strong>export RT</strong>, a <strong>VPN label</strong> (local
+to PE2), and next hop = PE2's loopback.</li>
+<li>PE1 receives it (directly or via a route reflector), matches the RT
+to its import RT and installs the route into VRF CUST_A.</li>
+<li>Separately, the IGP + <strong>LDP</strong> build an LSP to PE2's
+loopback.</li>
+</ol>
+<p><strong>Data plane for CE1 to CE2:</strong></p>
+<ol type="1">
+<li>CE1 sends an IP packet to PE1 (normal IP).</li>
+<li>PE1 does a <strong>VRF lookup</strong> and pushes <strong>two
+labels</strong>: the inner <strong>VPN label</strong> (from BGP) and the
+outer <strong>transport label</strong> (from LDP to PE2's
+loopback).</li>
+<li>P routers <strong>swap only the top label</strong> and never look at
+the VPN label or customer IP.</li>
+<li>The penultimate P router <strong>pops</strong> the transport label
+(PHP).</li>
+<li>PE2 receives the packet with just the VPN label, looks it up in its
+LFIB, pops it and sends the IP packet to CE2 (or does a VRF IP lookup,
+depending on label allocation mode).</li>
+</ol>
+<p><strong>Key insight:</strong> the transport label gets the packet to
+the right PE; the VPN label tells the PE which customer it belongs to.
+The loopback of each PE must be a <strong>/32</strong> with an LSP; if
+it is summarised, the LDP label chain breaks.</p>
+<h3
+id="q9-show-push-swap-and-pop-label-operations-with-a-worked-example-across-an-l3vpn.">Q9:
+Show push, swap and pop label operations with a worked example across an
+L3VPN.</h3>
+<p><strong>Answer:</strong> Take the path CE1, PE1, P1, P2, PE2, CE2,
+with PE2 owning loopback 10.0.0.5/32 and advertising <strong>VPN label
+30</strong> for the customer prefix through MP-BGP. LDP has produced
+these transport bindings: PE2 tells P2 <strong>implicit null
+(3)</strong> for its loopback, P2 tells P1 label <strong>24</strong>,
+and P1 tells PE1 label <strong>17</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Hop</th>
+<th>Incoming</th>
+<th>Operation</th>
+<th>Outgoing stack (top first)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PE1 (ingress LER)</td>
+<td>plain IP from CE1</td>
+<td><strong>Push</strong> two labels</td>
+<td>17, 30</td>
+</tr>
+<tr class="even">
+<td>P1</td>
+<td>17</td>
+<td><strong>Swap</strong> top label 17 for 24</td>
+<td>24, 30</td>
+</tr>
+<tr class="odd">
+<td>P2 (penultimate)</td>
+<td>24</td>
+<td><strong>Pop</strong> (PHP, because of implicit null)</td>
+<td>30</td>
+</tr>
+<tr class="even">
+<td>PE2 (egress LER)</td>
+<td>30</td>
+<td><strong>Pop</strong> and forward in the VRF</td>
+<td>plain IP to CE2</td>
+</tr>
+</tbody>
+</table>
+<p>Points worth stating in an interview:</p>
+<ul>
+<li>The <strong>bottom label (30)</strong> is never touched by P
+routers. They look only at the top label, so they need no customer
+routes.</li>
+<li>The <strong>S bit</strong> is 0 on the transport label and 1 on the
+VPN label.</li>
+<li>At the ingress the <strong>TTL</strong> is copied (or set to 255)
+into each label entry, and <strong>TC</strong> bits are set from the QoS
+policy. At each swap the TTL is decremented.</li>
+<li>With <strong>PHP</strong> the egress PE sees only the VPN label, so
+it does one label lookup. With a <strong>per-VRF</strong> label that is
+followed by an IP lookup in the VRF; with a <strong>per-prefix</strong>
+or <strong>per-CE</strong> label the lookup points straight at the
+outgoing interface and next hop.</li>
+<li>A label is <strong>locally significant</strong>: 17, 24 and 30 only
+mean something to the router that allocated them.</li>
+</ul>
+<p><strong>Common mistake:</strong> saying the P routers swap both
+labels. Only the top entry is processed; deeper entries are payload to a
+transit LSR.</p>
+<h3
+id="q10-explain-ldp-label-allocation-and-retention-modes-targeted-ldp-sessions-and-ldp-igp-synchronization.">Q10:
+Explain LDP label allocation and retention modes, targeted LDP sessions
+and LDP-IGP synchronization.</h3>
+<p><strong>Answer:</strong> LDP behaviour is described by three
+independent choices:</p>
+<ul>
+<li><strong>Advertisement</strong>: <strong>downstream
+unsolicited</strong> (a router advertises a binding for every FEC
+without being asked, the norm on Ethernet) versus <strong>downstream on
+demand</strong> (the upstream router sends a Label Request and the
+downstream replies; used on some ATM-era and special cases).</li>
+<li><strong>Retention</strong>: <strong>liberal</strong> keeps every
+binding learned from every neighbour, so after a topology change the new
+next hop's label is already present. <strong>Conservative</strong> keeps
+only the binding from the current next hop, saving memory but converging
+slower.</li>
+<li><strong>Control</strong>: <strong>ordered</strong> only advertises a
+FEC upstream once a label from the next hop is held (or the router is
+the egress); <strong>independent</strong> advertises immediately, which
+risks a label for a path that is not yet label-switched end to end.</li>
+</ul>
+<p><strong>Targeted LDP</strong> forms a session between routers that
+are not directly connected, using unicast hellos to a configured or
+accepted peer address. It is used by <strong>pseudowires</strong>, by
+<strong>LDP over RSVP-TE tunnels</strong>, and by <strong>session
+protection</strong>, which keeps the session and bindings alive when the
+direct link fails but an alternative path exists.</p>
+<p><strong>LDP-IGP synchronization</strong> fixes a classic black hole:
+when a link returns, the IGP may prefer it before the LDP session is up,
+so labelled traffic is dropped. With synchronization the IGP advertises
+the link with a very high metric until LDP is established and bindings
+exchanged.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router ospf 1
+ mpls ldp sync
+!
+mpls ldp session protection
+mpls ldp discovery targeted-hello accept</code></pre>
+<p><strong>Common mistake:</strong> assuming LDP is IGP-independent. It
+follows the IGP best path; it never selects its own paths.</p>
+<h3
+id="q11-how-does-mpls-affect-mtu-and-how-do-you-calculate-the-core-mtu-and-avoid-black-holes">Q11:
+How does MPLS affect MTU, and how do you calculate the core MTU and
+avoid black holes?</h3>
+<p><strong>Answer:</strong> Each label entry is <strong>4
+bytes</strong>. The core must carry the customer packet plus the full
+label stack, otherwise large packets are dropped or fragmented.
+Calculate from the <strong>IP MTU you must support end to
+end</strong>:</p>
+<ul>
+<li>Plain L3VPN: customer IP packet (1500) plus transport label (4) plus
+VPN label (4) = <strong>1508 bytes</strong> of MPLS MTU.</li>
+<li>Add <strong>TE or FRR</strong> (tunnel label, bypass label): each
+extra label adds 4, so 1512 or 1516.</li>
+<li>Add <strong>Inter-AS option B/C</strong> or <strong>CsC</strong>:
+more labels again, so plan for a stack of up to four to six
+entries.</li>
+<li><strong>L2VPN/pseudowire</strong> adds the control word (4 bytes)
+and the inner Ethernet header (14 bytes, 18 with a VLAN tag) on top of
+the labels.</li>
+</ul>
+<p>A good rule is to carry <strong>jumbo frames in the core</strong>
+(for example 9000 bytes) so the label stack is never a concern, and keep
+the customer-facing MTU at 1500. The MPLS MTU is a separate setting from
+the interface (Layer 2) MTU on many platforms; on Junos the interface
+MTU includes Layer 2 header overhead, so allow for that.</p>
+<p><strong>Why black holes happen:</strong> a labelled packet bigger
+than the egress link MTU cannot be fragmented by a P router in the usual
+way. It may generate an ICMP "fragmentation needed" message, but P
+routers have no route back to the customer, so the message must be
+label-switched to the egress and returned; this often fails. Combined
+with TCP flows that set DF, the session stalls after the handshake.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>interface GigabitEthernet0/0/0
+ mtu 9000
+ mpls mtu 9000</code></pre>
+<p><strong>Mitigation:</strong> raise core MTU, and as a fallback clamp
+<strong>TCP MSS</strong> at the PE or CE.</p>
+<h3
+id="q12-what-is-ttl-propagation-in-mpls-and-how-do-you-hide-the-core-from-traceroute">Q12:
+What is TTL propagation in MPLS, and how do you hide the core from
+traceroute?</h3>
+<p><strong>Answer:</strong> By default the ingress LER <strong>copies
+the IP TTL into the MPLS TTL</strong> of the label entry, each LSR
+decrements it, and the egress copies it back. Result: a customer running
+traceroute through a provider network sees <strong>every P
+router</strong> as a hop (as long as the P routers can return ICMP
+time-exceeded messages, which are label-switched to the egress and
+back).</p>
+<p>Operators often disable propagation so the <strong>core is
+hidden</strong>: the ingress sets the MPLS TTL to a fixed value (255)
+instead of copying. The whole LSP then counts as a <strong>single IP
+hop</strong> to the customer, which hides topology and also stops
+internal addresses leaking to customers.</p>
+<ul>
+<li><strong>Cisco IOS-XE:</strong> global command
+<code>no mpls ip propagate-ttl</code>. It has <code>forwarded</code> and
+<code>local</code> keywords, so you can hide the core from customer
+(forwarded) traffic while keeping it visible for traceroutes originated
+by the provider's own routers, which is what operators usually
+want.</li>
+<li><strong>Cisco IOS-XR:</strong> the equivalent is the global MPLS
+TTL-propagation disable setting
+(<code>mpls ip-ttl-propagate disable</code>, with <code>forwarded</code>
+and <code>local</code> options).</li>
+<li><strong>Junos:</strong>
+<code>set protocols mpls no-propagate-ttl</code>.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>no mpls ip propagate-ttl forwarded</code></pre>
+<p><strong>Considerations:</strong></p>
+<ul>
+<li>Hiding the core makes customer troubleshooting harder; the provider
+must use <strong>MPLS traceroute</strong> or VRF traceroute from the
+PEs.</li>
+<li>The setting must be consistent on every ingress PE or customers see
+an inconsistent hop count.</li>
+<li>It does not change forwarding; it only changes what TTL value is
+written at the ingress.</li>
+</ul>
+<h3
+id="q13-how-does-mp-bgp-carry-vpnv4-and-vpnv6-routes-between-pes">Q13:
+How does MP-BGP carry VPNv4 and VPNv6 routes between PEs?</h3>
+<p><strong>Answer:</strong> <strong>Multiprotocol BGP</strong> (RFC
+4760) extends BGP with new address families. For L3VPN the PEs use
+<strong>AFI 1/SAFI 128 (VPNv4)</strong> and <strong>AFI 2/SAFI 128
+(VPNv6)</strong>.</p>
+<p>Each update carries:</p>
+<ul>
+<li><strong>NLRI</strong>: RD + prefix + the <strong>VPN
+label</strong>.</li>
+<li><strong>Route Target(s)</strong> as extended communities.</li>
+<li><strong>Next hop</strong>: the egress PE's loopback (a VPNv6 next
+hop is encoded as an IPv4-mapped IPv6 address such as
+::FFFF:10.0.0.2).</li>
+<li>Normal attributes (local preference, MED, AS path,
+communities).</li>
+</ul>
+<p>PEs peer <strong>iBGP</strong> from loopbacks, typically via
+<strong>route reflectors</strong>. By default, a PE discards VPNv4
+routes that match no local import RT (the <strong>route-target
+filter</strong>), which saves memory, but an RR must keep
+everything.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router bgp 65000
+ neighbor 10.0.0.2 remote-as 65000
+ neighbor 10.0.0.2 update-source Loopback0
+ address-family vpnv4
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.2 send-community extended
+ exit-address-family
+ address-family ipv4 vrf CUST_A
+  redistribute connected
+ exit-address-family</code></pre>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li>Extended communities not sent (RT lost, so nothing imports). IOS-XE
+normally adds this automatically when activating the VPNv4 neighbour,
+but other platforms may not.</li>
+<li>Forgetting to activate the neighbour in the VPNv4 family.</li>
+<li>Next hop not reachable via a <strong>labelled path</strong>, so the
+route is unusable.</li>
+</ul>
+<h3
+id="q14-why-and-how-are-route-reflectors-used-for-vpnv4-and-what-are-the-pitfalls">Q14:
+Why and how are route reflectors used for VPNv4, and what are the
+pitfalls?</h3>
+<p><strong>Answer:</strong> A full iBGP mesh of PEs scales as n(n-1)/2
+sessions. A <strong>route reflector (RR)</strong> lets each PE peer with
+two RRs only. For VPNv4, RRs reflect routes between clients without
+being in the forwarding path, so they are often dedicated, VRF-less
+control-plane boxes (physical or virtual).</p>
+<p><strong>Architecture perspective:</strong></p>
+<ul>
+<li>Deploy <strong>two or more RRs</strong> with different
+<strong>cluster IDs</strong> (or the same, deliberately) in a redundant
+design, often per region or per service (VPNv4, VPNv6, EVPN).</li>
+<li>An RR accepts and stores <strong>all VPNv4 routes</strong> because
+it has no VRFs, so it needs significant memory. The default RT filter is
+disabled on an RR automatically.</li>
+<li>Scaling features: <strong>RT-constraint</strong> (RFC 4684) lets PEs
+advertise which RTs they want so the RR sends only relevant routes;
+<strong>partitioned RRs</strong> can each hold a subset of
+customers.</li>
+</ul>
+<p><strong>Common mistakes:</strong></p>
+<ul>
+<li><strong>Same RD on every PE for a multihomed site</strong>: the RR
+sees identical prefixes with the same RD and picks only one best path,
+hiding the alternative. Use <strong>unique RDs per PE</strong> so all
+paths are reflected, enabling multipath, <strong>BGP PIC</strong>, and
+faster failover. Alternatively use <strong>BGP add-paths</strong>.</li>
+<li>Forgetting <code>route-reflector-client</code> per neighbour in the
+VPNv4 family.</li>
+<li>RR not reachable via IGP after a core failure, so the entire VPN
+control plane suffers; always loopback-peer and use diverse paths.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> what happens to the next hop
+when a route is reflected? (It is unchanged, so PEs still forward
+directly to the egress PE.)</p>
+<h3
+id="q15-what-pe-ce-routing-options-exist-and-how-do-you-choose-between-them">Q15:
+What PE-CE routing options exist and how do you choose between
+them?</h3>
+<p><strong>Answer:</strong> The PE-CE protocol decides how customer
+routes enter the VRF and how VPN routes return to the CE. Each option
+has its own loop-prevention logic.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Strengths</th>
+<th>Concerns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Static</strong></td>
+<td>Simple, predictable. Needs redistribution into the VRF's BGP.</td>
+<td>No dynamic failover without tracking/BFD; manual at scale.</td>
+</tr>
+<tr class="even">
+<td><strong>eBGP</strong></td>
+<td>Most scalable, rich policy (communities, local-preference), natural
+loop prevention via AS path. <strong>Recommended</strong> in most
+designs.</td>
+<td>Same-ASN sites need <strong>as-override/allowas-in</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>OSPF</strong></td>
+<td>Familiar to enterprises; matching domain-ids keep routes as
+inter-area.</td>
+<td>Needs <strong>domain-id</strong> matching,
+<strong>sham-link</strong> with backdoor links, DN bit handling.</td>
+</tr>
+<tr class="even">
+<td><strong>EIGRP</strong></td>
+<td>Metric preserved across the VPN using extended communities.</td>
+<td>Needs the <strong>same AS</strong> at the sites,
+<strong>SoO</strong> with backdoor links.</td>
+</tr>
+<tr class="odd">
+<td><strong>RIP</strong></td>
+<td>Legacy only.</td>
+<td>Low scalability.</td>
+</tr>
+</tbody>
+</table>
+<p>Typical selection logic: choose <strong>eBGP</strong> for large,
+policy-heavy or multihomed customers; <strong>static</strong> for small
+stub sites; <strong>OSPF/EIGRP</strong> only when the customer insists
+on an IGP end-to-end.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Redistribution between the VRF's BGP and the PE-CE IGP must be
+configured in both directions.</li>
+<li><strong>Backdoor links</strong> between sites (a direct customer
+path not using the MPLS service) create loops and suboptimal routing
+with IGPs; use <strong>sham-link</strong> (OSPF) or <strong>SoO</strong>
+(EIGRP/BGP).</li>
+<li>Use <strong>BFD</strong> for fast failure detection on the PE-CE
+link, and for BGP consider timers and <strong>graceful
+restart</strong>.</li>
+</ul>
+<h3
+id="q16-explain-ospf-as-the-pe-ce-protocol-domain-id-dn-bit-and-sham-links.">Q16:
+Explain OSPF as the PE-CE protocol: domain-id, DN bit and
+sham-links.</h3>
+<p><strong>Answer:</strong> With OSPF, the MPLS backbone acts like a
+<strong>super-backbone</strong> above area 0, and PEs behave like
+ABRs/ASBRs.</p>
+<p><strong>Route types:</strong> when a VPN route is redistributed from
+MP-BGP into OSPF at the remote PE:</p>
+<ul>
+<li>If the <strong>domain-id</strong> matches the originating OSPF
+process, the route appears as an <strong>inter-area (Type 3
+summary)</strong> route.</li>
+<li>If it does not match, it appears as <strong>external (Type 5,
+E2)</strong>.</li>
+</ul>
+<p>The default domain ID is derived from the OSPF process ID, so using
+the same process number on both PEs usually works; otherwise configure
+<code>domain-id</code> explicitly.</p>
+<p><strong>DN bit:</strong> a PE sets the <strong>Down (DN) bit</strong>
+on Type 3 LSAs it generates toward the CE (and a route tag on Type 5).
+Another PE ignores such LSAs when computing routes for redistribution
+into BGP, preventing loops if a CE site connects to multiple PEs.</p>
+<p><strong>Sham-link:</strong> if two sites have an <strong>intra-area
+backdoor link</strong> between them, OSPF prefers that intra-area path
+over the inter-area path through the MPLS VPN, even if the backbone is
+better. A <strong>sham-link</strong> is a virtual intra-area link
+between two PE VRF loopbacks (/32s advertised via BGP, not OSPF), making
+the MPLS path look intra-area so costs can be compared.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router ospf 100 vrf CUST_A
+ area 1 sham-link 10.255.0.1 10.255.0.2 cost 10</code></pre>
+<p><strong>Common mistakes:</strong> sham-link loopbacks advertised
+through OSPF instead of BGP (causes recursion), mismatched area numbers,
+and mismatched domain IDs producing E2 routes with unexpected
+preference.</p>
+<h3
+id="q17-how-do-as-override-and-allowas-in-solve-as-path-issues-with-bgp-as-the-pe-ce-protocol">Q17:
+How do as-override and allowas-in solve AS-path issues with BGP as the
+PE-CE protocol?</h3>
+<p><strong>Answer:</strong> Many enterprises use the <strong>same ASN at
+every site</strong>. Site A's route travels through the provider (65000)
+and arrives at Site B (also AS 65100). BGP loop prevention at CE-B sees
+its own ASN in the AS path and <strong>drops the route</strong>.</p>
+<p>Two fixes:</p>
+<ul>
+<li><strong>as-override (on the PE)</strong>: the PE replaces
+occurrences of the CE's ASN in the AS path with the <strong>provider's
+ASN</strong> when advertising to that CE. The CE accepts the route
+because its own ASN is no longer visible.</li>
+<li><strong>allowas-in (on the CE)</strong>: the CE is told to accept a
+route containing its own ASN up to N times. It requires CE changes,
+which providers often cannot enforce.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router bgp 65000
+ address-family ipv4 vrf CUST_A
+  neighbor 192.0.2.2 remote-as 65100
+  neighbor 192.0.2.2 activate
+  neighbor 192.0.2.2 as-override</code></pre>
+<p>CE alternative:</p>
+<pre><code>router bgp 65100
+ neighbor 192.0.2.1 allowas-in 1</code></pre>
+<p><strong>Risks:</strong> both disable normal loop detection. With
+multihomed sites and backdoor links, a route may loop back. Mitigate
+using the <strong>Site of Origin (SoO)</strong> extended community to
+tag the originating site and filter routes returning to it.</p>
+<p><strong>Other points:</strong></p>
+<ul>
+<li>Unique ASNs per site (often private) avoid the problem
+altogether.</li>
+<li><code>remove-private-as</code> is a different tool (stripping
+private ASNs toward the Internet), not a replacement.</li>
+<li>PE-CE eBGP sessions often need <code>maximum-paths</code> and BFD
+for multihoming and fast failover.</li>
+</ul>
+<h3
+id="q18-how-do-you-build-a-hub-and-spoke-vpn-with-route-targets">Q18:
+How do you build a hub-and-spoke VPN with route targets?</h3>
+<p><strong>Answer:</strong> In a default L3VPN all sites import and
+export the same RT (full mesh). For <strong>hub-and-spoke</strong>,
+spoke sites should reach each other only via the hub, for example
+through a central firewall.</p>
+<p><strong>Route-target scheme:</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>VRF</th>
+<th>Export RT</th>
+<th>Import RT</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Spoke VRF</strong> (each spoke PE)</td>
+<td>SPOKE (65000:2)</td>
+<td>HUB (65000:1)</td>
+</tr>
+<tr class="even">
+<td><strong>Hub VRF-in</strong> (receives spoke routes)</td>
+<td>none</td>
+<td>SPOKE (65000:2)</td>
+</tr>
+<tr class="odd">
+<td><strong>Hub VRF-out</strong> (advertises toward spokes)</td>
+<td>HUB (65000:1)</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>Spokes never import each other's routes. They only know the routes
+the hub advertises, typically a <strong>default or
+aggregate</strong>.</p>
+<p><strong>Architecture perspective:</strong></p>
+<ul>
+<li>Traffic flows spoke to PE, to hub VRF-in, out to the hub
+CE/firewall, back to the PE through VRF-out, and onward to the
+destination spoke.</li>
+<li>The hub PE needs <strong>two attachment circuits or
+subinterfaces</strong> to the hub CE (one per VRF) so the traffic does
+not loop within a single VRF. A single-link variant exists but is more
+fragile.</li>
+<li>With eBGP at the hub, the hub CE re-advertises spoke routes; AS-path
+loop prevention may require
+<strong>as-override/allowas-in</strong>.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration (spoke VRF):</strong></p>
+<pre><code>vrf definition SPOKE
+ rd 65000:20
+ address-family ipv4
+  route-target export 65000:2
+  route-target import 65000:1
+ exit-address-family</code></pre>
+<p><strong>Common mistakes:</strong> same RD scheme reused so routes
+collide, hub VRFs importing and exporting the same RT (causing
+spoke-to-spoke leakage), and forgetting return routing at the hub.</p>
+<h3
+id="q19-how-do-extranet-and-shared-services-vpns-work-and-how-do-you-keep-customers-isolated">Q19:
+How do extranet and shared-services VPNs work, and how do you keep
+customers isolated?</h3>
+<p><strong>Answer:</strong> An <strong>extranet</strong> or
+<strong>shared-services VPN</strong> lets multiple VPNs reach a common
+set of resources (DNS, DHCP, Internet gateway, voice gateways, SaaS)
+without reaching each other. It is built entirely with
+<strong>route-target policy</strong>.</p>
+<p><strong>Scheme:</strong></p>
+<ul>
+<li>The <strong>shared-services VRF</strong> exports RT SHARED and
+imports each customer's RT.</li>
+<li>Each <strong>customer VRF</strong> exports its own RT and also
+imports SHARED.</li>
+<li>Customers do <strong>not</strong> import each other's RTs, so
+isolation holds.</li>
+</ul>
+<p>Because the shared VRF receives all customer routes, it must be
+securely managed. Return traffic flows because the shared VRF knows each
+customer's prefixes.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li><strong>Overlapping addresses</strong>: shared services cannot
+import two customers that use the same prefix. Use unique shared-service
+addressing and <strong>NAT</strong> (for example at a firewall or
+service VRF) toward customers with overlap.</li>
+<li><strong>Route filtering</strong>: use <strong>import/export
+route-maps</strong> so a customer imports only specific shared prefixes,
+and the shared VRF imports only specific customer prefixes.</li>
+<li><strong>Internet access</strong>: a common pattern is a VRF default
+route toward a global table or an Internet VRF; on IOS a static route
+with the <strong>global</strong> keyword can point a VRF route into the
+global table.</li>
+<li><strong>Security</strong>: place a firewall between the shared
+services and customer VRFs; RT leaking provides routing reachability,
+not security by itself.</li>
+</ul>
+<p><strong>Common mistakes:</strong> using a wildcard import that leaks
+customers into each other, and forgetting that <strong>RT leakage is
+bidirectional</strong>, so a service VRF's own broad advertisements
+reach all subscribers.</p>
+<h3 id="q20-compare-inter-as-mpls-vpn-options-a-b-and-c.">Q20: Compare
+Inter-AS MPLS VPN options A, B and C.</h3>
+<p><strong>Answer:</strong> When a VPN spans two provider ASes, the
+<strong>ASBRs</strong> must exchange customer routes. Three standard
+options exist (RFC 4364 section 10).</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>How it works</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>A: back-to-back VRFs</strong></td>
+<td>Each ASBR has a VRF and a (sub)interface per VPN and peers per VRF
+with eBGP (or another PE-CE protocol). Plain IP crosses the link.</td>
+<td>Simple, strong isolation, per-VPN QoS and policy.</td>
+<td>Poor scalability: one interface/session per VPN.</td>
+</tr>
+<tr class="even">
+<td><strong>B: MP-eBGP VPNv4 between ASBRs</strong></td>
+<td>ASBRs exchange labelled VPNv4 routes and <strong>swap VPN
+labels</strong> (next-hop-self). No VRFs on the ASBR.</td>
+<td>Scales better, no per-VPN interface.</td>
+<td>ASBRs hold all VPN routes; RT filtering/translation must be
+coordinated; trust between providers.</td>
+</tr>
+<tr class="odd">
+<td><strong>C: multihop eBGP VPNv4 between RRs with labelled IPv4
+between ASBRs</strong></td>
+<td>ASBRs exchange <strong>PE loopbacks with labels</strong> (BGP-LU,
+RFC 8277 style); RRs/PEs exchange VPNv4 directly.</td>
+<td>Most scalable for ASBRs, end-to-end LSP.</td>
+<td>Needs tight coordination, loopback/label exchange, usually one
+organisation or very trusted partners.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Selection guidance:</strong></p>
+<ul>
+<li>Few VPNs and strict isolation: <strong>Option A</strong>.</li>
+<li>Many VPNs between partners with moderate trust: <strong>Option
+B</strong>.</li>
+<li>Same organisation or large-scale interconnect: <strong>Option
+C</strong>.</li>
+</ul>
+<p>A hybrid sometimes called <strong>Option AB</strong> combines per-VPN
+interfaces (option A isolation) with VPNv4 control plane (option B
+scaling).</p>
+<p><strong>Common mistakes in B:</strong> ASBR discarding VPNv4 routes
+because no VRF imports them (the default RT filter must be disabled),
+and in C: missing labels for remote PE loopbacks.</p>
+<h3 id="q21-what-is-carrier-supporting-carrier-csc">Q21: What is Carrier
+Supporting Carrier (CsC)?</h3>
+<p><strong>Answer:</strong> <strong>Carrier Supporting Carrier
+(CsC)</strong> is when one provider (the <strong>backbone
+carrier</strong>) sells MPLS VPN service to another provider (the
+<strong>customer carrier</strong>), which may be an ISP or another L3VPN
+provider.</p>
+<p><strong>Problem solved:</strong> the customer carrier has potentially
+hundreds of thousands of its own customer routes. The backbone carrier
+does not want those in its VRFs. Instead:</p>
+<ul>
+<li>The customer carrier's <strong>internal routes</strong> (PE and P
+loopbacks, infrastructure) are carried in a <strong>single VRF</strong>
+at the backbone carrier.</li>
+<li>The customer carrier's <strong>customer routes</strong> stay in its
+own BGP (iBGP/VPNv4) between its PEs and are never seen by the
+backbone.</li>
+<li>The CE-PE link between the carriers is <strong>label-aware</strong>:
+it exchanges labels using <strong>LDP</strong> or <strong>BGP labelled
+unicast</strong>, so the backbone carrier can carry labelled packets
+end-to-end.</li>
+</ul>
+<p><strong>Label stack:</strong> the packet carries extra labels: the
+customer carrier's own labels (VPN and transport) are inside, and the
+backbone carrier adds its own <strong>transport + VPN</strong> labels on
+top. This yields stacks of three or more labels.</p>
+<p><strong>Scaling benefit:</strong> the backbone's table size depends
+on the number of customer carrier infrastructure routes, not on
+end-customer routes.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>MTU must be increased for the deeper stack.</li>
+<li>The customer carrier must run MPLS on the interface facing the
+backbone's CSC-PE.</li>
+<li>Trust boundary and QoS mapping must be defined, because TC bits are
+copied across the stack.</li>
+</ul>
+<p><strong>Follow-up:</strong> compare with Inter-AS option B, where the
+ASBRs hold the VPN routes themselves.</p>
+<h3
+id="q22-explain-the-transport-label-and-vpn-label-and-how-load-balancing-works-over-lsps-in-an-l3vpn.">Q22:
+Explain the transport label and VPN label, and how load balancing works
+over LSPs in an L3VPN.</h3>
+<p><strong>Answer:</strong> The <strong>transport (IGP/LDP)
+label</strong> gets the packet to the egress PE and changes hop by hop.
+The <strong>VPN (service) label</strong> is allocated by the egress PE,
+advertised in MP-BGP, and identifies the VRF, the outgoing interface or
+the next hop. It stays unchanged between PEs. Label allocation modes on
+the PE are <strong>per-prefix</strong>, <strong>per-VRF</strong> and
+<strong>per-CE</strong> (next hop); per-VRF uses the fewest labels but
+needs an extra IP lookup at the egress, while per-prefix and per-CE
+avoid that lookup.</p>
+<p><strong>Load balancing</strong> happens in two places:</p>
+<ul>
+<li><strong>At the ingress PE</strong>, when the BGP next hop is
+reachable over several equal-cost IGP paths, or when
+<strong>multipath</strong> BGP (<code>maximum-paths</code> style
+configuration) installs several egress PEs for a dual-homed site.</li>
+<li><strong>At each P router</strong>, which sees only a label stack.
+The hardware hashes on the <strong>label stack</strong> and, on most
+platforms, can look beneath it: if the first nibble of the payload looks
+like IPv4 or IPv6 it hashes on source and destination IP plus ports. If
+a platform cannot see past the labels, all traffic between a PE pair may
+land on one link.</li>
+</ul>
+<p>Tools that improve distribution:</p>
+<ul>
+<li><strong>Entropy labels</strong>: the ingress inserts a flow-derived
+label so transit LSRs hash on a label instead of parsing payload.</li>
+<li><strong>Flow labels</strong> for pseudowires, because Ethernet
+payloads cannot be reliably guessed.</li>
+<li>Avoid a single large flow, such as tunnelled backup traffic, which
+hashes to one path.</li>
+</ul>
+<p><strong>Common mistake:</strong> expecting per-packet balancing.
+Hashing is <strong>per flow</strong>, so a few large flows can still
+unbalance links.</p>
+<h3
+id="q23-how-can-l3vpn-customers-get-internet-access-and-what-are-the-design-options">Q23:
+How can L3VPN customers get Internet access, and what are the design
+options?</h3>
+<p><strong>Answer:</strong> Customer VRFs are isolated from the global
+routing table, so Internet access must be designed. Main options:</p>
+<ul>
+<li><strong>Separate Internet VRF or access</strong>: the customer buys
+a second link or VLAN to an Internet VRF/global interface. Cleanest
+isolation, most cost.</li>
+<li><strong>Default route from VRF to global table</strong>: a static
+default in the VRF pointing to a next hop in the global table, which
+makes the PE do global lookups for VRF traffic. On IOS-XE this is a
+static route with the <code>global</code> keyword. The return path needs
+the customer prefix reachable in the global table too (static route into
+the VRF, or NAT).</li>
+<li><strong>Central Internet VRF with import/export</strong>: an
+Internet-services VRF originates a default route and exports an RT that
+customer VRFs import. Customers export their prefixes with another RT
+that only the Internet VRF imports (the hub-and-spoke pattern). Import
+and export <strong>route maps</strong> restrict what leaks.</li>
+<li><strong>Dedicated Internet gateway or firewall</strong>: the default
+points at a central firewall/NAT cluster, often in its own VRF, which
+separates customer traffic from the global table.</li>
+</ul>
+<p>Design considerations:</p>
+<ul>
+<li><strong>Overlapping address space</strong> cannot leak without
+NAT.</li>
+<li>Protect the global table: advertise only the needed prefixes, never
+leak the whole Internet table into VRFs.</li>
+<li>Prefer <strong>NAT</strong> at the edge; the provider core never
+sees customer RFC 1918 space in the global table.</li>
+<li>Apply <strong>security controls</strong> (uRPF, ACLs, per-VRF
+limits) because leaking breaks the isolation guarantee.</li>
+</ul>
+<p><strong>Common mistake:</strong> leaking VRF prefixes into the global
+table without a plan for return traffic, which creates asymmetric or
+one-way flows.</p>
+<h3
+id="q24-what-is-rt-constraint-rtc-and-how-does-it-help-scale-vpnv4">Q24:
+What is RT constraint (RTC) and how does it help scale VPNv4?</h3>
+<p><strong>Answer:</strong> In a plain L3VPN, a route reflector sends
+<strong>every VPNv4 route to every client</strong>, and each PE then
+discards routes whose RT matches no local import. For a large provider
+this wastes bandwidth, memory and CPU on PEs that host only a few
+VRFs.</p>
+<p><strong>Route Target Constraint (RTC, RFC 4684)</strong> is a BGP
+address family (AFI 1, SAFI 132 for IPv4) in which a PE advertises
+<strong>which RTs it wants</strong> as a prefix-like NLRI: origin AS
+plus RT. The RR (and other BGP speakers) uses those memberships as an
+<strong>outbound filter</strong> and sends only matching VPN routes
+toward each peer.</p>
+<p>Benefits:</p>
+<ul>
+<li>Fewer updates and smaller tables on PEs and RRs.</li>
+<li>Faster convergence after PE reboot or session reset, because fewer
+routes are re-sent.</li>
+<li>Better scale for hierarchical RR designs and <strong>Inter-AS option
+B/C</strong> boundaries, where ASBRs can advertise only what the
+neighbouring AS needs.</li>
+</ul>
+<p>How to deploy:</p>
+<ul>
+<li>Activate the RT-constrain address family (<strong>rtfilter</strong>
+on IOS-XE, <strong>family route-target</strong> on Junos) between PEs
+and RRs.</li>
+<li>RTC must be supported and enabled across the full path; mixed
+networks may fall back to the full table to a peer lacking it.</li>
+<li>It does not remove the need for the RR to hold routes; RRs still
+store the VPN routes that someone wants.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>router bgp 65000
+ address-family rtfilter unicast
+  neighbor 10.0.0.100 activate</code></pre>
+<p><strong>Common mistake:</strong> treating RTC as a replacement for
+route reflectors. It is a filter that makes RRs and PEs lighter.</p>
+<h3
+id="q25-how-do-bgp-pic-add-paths-and-related-features-give-fast-convergence-in-an-l3vpn">Q25:
+How do BGP PIC, add-paths and related features give fast convergence in
+an L3VPN?</h3>
+<p><strong>Answer:</strong> Classic BGP convergence is slow because the
+router must withdraw and reinstall potentially hundreds of thousands of
+VPN prefixes when an egress PE or PE-CE link fails. Fast convergence
+techniques pre-compute a backup and switch it in hardware.</p>
+<ul>
+<li><strong>BGP PIC Core</strong>: when an IGP failure changes the path
+to a BGP next hop, only the IGP/next-hop entry changes. Prefixes share a
+<strong>hierarchical FIB</strong> entry per next hop, so one update
+repairs all prefixes at once.</li>
+<li><strong>BGP PIC Edge</strong>: the PE holds a <strong>precomputed
+backup path</strong> for a dual-homed prefix (another PE, or another CE
+link) and the FIB switches to it when the primary is detected as down,
+independent of prefix count.</li>
+<li><strong>Add-paths</strong> (RFC 7911): the RR advertises more than
+one path for a prefix instead of only its best, so a PE can know about
+the alternate egress PE. Without it, the RR hides the backup.</li>
+<li><strong>Unique RD per PE per VRF</strong>: lets the RR keep and
+reflect both PEs' routes as different VPNv4 prefixes. With a shared RD
+the RR would choose a single best route, defeating the backup.</li>
+<li><strong>Best-external</strong> and <strong>diverse path</strong>
+advertisement for the backup PE that prefers an iBGP path.</li>
+<li><strong>BFD</strong> on PE-CE sessions and next-hop tracking speed
+up failure detection.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Backup path recovery depends on the <strong>detection</strong>
+mechanism; PIC does nothing if the failure is detected after
+seconds.</li>
+<li>Hierarchical FIB support is <strong>platform dependent</strong>, so
+verify the line card.</li>
+<li>Trade-off: add-paths increases RR state and update volume.</li>
+</ul>
+<p><strong>Common mistake:</strong> deploying add-paths but keeping the
+same RD on both PEs.</p>
+<h3 id="q26-what-are-6pe-and-6vpe-and-how-do-they-differ">Q26: What are
+6PE and 6VPE, and how do they differ?</h3>
+<p><strong>Answer:</strong> Both let an <strong>IPv4-only MPLS
+core</strong> carry IPv6 customer traffic without enabling IPv6 on P
+routers.</p>
+<p><strong>6PE</strong> carries <strong>global-table IPv6</strong> over
+the IPv4 core:</p>
+<ul>
+<li>PEs run dual stack toward IPv6 sites and iBGP between them.</li>
+<li>IPv6 prefixes are exchanged as <strong>labelled unicast</strong>
+(AFI 2, SAFI 4), so a label is bound to each IPv6 prefix.</li>
+<li>The BGP next hop is the PE's IPv4 loopback encoded as an
+<strong>IPv4-mapped IPv6 address</strong> (::FFFF:a.b.c.d).</li>
+<li>The packet carries two labels: the <strong>IPv4 transport LSP
+label</strong> to the egress PE and the <strong>BGP-allocated IPv6
+label</strong> beneath it.</li>
+<li>P routers only need IPv4 and LDP; they never see IPv6.</li>
+</ul>
+<p><strong>6VPE</strong> is the <strong>L3VPN equivalent for
+IPv6</strong>:</p>
+<ul>
+<li>Customer IPv6 prefixes live in VRFs.</li>
+<li>PEs exchange <strong>VPNv6</strong> routes (AFI 2, SAFI 128) with an
+RD and RT, exactly like VPNv4.</li>
+<li>The next hop is again IPv4-mapped IPv6, and the same transport plus
+VPN label stack is used.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>6PE</th>
+<th>6VPE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Customer separation</td>
+<td>none (global IPv6)</td>
+<td>VRFs with RD/RT</td>
+</tr>
+<tr class="even">
+<td>BGP address family</td>
+<td>IPv6 labelled unicast</td>
+<td>VPNv6</td>
+</tr>
+<tr class="odd">
+<td>Typical use</td>
+<td>IPv6 Internet transit</td>
+<td>IPv6 business VPN</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cisco IOS-XE configuration (6PE):</strong></p>
+<pre><code>router bgp 65000
+ neighbor 10.0.0.2 remote-as 65000
+ address-family ipv6
+  neighbor 10.0.0.2 activate
+  neighbor 10.0.0.2 send-label</code></pre>
+<p><strong>Note:</strong> native IPv6 core transport (IPv6-capable LDP
+or SRv6) is the longer-term alternative. The 6PE/6VPE option is a way to
+introduce IPv6 services without core changes.</p>
+<h3
+id="q27-how-does-multicast-work-in-an-l3vpn-mvpn-at-concept-level">Q27:
+How does multicast work in an L3VPN (mVPN) at concept level?</h3>
+<p><strong>Answer:</strong> Customers use multicast inside their VRF,
+and the provider must carry it across the core without the P routers
+holding per-customer state. Two generations exist.</p>
+<p><strong>Draft-Rosen (GRE-based) mVPN:</strong></p>
+<ul>
+<li>Each customer multicast VRF gets a <strong>default MDT</strong>
+(Multicast Distribution Tree), a provider multicast group joined by all
+PEs of that VPN, with customer traffic encapsulated in
+<strong>GRE</strong> inside provider multicast.</li>
+<li>A <strong>data MDT</strong> is created dynamically for
+high-bandwidth streams so only interested PEs receive them.</li>
+<li>Requires <strong>PIM</strong> in the provider core. Customer PIM
+adjacencies are formed over the MDT between PEs.</li>
+</ul>
+<p><strong>NG-MVPN (BGP-based, RFC 6513/6514):</strong></p>
+<ul>
+<li>Uses <strong>BGP MVPN address family</strong> for auto-discovery and
+signalling, with new route types (such as Intra-AS I-PMSI A-D, Source
+Active A-D, C-multicast routes).</li>
+<li>Core transport is a <strong>provider tunnel (P-tunnel)</strong>
+which can be <strong>mLDP</strong> point-to-multipoint LSPs,
+<strong>RSVP-TE P2MP</strong> LSPs, <strong>ingress replication</strong>
+(unicast copies per leaf) or PIM.</li>
+<li>Customer joins are carried as BGP C-multicast routes rather than PIM
+adjacencies over a tunnel.</li>
+</ul>
+<p><strong>Comparison:</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Draft-Rosen</th>
+<th>NG-MVPN</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Signalling</td>
+<td>PIM over MDT</td>
+<td>BGP</td>
+</tr>
+<tr class="even">
+<td>Core</td>
+<td>multicast IP + GRE</td>
+<td>MPLS P2MP LSPs or ingress replication</td>
+</tr>
+<tr class="odd">
+<td>Scale and TE</td>
+<td>limited</td>
+<td>better, TE-capable</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design considerations:</strong> choose ingress replication
+for few receivers, mLDP for many, and check platform support. Test RPF
+behaviour carefully because multicast failures are usually <strong>RPF
+failures</strong> at the PE.</p>
+<h3 id="q28-compare-l2vpn-technologies-vpws-vpls-and-evpn.">Q28: Compare
+L2VPN technologies: VPWS, VPLS and EVPN.</h3>
+<p><strong>Answer:</strong> L2VPN carries customer Ethernet frames
+across the provider network.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Technology</th>
+<th>Topology</th>
+<th>Control plane</th>
+<th>Key points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>VPWS</strong> (pseudowire, EoMPLS)</td>
+<td>Point-to-point</td>
+<td>Targeted <strong>LDP</strong> (or BGP) signals a pseudowire
+label</td>
+<td>Simple, port or VLAN based; no MAC learning in the provider</td>
+</tr>
+<tr class="even">
+<td><strong>VPLS</strong></td>
+<td>Multipoint</td>
+<td>Full mesh of pseudowires; LDP or BGP auto-discovery</td>
+<td>PEs act as a virtual switch: <strong>MAC learning</strong>, flooding
+of unknown/broadcast, <strong>split horizon</strong> to prevent
+loops</td>
+</tr>
+<tr class="odd">
+<td><strong>EVPN</strong></td>
+<td>Multipoint or P2P</td>
+<td><strong>BGP</strong> carries MAC/IP routes</td>
+<td>Learning in the control plane, <strong>all-active
+multihoming</strong>, <strong>ARP/ND suppression</strong>, better load
+balancing</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why EVPN replaces VPLS:</strong></p>
+<ul>
+<li>VPLS floods and learns in the data plane, and its multihoming is
+awkward and often active/standby.</li>
+<li>EVPN advertises MACs and IPs through BGP route types 1-5 (listed in
+Q31) instead of learning them by flooding.</li>
+<li>It supports MPLS or <strong>VXLAN</strong> data planes, so the same
+technology serves WAN and data centre.</li>
+</ul>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Pseudowire/VPLS is largely legacy; new designs favour EVPN-VPWS or
+EVPN.</li>
+<li>Loop prevention: in VPLS rely on split horizon; in EVPN use
+designated forwarder election.</li>
+<li>MTU: the pseudowire adds control word and labels; the core must
+carry the customer frame plus overhead.</li>
+<li>L2VPN extends failure domains, so use it only where Layer 2
+adjacency is truly required.</li>
+</ul>
+<h3 id="q29-how-are-vpws-pseudowires-signalled-and-encapsulated">Q29:
+How are VPWS pseudowires signalled and encapsulated?</h3>
+<p><strong>Answer:</strong> A <strong>pseudowire (PW)</strong> emulates
+a point-to-point circuit (Ethernet port, VLAN, and historically ATM or
+Frame Relay) across a packet network. Two PEs each attach to a local
+<strong>attachment circuit (AC)</strong> and bind it to a PW.</p>
+<p><strong>Signalling options:</strong></p>
+<ul>
+<li><strong>LDP (RFC 4447)</strong>: a <strong>targeted LDP</strong>
+session between PE loopbacks. The PE sends a Label Mapping with
+<strong>FEC 128</strong> (PW type plus <strong>PW ID</strong>, matched
+on both ends) or <strong>FEC 129</strong> (generalized ID using
+AGI/SAII/TAII, suited to auto-discovery). The label inside it is the
+<strong>PW (VC) label</strong>.</li>
+<li><strong>BGP signalling (Kompella)</strong> for VPLS and VPWS with
+auto-discovery, and <strong>EVPN-VPWS</strong> as the modern BGP
+option.</li>
+<li>Static PWs with manually assigned labels (rare).</li>
+</ul>
+<p><strong>Encapsulation:</strong></p>
+<ul>
+<li>Label stack: <strong>transport label</strong> (LDP/RSVP/SR) on top,
+<strong>PW label</strong> at the bottom with S=1.</li>
+<li>Optional <strong>control word</strong>, 4 bytes, for sequencing and
+to stop mis-hashing of Ethernet payloads as IP on P routers.</li>
+<li>Optional <strong>flow label</strong> beneath the PW label for
+ECMP.</li>
+<li>PW types: Ethernet (type 5, raw) or Ethernet VLAN (type 4, tagged),
+which must match on both ends.</li>
+<li>Interface MTU must be <strong>identical</strong> on both ACs,
+otherwise the PW stays down.</li>
+</ul>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>interface GigabitEthernet0/0/1
+ xconnect 10.0.0.2 100 encapsulation mpls</code></pre>
+<p>Here 10.0.0.2 is the remote PE loopback and 100 is the PW ID.</p>
+<p><strong>Common mistakes:</strong> mismatched PW ID, mismatched MTU,
+no LDP reachability to the remote loopback, and VLAN handling
+differences between the two ends.</p>
+<h3
+id="q30-how-does-vpls-work-full-mesh-split-horizon-mac-learning-and-h-vpls">Q30:
+How does VPLS work: full mesh, split horizon, MAC learning and
+H-VPLS?</h3>
+<p><strong>Answer:</strong> <strong>VPLS</strong> makes the provider
+network behave like a <strong>virtual Ethernet switch</strong> for a
+customer. Each PE has a <strong>virtual switching instance
+(VSI)</strong> with attachment circuits and <strong>pseudowires</strong>
+to every other PE in the same VPLS.</p>
+<p><strong>Full mesh:</strong> every PE connects to every other PE with
+a PW. Because no PE forwards between two PWs, there is <strong>no
+spanning tree needed in the core</strong>.</p>
+<p><strong>Split horizon:</strong> a frame received on one PW must never
+be forwarded onto another PW. This loop-prevention rule replaces STP
+across the mesh. Frames can go only from PW to attachment circuit, or
+from AC to PWs.</p>
+<p><strong>MAC learning:</strong> the PE learns source MACs <strong>in
+the data plane</strong>, per VSI, from the AC and from PWs. Unknown
+unicast, broadcast and multicast are <strong>flooded</strong> to all
+PWs. Entries age out. In a large VPLS this makes MAC table size and
+flood volume the key scaling limits.</p>
+<p><strong>H-VPLS (hierarchical VPLS):</strong></p>
+<ul>
+<li>A <strong>hub</strong> layer holds a full mesh among core PEs.</li>
+<li><strong>Spoke</strong> devices (U-PE or N-PE) connect to hubs via
+<strong>spoke PWs</strong> or QinQ links.</li>
+<li>Hub-to-spoke PWs are exempt from split horizon, so the hub forwards
+between spoke and mesh PWs.</li>
+<li>This reduces the number of PWs (n squared growth) and allows cheaper
+access devices.</li>
+</ul>
+<p><strong>Signalling:</strong> LDP (full-mesh configured manually) or
+<strong>BGP auto-discovery</strong>, where PEs find peers by BGP and
+signal labels, avoiding manual configuration of every PW.</p>
+<p><strong>Weaknesses:</strong> flooding, no all-active multihoming, MAC
+learning in the data plane, and redundant spoke designs which can create
+loops. These weaknesses are why <strong>EVPN</strong> is preferred for
+new designs.</p>
+<h3
+id="q31-what-are-the-evpn-route-types-and-how-does-the-mpls-data-plane-work-for-evpn-elan-and-evpn-vpws">Q31:
+What are the EVPN route types and how does the MPLS data plane work for
+EVPN-ELAN and EVPN-VPWS?</h3>
+<p><strong>Answer:</strong> <strong>EVPN</strong> moves MAC learning
+into the <strong>BGP control plane</strong> using the L2VPN EVPN address
+family (AFI 25, SAFI 70).</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>1</strong></td>
+<td><strong>Ethernet Auto-Discovery</strong></td>
+<td>Per-ES: mass withdraw on link failure and the ESI label. Per-EVI:
+aliasing and backup path info. Also carries the EVPN-VPWS service
+ID.</td>
+</tr>
+<tr class="even">
+<td><strong>2</strong></td>
+<td><strong>MAC/IP Advertisement</strong></td>
+<td>Advertises a MAC (and optionally its IP) plus the label.</td>
+</tr>
+<tr class="odd">
+<td><strong>3</strong></td>
+<td><strong>Inclusive Multicast Ethernet Tag</strong></td>
+<td>Builds the flood list for BUM traffic per EVI.</td>
+</tr>
+<tr class="even">
+<td><strong>4</strong></td>
+<td><strong>Ethernet Segment</strong></td>
+<td>Discovers PEs on the same segment and drives <strong>DF
+election</strong>.</td>
+</tr>
+<tr class="odd">
+<td><strong>5</strong></td>
+<td><strong>IP Prefix</strong></td>
+<td>Advertises IP prefixes for inter-subnet routing (L3
+integration).</td>
+</tr>
+</tbody>
+</table>
+<p><strong>EVPN-ELAN over MPLS</strong> (multipoint service, RFC
+7432):</p>
+<ul>
+<li>A <strong>service label</strong> is advertised in Type 2 routes (per
+MAC, per EVI or per-EVI-per-VLAN) and the ingress PE pushes it under the
+transport label.</li>
+<li>BUM frames go via ingress replication to the PEs in the Type 3 flood
+list (or P2MP trees), with a special <strong>ESI label</strong> for
+<strong>split-horizon</strong> towards multihomed sites.</li>
+<li>The ingress PE learns <strong>remote MACs from BGP</strong>, so
+unknown unicast flooding is reduced.</li>
+</ul>
+<p><strong>EVPN-VPWS</strong> (RFC 8214):</p>
+<ul>
+<li>Point-to-point service without MAC learning. Each end advertises a
+<strong>Type 1 per-EVI route</strong> carrying its own local
+<strong>service ID</strong> (in the Ethernet Tag ID field) and a label;
+the remote service ID is configured and matched against the received
+route. No Type 2 routes are needed.</li>
+<li>Supports all-active multihoming and fast mass withdraw.</li>
+</ul>
+<p><strong>Key point:</strong> the control plane is BGP, so existing
+MPLS transport (LDP, RSVP-TE or SR) is reused. The same route types are
+also used with VXLAN data plane.</p>
+<h3
+id="q32-explain-evpn-multihoming-esi-all-active-versus-single-active-and-df-election.">Q32:
+Explain EVPN multihoming: ESI, all-active versus single-active, and DF
+election.</h3>
+<p><strong>Answer:</strong> EVPN multihoming lets a CE or server attach
+to several PEs. The shared link set is an <strong>Ethernet Segment
+(ES)</strong> identified by a 10-byte <strong>Ethernet Segment
+Identifier (ESI)</strong>, configured identically (or derived from LACP
+system ID) on all PEs attached to it.</p>
+<p><strong>Redundancy modes:</strong></p>
+<ul>
+<li><strong>All-active</strong>: all PEs forward traffic for the
+segment. The CE sees a normal LAG (LACP) over multiple links. Provides
+per-flow load balancing and uses all bandwidth. Needs
+<strong>aliasing</strong>: remote PEs learn from <strong>Type 1
+per-EVI</strong> routes that a MAC is reachable behind all PEs of the
+ES, even if the MAC was only learned from one.</li>
+<li><strong>Single-active</strong>: only one PE forwards for a given
+VLAN or EVI; the others block. Used when the CE cannot form a LAG.
+Simpler but wastes bandwidth.</li>
+</ul>
+<p><strong>Supporting mechanisms:</strong></p>
+<ul>
+<li><strong>Type 4 routes</strong> let PEs on the same ES discover each
+other, and elect a <strong>Designated Forwarder (DF)</strong> per VLAN.
+Default is modulo-based on the VLAN and the ordered PE list;
+preference-based and HRW algorithms also exist.</li>
+<li>DF forwards <strong>BUM traffic</strong> towards the CE. Non-DF PEs
+drop BUM for that ES.</li>
+<li><strong>Split horizon</strong>: with MPLS, an <strong>ESI
+label</strong> identifies BUM traffic that originated from the same
+segment so the receiving PE does not send it back.</li>
+<li><strong>Mass withdraw</strong>: on link failure the PE withdraws a
+single <strong>Type 1 per-ES</strong> route and all remote PEs
+invalidate many MAC entries at once, instead of withdrawing each
+MAC.</li>
+</ul>
+<p><strong>Benefit over VPLS:</strong> true active-active multihoming
+with fast convergence and no STP in the core.</p>
+<h3
+id="q33-explain-mpls-traffic-engineering-with-rsvp-te-and-fast-reroute-at-a-concept-level.">Q33:
+Explain MPLS Traffic Engineering with RSVP-TE and Fast Reroute at a
+concept level.</h3>
+<p><strong>Answer:</strong> The IGP always sends traffic over the
+shortest path, leaving some links hot and others idle.
+<strong>MPLS-TE</strong> builds <strong>explicit, unidirectional LSPs
+(TE tunnels)</strong> that can follow any path subject to constraints
+(bandwidth, affinity/colour, SRLG, hop limits).</p>
+<p><strong>Mechanics:</strong></p>
+<ol type="1">
+<li>IGP extensions (OSPF opaque LSAs, IS-IS TLVs) flood link attributes:
+<strong>available bandwidth, TE metric, affinity</strong>.</li>
+<li>The head-end runs <strong>CSPF</strong> (constrained shortest path
+first) on this TE database.</li>
+<li><strong>RSVP-TE</strong> signals the LSP: PATH messages carry an
+<strong>explicit route object</strong>, RESV messages return labels and
+reserve bandwidth.</li>
+<li>Traffic is steered into the tunnel with <strong>autoroute
+announce</strong>, static routes or policy-based routing.</li>
+</ol>
+<p>A full IOS-XE tunnel configuration and the message-level detail are
+in Q35.</p>
+<p><strong>Fast Reroute (FRR):</strong> a backup tunnel is
+<strong>pre-signalled</strong> around a protected link or node so the
+router next to the failure repairs locally within tens of milliseconds
+(see Q36 for link versus node protection and facility versus
+one-to-one).</p>
+<p><strong>Trade-offs:</strong> RSVP-TE keeps per-LSP state on every hop
+and needs full-mesh tunnel management. This is a key reason operators
+migrate to <strong>Segment Routing</strong>, which keeps state only at
+the head-end.</p>
+<h3
+id="q34-explain-segment-routing-with-mpls-srgb-prefix-sids-adjacency-sids-and-ti-lfa.">Q34:
+Explain Segment Routing with MPLS: SRGB, prefix SIDs, adjacency SIDs and
+TI-LFA.</h3>
+<p><strong>Answer:</strong> <strong>Segment Routing (SR)</strong> uses
+<strong>source routing</strong>: the head-end encodes the path as an
+ordered list of <strong>segments</strong> (labels in SR-MPLS), and the
+network executes it. The IGP (IS-IS or OSPF) advertises SIDs, so
+<strong>LDP and RSVP-TE are not required</strong>.</p>
+<p><strong>Key concepts:</strong></p>
+<ul>
+<li><strong>Prefix SID</strong>: a <strong>global</strong> identifier
+for a prefix, often a node loopback (node SID). It is advertised as an
+<strong>index</strong>.</li>
+<li><strong>SRGB (Segment Routing Global Block)</strong>: the label
+range reserved for prefix SIDs. A common default on Cisco platforms is
+<strong>16000-23999</strong>. Label = SRGB base + index. With a
+consistent SRGB, the same label means the same prefix everywhere; with
+different SRGBs each router computes the label from the <strong>next
+hop's</strong> base.</li>
+<li><strong>Adjacency SID</strong>: a <strong>local</strong> label for a
+specific link, allocated outside the SRGB. It forces traffic over that
+exact link.</li>
+<li><strong>SR policy / SR-TE</strong>: a candidate path expressed as a
+SID list, no per-hop signalling.</li>
+</ul>
+<p><strong>TI-LFA (Topology-Independent Loop-Free Alternate):</strong>
+pre-computes a repair path on the <strong>post-convergence</strong>
+topology and encodes it as a short SID list that may use node and
+adjacency SIDs. It provides <strong>near-100% coverage</strong> for
+link, node and SRLG failures with sub-50 ms repair and no RSVP.</p>
+<p><strong>Cisco IOS-XR configuration:</strong></p>
+<pre><code>router isis CORE
+ address-family ipv4 unicast
+  metric-style wide
+  segment-routing mpls
+ interface Loopback0
+  address-family ipv4 unicast
+   prefix-sid index 11</code></pre>
+<p><strong>Why it matters:</strong> SR removes label-distribution
+protocols and per-flow state, simplifies TE and enables
+<strong>SRv6</strong> (IPv6 segments) as an alternative data plane.</p>
+<h3
+id="q35-how-is-an-rsvp-te-lsp-set-up-path-and-resv-messages-ero-cspf-igp-extensions">Q35:
+How is an RSVP-TE LSP set up (PATH and RESV messages, ERO, CSPF, IGP
+extensions)?</h3>
+<p><strong>Answer:</strong> The headend computes a path, then signals it
+hop by hop.</p>
+<ol type="1">
+<li><strong>IGP extensions</strong> flood TE data: OSPF uses
+<strong>opaque LSAs (type 10)</strong>, IS-IS uses extended IS
+reachability TLV with sub-TLVs. They carry <strong>maximum and
+unreserved bandwidth</strong> per priority, <strong>administrative
+groups</strong> (affinity or colours) and the <strong>TE
+metric</strong>. Every node builds a <strong>Traffic Engineering
+Database (TED)</strong>.</li>
+<li><strong>CSPF</strong> (Constrained SPF) prunes links that do not
+meet constraints (bandwidth, affinities, excluded nodes) and runs SPF on
+what is left. The result is an <strong>explicit route</strong>, or the
+router simply uses the IGP path if no constraint is set.</li>
+<li>The headend sends a <strong>PATH</strong> message downstream
+containing the <strong>SESSION</strong>,
+<strong>SENDER_TEMPLATE</strong>, <strong>SENDER_TSPEC</strong>,
+<strong>LABEL_REQUEST</strong>, <strong>SESSION_ATTRIBUTE</strong>
+(setup/hold priorities, FRR flags) and the <strong>ERO</strong>
+(explicit route object).</li>
+<li>The tail end answers with a <strong>RESV</strong> message that
+travels upstream along the reverse path. Each node reserves bandwidth
+and allocates a <strong>label</strong> (downstream on demand), placed in
+the <strong>LABEL</strong> object. The <strong>RRO</strong> records the
+path.</li>
+<li>The headend installs the label and steers traffic into the tunnel
+(autoroute, static route or policy).</li>
+</ol>
+<p>Other messages: <strong>PathErr</strong>, <strong>ResvErr</strong>,
+<strong>PathTear</strong>, <strong>ResvTear</strong>. State is soft and
+refreshed periodically.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>mpls traffic-eng tunnels
+ip explicit-path name VIA-P2 enable
+ next-address 10.1.2.2
+!
+interface Tunnel1
+ ip unnumbered Loopback0
+ tunnel mode mpls traffic-eng
+ tunnel destination 10.0.0.9
+ tunnel mpls traffic-eng path-option 10 explicit name VIA-P2
+ tunnel mpls traffic-eng path-option 20 dynamic</code></pre>
+<p>The OSPF or IS-IS process also needs TE enabled, and each core
+interface needs <code>mpls traffic-eng tunnels</code> and
+<code>ip rsvp bandwidth</code>.</p>
+<p><strong>Common mistake:</strong> forgetting IGP TE extensions, so
+CSPF finds no path.</p>
+<h3
+id="q36-compare-mpls-frr-link-versus-node-protection-and-facility-versus-one-to-one-backup.">Q36:
+Compare MPLS FRR link versus node protection and facility versus
+one-to-one backup.</h3>
+<p><strong>Answer:</strong> <strong>Fast Reroute (FRR)</strong> repairs
+a TE LSP locally at the <strong>Point of Local Repair (PLR)</strong>,
+typically in tens of milliseconds, before the headend reroutes. The
+repaired traffic rejoins the original LSP at the <strong>Merge Point
+(MP)</strong>.</p>
+<p><strong>What is protected:</strong></p>
+<ul>
+<li><strong>Link protection</strong>: the backup (next-hop, NHOP) avoids
+the protected link and merges at the <strong>next hop</strong>. Protects
+against link failure only.</li>
+<li><strong>Node protection</strong>: the backup (next-next-hop, NNHOP)
+bypasses the next hop router and merges at the router after it. Protects
+against link and node failure, but needs more topology.</li>
+</ul>
+<p><strong>How backups are built:</strong></p>
+<ul>
+<li><strong>Facility backup</strong>: one <strong>bypass tunnel</strong>
+protects <strong>many LSPs</strong> crossing the same link or node. On
+failure the PLR pushes the bypass label on top of the label the MP
+expects, so the stack grows by one. State scales well. This is the
+common method and the one Cisco IOS supports.</li>
+<li><strong>One-to-one backup (detour)</strong>: a separate
+<strong>detour LSP</strong> is signalled per protected LSP, with label
+swap and no extra stack. More state, but each detour can be optimised.
+Junos supports both methods (one-to-one detour is its default).</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Facility</th>
+<th>One-to-one</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Backup count</td>
+<td>one per link/node</td>
+<td>one per LSP</td>
+</tr>
+<tr class="even">
+<td>Label stack</td>
+<td>extra label</td>
+<td>no extra label</td>
+</tr>
+<tr class="odd">
+<td>Scale</td>
+<td>better</td>
+<td>worse</td>
+</tr>
+</tbody>
+</table>
+<p>After the switch, the PLR sends a <strong>PathErr</strong> to the
+headend, which then signals a new optimised primary. Failure detection
+relies on interface loss-of-signal, <strong>BFD</strong> or RSVP Hellos;
+slow detection ruins the fast repair.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>interface Tunnel1
+ tunnel mpls traffic-eng fast-reroute
+!
+interface GigabitEthernet0/0/1
+ mpls traffic-eng backup-path Tunnel100</code></pre>
+<p><strong>Common mistake:</strong> no bandwidth or path diversity
+planning, so the backup shares the same failure risk.</p>
+<h3
+id="q37-how-do-sr-mpls-and-ldp-differ-and-how-does-migration-or-interworking-work-with-the-mapping-server">Q37:
+How do SR-MPLS and LDP differ, and how does migration or interworking
+work with the mapping server?</h3>
+<p><strong>Answer:</strong> <strong>LDP</strong> is a separate protocol
+with a TCP session per neighbour that allocates a label per FEC.
+<strong>SR-MPLS</strong> uses <strong>IS-IS or OSPF extensions</strong>
+to flood <strong>prefix SIDs</strong> and <strong>adjacency
+SIDs</strong> from which labels are derived (SRGB base plus index).
+There is no extra session, labels are consistent network-wide, and state
+is simpler. Also SR removes <strong>LDP-IGP sync</strong> problems
+because the IGP carries the labels.</p>
+<p><strong>Migration strategy (typical):</strong></p>
+<ol type="1">
+<li>Enable SR in the IGP with a consistent <strong>SRGB</strong> on all
+nodes and assign unique prefix-SID indexes to loopbacks.</li>
+<li>Run <strong>SR and LDP together</strong>. Where both labels exist,
+configure SR to be <strong>preferred</strong>, so SR traffic starts
+using SR labels while LDP remains as fallback.</li>
+<li>Verify, then remove LDP from links once all routers (including PEs
+and RRs) are SR-capable.</li>
+</ol>
+<p><strong>Interworking with LDP-only nodes:</strong> an LDP-only router
+cannot advertise SIDs. The <strong>SR mapping server (SRMS)</strong>
+advertises prefix-to-SID mappings <strong>on behalf of</strong> such
+prefixes, using extended prefix-range advertisements in the IGP.
+SR-capable routers then build SR labels toward LDP-only destinations,
+and at the boundary the <strong>SR/LDP interworking node</strong> swaps
+between SR label and LDP label. Mapping server and client roles are
+separate: the server advertises, every SR node consumes.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Mapping server must be redundant and its mappings must not conflict
+with real SIDs.</li>
+<li>SRGB mismatches between vendors are the classic cause of broken
+labels.</li>
+<li>SR needs no tunnels for plain shortest paths, but <strong>TE
+use</strong> (SR-TE) needs a policy.</li>
+</ul>
+<p><strong>Common mistake:</strong> decommissioning LDP before checking
+services that rely on targeted LDP (such as LDP-signalled
+pseudowires).</p>
+<h3
+id="q38-explain-sr-te-policies-color-endpoint-candidate-paths-binding-sid-and-how-sr-te-compares-with-rsvp-te.">Q38:
+Explain SR-TE policies: color, endpoint, candidate paths, binding SID,
+and how SR-TE compares with RSVP-TE.</h3>
+<p><strong>Answer:</strong> An <strong>SR-TE policy</strong> is
+identified by the triple <strong>headend, color, endpoint</strong>. It
+holds one or more <strong>candidate paths</strong>, each with a
+<strong>preference</strong>; the <strong>highest valid
+preference</strong> is active. A candidate path can be:</p>
+<ul>
+<li><strong>Explicit</strong>: a configured <strong>segment
+list</strong> (SIDs).</li>
+<li><strong>Dynamic</strong>: the headend (or a <strong>PCE</strong> via
+PCEP and BGP-LS topology) computes a path to optimise a metric (IGP, TE
+or delay) with constraints such as <strong>affinity</strong> and
+disjointness. The result is compressed into a segment list.</li>
+</ul>
+<p>Multiple segment lists in one candidate path can be given
+<strong>weights</strong> for load balancing.</p>
+<p><strong>Steering:</strong> a BGP route carrying a <strong>color
+extended community</strong> whose next hop matches the policy endpoint
+is steered into the policy automatically (<strong>automated
+steering</strong>). With <strong>on-demand next hop (ODN)</strong> the
+headend creates the policy when a colored route arrives. A
+<strong>Binding SID (BSID)</strong> is a local label that maps to the
+policy, so upstream nodes or other policies can steer into it with one
+label, which is useful for stitching and hiding stack depth.</p>
+<p><strong>SR-TE versus RSVP-TE:</strong></p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>SR-TE</th>
+<th>RSVP-TE</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>State</td>
+<td>only at headend (stack in packet)</td>
+<td>per-LSP state on every hop</td>
+</tr>
+<tr class="even">
+<td>Signalling</td>
+<td>none (IGP/BGP-LS plus PCEP)</td>
+<td>PATH/RESV</td>
+</tr>
+<tr class="odd">
+<td>ECMP</td>
+<td>native</td>
+<td>awkward</td>
+</tr>
+<tr class="even">
+<td>Bandwidth reservation</td>
+<td>usually via controller</td>
+<td>built in</td>
+</tr>
+<tr class="odd">
+<td>Label stack</td>
+<td>can be deep</td>
+<td>one label</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Common mistake:</strong> assuming SR-TE guarantees bandwidth.
+Without a controller or admission control, it only steers.</p>
+<h3
+id="q39-explain-ti-lfa-in-detail-how-the-repair-path-is-computed-and-what-the-repair-label-stack-looks-like.">Q39:
+Explain TI-LFA in detail: how the repair path is computed and what the
+repair label stack looks like.</h3>
+<p><strong>Answer:</strong> <strong>Topology-Independent Loop-Free
+Alternate (TI-LFA)</strong> gives each protected prefix a precomputed
+backup that follows the <strong>post-convergence path</strong>, the path
+the IGP will use after the failure. It works in any topology, unlike
+classic LFA, and gives around 50 ms repair when detection is fast.</p>
+<p><strong>Computation for protecting a link (or node or SRLG) at the
+PLR:</strong></p>
+<ol type="1">
+<li>Remove the failed element from the topology and run SPF to learn the
+<strong>post-convergence</strong> shortest path to the destination.</li>
+<li>Compute the <strong>P-space</strong>: nodes reachable from the PLR
+without crossing the failure. Compute the <strong>Q-space</strong>:
+nodes that can reach the destination without crossing the failure.</li>
+<li>If a node in the P-space and Q-space intersection (a <strong>PQ
+node</strong>) lies on the post-convergence path, the repair is a stack
+with that node's <strong>prefix SID</strong>.</li>
+<li>Otherwise it uses additional <strong>adjacency SIDs</strong> to
+bridge between P and Q nodes (a <strong>repair list</strong> of one or
+two segments, occasionally more).</li>
+</ol>
+<p><strong>Forwarding:</strong> the PLR pushes the repair stack on top
+of the existing label (for example, prefix SID of the destination) and
+sends it. Because the stack encodes the route, <strong>no extra
+state</strong> is needed on intermediate routers, and no tunnels have to
+be signalled.</p>
+<p><strong>Additional points:</strong></p>
+<ul>
+<li>Modes: <strong>link protection</strong>, <strong>node
+protection</strong>, and <strong>SRLG protection</strong>.</li>
+<li>It provides <strong>microloop avoidance</strong> when combined with
+delayed convergence behaviour.</li>
+<li>It requires full SR deployment on the relevant path; mapping server
+prefixes may be less protected.</li>
+</ul>
+<p><strong>Cisco IOS-XR configuration (IS-IS):</strong></p>
+<pre><code>router isis 1
+ interface GigabitEthernet0/0/0/0
+  address-family ipv4 unicast
+   fast-reroute per-prefix
+   fast-reroute per-prefix ti-lfa</code></pre>
+<p><strong>Common mistake:</strong> assuming 50 ms without BFD or fast
+interface detection.</p>
+<h3
+id="q40-what-are-flex-algo-and-seamless-mpls-bgp-lu-and-where-do-they-fit-in-large-or-data-centre-networks">Q40:
+What are flex-algo and seamless MPLS (BGP-LU), and where do they fit in
+large or data-centre networks?</h3>
+<p><strong>Answer:</strong> <strong>Flexible Algorithm
+(flex-algo)</strong> lets operators define <strong>multiple SPF
+computations</strong> in one IGP. Algorithms <strong>128 to 255</strong>
+are user-defined through a <strong>Flex-Algorithm Definition
+(FAD)</strong>, flooded in the IGP, that states:</p>
+<ul>
+<li>the <strong>metric type</strong> (IGP metric, TE metric or minimum
+delay),</li>
+<li><strong>include and exclude affinity</strong> constraints, and
+optionally SRLG exclusion.</li>
+</ul>
+<p>Participating nodes allocate an extra <strong>prefix SID</strong> per
+algorithm. A packet sent to that SID follows the constrained shortest
+path, for example a low-latency plane or a plane that avoids a certain
+link colour. This yields <strong>TE-like behaviour without per-flow
+policies</strong>, and scales well. Mixed networks keep ordinary
+algorithm 0 for non-participating nodes.</p>
+<p><strong>Seamless MPLS</strong> extends one end-to-end LSP across a
+large, multi-domain network (access, aggregation, core) without
+redistributing everything into one IGP. <strong>BGP Labeled Unicast
+(BGP-LU, AFI 1 SAFI 4)</strong> carries loopbacks and labels between
+domains. ABRs set <strong>next-hop-self</strong> and swap labels,
+forming a hierarchical LSP. Each domain runs its own IGP and LDP or SR,
+keeping IGP sizes small, while services (L3VPN, L2VPN) are signalled end
+to end between distant PEs.</p>
+<p><strong>Data-centre fit:</strong></p>
+<ul>
+<li>Large DC fabrics may use <strong>eBGP with BGP-LU or BGP
+prefix-SID</strong> (RFC 8669) to distribute loopbacks and labels
+without an IGP.</li>
+<li>SR in the DC can steer traffic through specific spines or services
+using SID lists.</li>
+</ul>
+<p><strong>Design considerations:</strong> more domains mean more
+border-node state and more places for label problems; keep loopback
+addressing consistent and use summarisation carefully, because BGP-LU
+requires the exact /32.</p>
+<h3
+id="q41-show-a-basic-l3vpn-pe-configuration-on-cisco-ios-xe-and-explain-each-part.">Q41:
+Show a basic L3VPN PE configuration on Cisco IOS-XE and explain each
+part.</h3>
+<p><strong>Answer:</strong> A PE needs five things: a <strong>label
+transport</strong> (IGP plus LDP), a <strong>VRF</strong>, a
+customer-facing interface in that VRF, a <strong>PE-CE routing</strong>
+configuration, and <strong>VPNv4 iBGP</strong> to the other PEs or route
+reflectors.</p>
+<p><strong>Cisco IOS-XE configuration:</strong></p>
+<pre><code>mpls ldp router-id Loopback0 force
+!
+vrf definition CUST-A
+ rd 65000:100
+ address-family ipv4
+  route-target export 65000:100
+  route-target import 65000:100
+ exit-address-family
+!
+interface GigabitEthernet0/0/1
+ vrf forwarding CUST-A
+ ip address 192.168.10.1 255.255.255.252
+!
+interface GigabitEthernet0/0/0
+ ip address 10.1.1.1 255.255.255.252
+ mpls ip
+!
+router bgp 65000
+ neighbor 10.0.0.100 remote-as 65000
+ neighbor 10.0.0.100 update-source Loopback0
+ address-family vpnv4
+  neighbor 10.0.0.100 activate
+  neighbor 10.0.0.100 send-community extended
+ exit-address-family
+ address-family ipv4 vrf CUST-A
+  neighbor 192.168.10.2 remote-as 65100
+  neighbor 192.168.10.2 activate
+ exit-address-family</code></pre>
+<p><strong>Explanation:</strong></p>
+<ul>
+<li><strong>vrf definition</strong> creates the table, the
+<strong>rd</strong> makes routes unique, and the
+<strong>route-target</strong> lines control which routes are exported
+and imported.</li>
+<li><strong>vrf forwarding</strong> puts the interface into the VRF.
+Applying it <strong>removes any existing IP address</strong>, so reapply
+the address afterwards.</li>
+<li><strong>mpls ip</strong> enables LDP on the core link.</li>
+<li>The <strong>vpnv4</strong> address family must
+<strong>activate</strong> the neighbour and send <strong>extended
+communities</strong>, which carry RTs; without that, no VPN routes
+import anywhere.</li>
+<li>The <strong>address-family ipv4 vrf</strong> block holds the PE-CE
+eBGP session in the VRF context.</li>
+</ul>
+<p><strong>Common mistakes:</strong> missing
+<code>send-community extended</code>, loopback not in the IGP or not
+labelled, using <code>ip vrf</code> and <code>vrf definition</code>
+styles together, and forgetting that the CE session needs the VRF
+address family, not the global one.</p>
+<h3 id="q42-show-the-same-basic-l3vpn-pe-configuration-on-junos.">Q42:
+Show the same basic L3VPN PE configuration on Junos.</h3>
+<p><strong>Answer:</strong> On Junos a VRF is a <strong>routing instance
+of type vrf</strong>. The RD and RT policy live inside the instance, and
+the PE-CE protocol is configured under the instance.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.1/30
+set interfaces ge-0/0/0 unit 0 family mpls
+set interfaces ge-0/0/1 unit 0 family inet address 192.168.10.1/30
+set interfaces lo0 unit 0 family inet address 10.0.0.1/32
+set routing-options router-id 10.0.0.1
+set routing-options autonomous-system 65000
+set protocols mpls interface ge-0/0/0.0
+set protocols ldp interface ge-0/0/0.0
+set protocols ldp interface lo0.0
+set protocols bgp group IBGP type internal
+set protocols bgp group IBGP local-address 10.0.0.1
+set protocols bgp group IBGP family inet-vpn unicast
+set protocols bgp group IBGP neighbor 10.0.0.100
+set routing-instances CUST-A instance-type vrf
+set routing-instances CUST-A interface ge-0/0/1.0
+set routing-instances CUST-A route-distinguisher 65000:100
+set routing-instances CUST-A vrf-target target:65000:100
+set routing-instances CUST-A vrf-table-label
+set routing-instances CUST-A protocols bgp group CE type external
+set routing-instances CUST-A protocols bgp group CE peer-as 65100
+set routing-instances CUST-A protocols bgp group CE neighbor 192.168.10.2</code></pre>
+<p>(An IGP such as OSPF or IS-IS covering ge-0/0/0.0 and lo0.0 is also
+required.)</p>
+<p><strong>Explanation:</strong></p>
+<ul>
+<li><strong>vrf-target target:65000:100</strong> is shorthand that
+applies the same RT for both import and export. For hub-and-spoke or
+finer control use <strong>vrf-import</strong> and
+<strong>vrf-export</strong> policies instead.</li>
+<li><strong>family inet-vpn unicast</strong> is the VPNv4 address
+family.</li>
+<li><strong>vrf-table-label</strong> allocates one label per VRF, so the
+egress PE does an IP lookup in the VRF. Without it, the PE allocates a
+label per CE next hop (per interface) and forwards straight to that next
+hop without a VRF IP lookup.</li>
+<li>Junos resolves VPN BGP next hops using the <strong>inet.3</strong>
+table, which LDP populates; if the loopback is missing there, VPN routes
+become unusable (hidden).</li>
+<li>The CE BGP session uses the instance's own routing tables, named
+<strong>CUST-A.inet.0</strong>.</li>
+</ul>
+<p><strong>Common mistakes:</strong> not enabling family mpls on the
+core interface, not including the loopback in LDP, and mismatched RT
+communities.</p>
+<h3
+id="q43-show-the-same-basic-l3vpn-pe-configuration-on-cisco-ios-xr-including-the-route-policy-requirement-for-ebgp.">Q43:
+Show the same basic L3VPN PE configuration on Cisco IOS-XR, including
+the route-policy requirement for eBGP.</h3>
+<p><strong>Answer:</strong> IOS-XR separates VRF definition (import and
+export RTs) from the BGP part (the <strong>RD</strong> is configured
+under the BGP VRF). A key difference: an <strong>eBGP neighbour in
+IOS-XR does not exchange routes unless a route-policy is
+attached</strong> in the inbound and outbound direction. This is the
+so-called default-deny for eBGP.</p>
+<p><strong>Cisco IOS-XR configuration:</strong></p>
+<pre><code>mpls ldp
+ router-id 10.0.0.1
+ interface GigabitEthernet0/0/0/0
+!
+vrf CUST-A
+ address-family ipv4 unicast
+  import route-target
+   65000:100
+  !
+  export route-target
+   65000:100
+  !
+ !
+!
+interface GigabitEthernet0/0/0/1
+ vrf CUST-A
+ ipv4 address 192.168.10.1 255.255.255.252
+!
+route-policy PASS
+  pass
+end-policy
+!
+router bgp 65000
+ address-family vpnv4 unicast
+ !
+ neighbor 10.0.0.100
+  remote-as 65000
+  update-source Loopback0
+  address-family vpnv4 unicast
+  !
+ !
+ vrf CUST-A
+  rd 65000:100
+  address-family ipv4 unicast
+  !
+  neighbor 192.168.10.2
+   remote-as 65100
+   address-family ipv4 unicast
+    route-policy PASS in
+    route-policy PASS out
+   !
+  !
+ !</code></pre>
+<p><strong>Explanation:</strong></p>
+<ul>
+<li><strong>vrf</strong> creates the instance and its
+<strong>import/export route-targets</strong>; extended communities are
+sent for VPNv4 neighbours by default.</li>
+<li>The <strong>rd</strong> sits under <strong>router bgp /
+vrf</strong>.</li>
+<li><strong>route-policy PASS</strong> is applied in both directions on
+the CE session. Without it the session can reach Established but no
+prefixes are accepted or advertised.</li>
+<li>An iBGP session between PEs does not need the policy.</li>
+<li>IOS-XR uses a <strong>commit</strong> model: configuration only
+takes effect after <code>commit</code>.</li>
+</ul>
+<p><strong>Common mistakes:</strong> forgetting the route-policy (the
+most frequent XR trap), not committing, and putting the RD in the VRF
+definition where it is not accepted.</p>
+<h3
+id="q44-compare-the-l3vpn-verification-show-commands-on-cisco-ios-xe-ios-xr-and-junos.">Q44:
+Compare the L3VPN verification show commands on Cisco IOS-XE, IOS-XR and
+Junos.</h3>
+<p><strong>Answer:</strong> Verify in layers: <strong>interfaces and
+LDP</strong>, <strong>label tables</strong>, <strong>BGP VPN control
+plane</strong>, <strong>VRF routing</strong>, then
+<strong>forwarding</strong>. The table gives the usual commands, using
+<code>CUST-A</code> as the VRF.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Check</th>
+<th>IOS-XE</th>
+<th>IOS-XR</th>
+<th>Junos</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MPLS interfaces</td>
+<td><code>show mpls interfaces</code></td>
+<td><code>show mpls interfaces</code></td>
+<td><code>show mpls interface</code></td>
+</tr>
+<tr class="even">
+<td>LDP neighbours</td>
+<td><code>show mpls ldp neighbor</code></td>
+<td><code>show mpls ldp neighbor</code></td>
+<td><code>show ldp neighbor</code></td>
+</tr>
+<tr class="odd">
+<td>LDP bindings</td>
+<td><code>show mpls ldp bindings</code></td>
+<td><code>show mpls ldp bindings</code></td>
+<td><code>show ldp database</code></td>
+</tr>
+<tr class="even">
+<td>Label forwarding</td>
+<td><code>show mpls forwarding-table</code></td>
+<td><code>show mpls forwarding</code></td>
+<td><code>show route table mpls.0</code></td>
+</tr>
+<tr class="odd">
+<td>Transport next hops</td>
+<td><code>show ip cef 10.0.0.5</code></td>
+<td><code>show cef 10.0.0.5</code></td>
+<td><code>show route table inet.3</code></td>
+</tr>
+<tr class="even">
+<td>VRF list and interfaces</td>
+<td><code>show vrf</code></td>
+<td><code>show vrf CUST-A</code></td>
+<td><code>show route instance CUST-A</code></td>
+</tr>
+<tr class="odd">
+<td>VPNv4 BGP sessions</td>
+<td><code>show bgp vpnv4 unicast all summary</code></td>
+<td><code>show bgp vpnv4 unicast summary</code></td>
+<td><code>show bgp summary</code></td>
+</tr>
+<tr class="even">
+<td>VPN routes (BGP)</td>
+<td><code>show bgp vpnv4 unicast all</code></td>
+<td><code>show bgp vpnv4 unicast</code></td>
+<td><code>show route table bgp.l3vpn.0</code></td>
+</tr>
+<tr class="odd">
+<td>VRF routing table</td>
+<td><code>show ip route vrf CUST-A</code></td>
+<td><code>show route vrf CUST-A</code></td>
+<td><code>show route table CUST-A.inet.0</code></td>
+</tr>
+<tr class="even">
+<td>VRF forwarding entry</td>
+<td><code>show ip cef vrf CUST-A 10.2.2.0</code></td>
+<td><code>show cef vrf CUST-A 10.2.2.0</code></td>
+<td><code>show route forwarding-table table CUST-A</code></td>
+</tr>
+<tr class="odd">
+<td>VRF ping</td>
+<td><code>ping vrf CUST-A 10.2.2.1</code></td>
+<td><code>ping vrf CUST-A 10.2.2.1</code></td>
+<td><code>ping 10.2.2.1 routing-instance CUST-A</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Typical order of use:</strong></p>
+<ol type="1">
+<li>Is the <strong>LDP neighbour</strong> up and does the PE loopback
+have a <strong>label</strong>?</li>
+<li>Does the <strong>VPNv4 table</strong> contain the remote prefix,
+with the right RT and a <strong>VPN label</strong>?</li>
+<li>Is the route <strong>installed in the VRF</strong> and in the VRF
+forwarding table with a <strong>two-label</strong> stack?</li>
+<li>Does a <strong>VRF-sourced ping</strong> to the remote CE
+succeed?</li>
+</ol>
+<p><strong>Note:</strong> syntax can vary between software releases, so
+use <code>?</code> completion on the platform when a command is not
+accepted.</p>
+<h3
+id="q45-how-do-you-troubleshoot-ldp-and-the-label-switched-path">Q45:
+How do you troubleshoot LDP and the label-switched path?</h3>
+<p><strong>Answer:</strong> Troubleshoot bottom-up: IGP, then LDP, then
+labels, then the LSP end-to-end.</p>
+<p><strong>Troubleshooting steps (Cisco IOS-XE):</strong></p>
+<ol type="1">
+<li><strong>IGP reachability</strong>: confirm the remote PE loopback is
+a /32 in the RIB: <code>show ip route 10.0.0.5</code>.</li>
+<li><strong>MPLS enabled on interfaces</strong>:
+<code>show mpls interfaces</code>.</li>
+<li><strong>LDP discovery and session</strong>:
+<code>show mpls ldp discovery</code> and
+<code>show mpls ldp neighbor</code>. A healthy neighbour shows state
+<strong>Oper</strong>. If only hellos appear, TCP 646 to the transport
+address is failing.</li>
+<li><strong>Bindings</strong>:
+<code>show mpls ldp bindings 10.0.0.5 32</code>.</li>
+<li><strong>Forwarding</strong>:
+<code>show mpls forwarding-table 10.0.0.5</code>. An outgoing label of
+<strong>No Label</strong> or <strong>Untagged</strong> is the clue to a
+missing binding.</li>
+<li><strong>CEF label stack</strong>:
+<code>show ip cef 10.0.0.5 detail</code>.</li>
+<li><strong>Data-plane test</strong>:
+<code>ping mpls ipv4 10.0.0.5/32</code> and
+<code>traceroute mpls ipv4 10.0.0.5/32</code>, which validate the LSP
+itself, and show labels per hop.</li>
+</ol>
+<p><strong>Common causes:</strong></p>
+<ul>
+<li>LDP router-ID/transport address unreachable or not advertised in the
+IGP.</li>
+<li>Access list blocking UDP/TCP 646, or an authentication password
+mismatch.</li>
+<li><strong>Summarised or non-/32 loopbacks</strong>: LDP binds labels
+to exact IGP prefixes, so an aggregate hides the labels.</li>
+<li>Wrong MTU causing large LDP packets or data to be dropped.</li>
+<li>Interface-level <code>mpls ip</code> missing on one side.</li>
+</ul>
+<p><strong>Tip:</strong> if <code>no mpls ip propagate-ttl</code> is
+configured, ordinary customer traceroutes will not reveal core hops,
+which is useful for security but can mislead troubleshooting.</p>
+<h3
+id="q46-a-customers-l3vpn-routes-are-missing-or-traffic-fails.-how-do-you-troubleshoot-it">Q46:
+A customer's L3VPN routes are missing or traffic fails. How do you
+troubleshoot it?</h3>
+<p><strong>Answer:</strong> Work in layers: <strong>PE-CE, VRF, MP-BGP,
+LSP, data plane</strong>.</p>
+<p><strong>Troubleshooting (Cisco IOS-XE):</strong></p>
+<ol type="1">
+<li><strong>PE-CE</strong>: <code>show ip route vrf CUST_A</code>,
+<code>show ip bgp vpnv4 vrf CUST_A summary</code>,
+<code>ping vrf CUST_A 192.0.2.2</code>.</li>
+<li><strong>Export side</strong>: is the prefix in the VRF BGP table and
+exported? <code>show ip bgp vpnv4 vrf CUST_A</code> and
+<code>show ip bgp vpnv4 all</code> (check RD, RT and label).</li>
+<li><strong>Import side</strong>: on the remote PE,
+<code>show ip bgp vpnv4 all &lt;prefix&gt;</code> shows the extended
+communities and next hop; compare the RT with the VRF import RT
+(<code>show vrf detail CUST_A</code>).</li>
+<li><strong>Labels</strong>: <code>show ip bgp vpnv4 all labels</code>
+and <code>show mpls forwarding-table vrf CUST_A</code>.</li>
+<li><strong>Forwarding</strong>:
+<code>show ip cef vrf CUST_A 10.20.0.0 detail</code> should show
+<strong>two labels</strong> (transport + VPN).</li>
+</ol>
+<p><strong>Common failures and causes:</strong></p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symptom</th>
+<th>Likely cause</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Route absent on remote PE</td>
+<td>RT mismatch or <strong>missing export/import RT</strong></td>
+</tr>
+<tr class="even">
+<td>Route received but not imported</td>
+<td>RT filter, wrong import RT</td>
+</tr>
+<tr class="odd">
+<td>Route in BGP but not usable</td>
+<td>Next-hop PE loopback has <strong>no LSP</strong> (summarised, no
+label)</td>
+</tr>
+<tr class="even">
+<td>No routes at all</td>
+<td>Missing <code>send-community extended</code> or VPNv4 neighbour not
+activated</td>
+</tr>
+<tr class="odd">
+<td>Small pings work, large fail</td>
+<td><strong>MTU</strong> or fragmentation issue in the core</td>
+</tr>
+<tr class="even">
+<td>One direction only</td>
+<td>Missing redistribution from BGP to the PE-CE IGP</td>
+</tr>
+</tbody>
+</table>
+<p><strong>MTU checks:</strong> ping with the <strong>DF bit</strong>
+and increasing sizes:
+<code>ping vrf CUST_A 10.20.0.1 size 1500 df-bit</code>. Each label adds
+4 bytes, so core links need at least 1508 or 1512 bytes for two labels,
+and more for TE/FRR/Inter-AS. Fix with a larger core MTU (or
+<code>mpls mtu</code>), and TCP MSS clamping as a mitigation.</p>
+<p><strong>Common mistake:</strong> assuming ICMP "fragmentation needed"
+will reach the sender; inside MPLS the P router may not be able to
+return it for VPN traffic.</p>
+<h3
+id="q47-what-do-mpls-ping-and-traceroute-test-and-what-are-their-limitations">Q47:
+What do MPLS ping and traceroute test, and what are their
+limitations?</h3>
+<p><strong>Answer:</strong> <strong>MPLS OAM (RFC 8029 LSP
+ping)</strong> tests the <strong>data plane of an LSP</strong> against
+its control-plane FEC. A normal IP ping tells you only whether IP
+reachability works; it cannot tell you the label-switched path is
+intact, because IP may take a different route.</p>
+<p><strong>How it works:</strong> the ingress sends an <strong>MPLS echo
+request</strong>, a UDP packet to port <strong>3503</strong> with a
+destination in <strong>127.0.0.0/8</strong> and the <strong>Router
+Alert</strong> option, <strong>inside the LSP</strong> with the FEC's
+label stack. The egress (or any transit with a mismatch) validates the
+<strong>FEC stack</strong> and answers with an <strong>echo
+reply</strong> over the normal IP path. The 127/8 destination ensures a
+router that has lost the LSP does not forward it as ordinary IP to the
+destination.</p>
+<p><strong>Commands:</strong></p>
+<ul>
+<li><strong>Cisco IOS-XE</strong> (also IOS-XR with slightly different
+syntax): <code>ping mpls ipv4 10.0.0.5/32</code> and
+<code>traceroute mpls ipv4 10.0.0.5/32</code>.</li>
+<li><strong>Junos:</strong> <code>ping mpls ldp 10.0.0.5/32</code>,
+<code>ping mpls rsvp NAME</code>, and
+<code>traceroute mpls ldp 10.0.0.5/32</code>.</li>
+</ul>
+<p><strong>Traceroute</strong> increments the TTL and reports
+<strong>each hop's label stack and return code</strong>, so it shows
+exactly where labels break, and the MRU at each hop, which helps with
+MTU problems. It can also discover ECMP paths on some platforms.</p>
+<p><strong>Limitations:</strong></p>
+<ul>
+<li>It validates the <strong>transport LSP to a PE loopback</strong>,
+not the <strong>VPN label</strong> or the customer VRF path. Follow with
+a VRF ping.</li>
+<li>With <strong>PHP</strong>, the penultimate hop pops the label, so
+the last hop is validated differently.</li>
+<li><strong>ECMP</strong> may hide a bad member link unless multipath
+options are used.</li>
+<li>Echo replies need a working <strong>IP return path</strong>, and
+control-plane policing may drop probes.</li>
+<li>Not every vendor or label type (such as some SR cases) behaves
+identically; confirm support.</li>
+</ul>
+<h3
+id="q48-give-examples-of-label-mismatch-and-broken-lsp-problems-and-how-to-find-them.">Q48:
+Give examples of label mismatch and broken LSP problems and how to find
+them.</h3>
+<p><strong>Answer:</strong> The usual method is to follow the packet hop
+by hop with <strong>LFIB and CEF</strong> entries from the ingress until
+the label chain stops making sense.</p>
+<p><strong>Example 1: missing label because of summarisation.</strong>
+The PE loopbacks are advertised from an ABR as a summary 10.0.0.0/24.
+LDP allocates labels only for the exact prefix in the RIB match, so the
+P router has a label for the summary and none for the /32. Symptom:
+<code>show mpls forwarding-table</code> at the ingress shows <strong>No
+Label</strong> or <strong>Untagged</strong> for the egress PE loopback;
+VPN traffic is dropped or goes unlabelled. Fix: advertise /32 loopbacks
+unsummarised, or use BGP-LU/SR.</p>
+<p><strong>Example 2: one-sided MPLS.</strong> Only one end of a link
+has <code>mpls ip</code>. No LDP neighbour forms (hellos not returned).
+Symptom: LSP breaks at that link, and traffic follows the IGP path with
+no labels, which works for IP but fails for VPN traffic. Fix: enable on
+both ends, and verify <code>show mpls ldp discovery</code>.</p>
+<p><strong>Example 3: LDP transport address unreachable.</strong> Hellos
+are heard, but the TCP session never forms because the router-ID
+loopback is not in the IGP or is blocked by an ACL for TCP 646.</p>
+<p><strong>Example 4: stale or inconsistent labels.</strong> After a
+software bug or programming failure, the LFIB points to a label the
+neighbour does not have; <code>traceroute mpls</code> returns a "no
+label entry" return code from the failing hop. Check by comparing
+outgoing label at hop N with <code>show mpls ldp bindings</code> at hop
+N+1, then clear the LDP session or investigate programming.</p>
+<p><strong>Checklist:</strong></p>
+<ul>
+<li>IGP route to loopback exists.</li>
+<li>LDP neighbour is up with a binding from the <strong>IGP next
+hop</strong>.</li>
+<li>LFIB outgoing label equals the label the neighbour <strong>actually
+advertised</strong>.</li>
+<li>MPLS ping/trace to the FEC.</li>
+</ul>
+<p><strong>Common mistake:</strong> debugging the VPN layer before the
+transport LSP is proven.</p>
+<h3
+id="q49-a-customer-reports-that-small-pings-work-in-the-vpn-but-large-transfers-hang.-diagnose-an-mtu-black-hole.">Q49:
+A customer reports that small pings work in the VPN but large transfers
+hang. Diagnose an MTU black hole.</h3>
+<p><strong>Scenario:</strong> Site A and site B are connected by an
+L3VPN. Ping works, SSH login works, but file copies and HTTPS pages
+stall. The core links are 1500-byte Ethernet.</p>
+<p><strong>Reasoning:</strong> with two labels the core must carry
+<strong>1500 + 8 = 1508</strong> bytes of MPLS payload. A full 1500-byte
+customer packet exceeds the 1500 core MTU. If the packet has the DF bit
+set, it is dropped. Small packets (handshakes, small requests) get
+through, which is why logins work and bulk transfers die.</p>
+<p><strong>Troubleshooting steps:</strong></p>
+<ol type="1">
+<li>From the PE, send <strong>DF-bit pings in the VRF</strong> at
+increasing sizes. On IOS-XE:
+<code>ping vrf CUST-A 10.2.2.1 size 1500 df-bit</code>. Find the largest
+size that works (the IOS <code>size</code> value includes the IP header,
+so 1500 should pass on a clean path, whereas Linux <code>ping -s</code>
+counts payload only, 1472 for a 1500-byte packet); a lower maximum
+inside the VPN points to the core.</li>
+<li>Run <strong>MPLS traceroute</strong> to the remote PE loopback. It
+prints the <strong>MRU</strong> per hop; find the hop where it is
+smaller than 1508.</li>
+<li>Check interface MTU and <code>show mpls interfaces</code> on the
+core links, especially a backup path, a link through a different vendor,
+or a leased circuit that quietly has a lower MTU.</li>
+<li>Confirm whether a P router is <strong>sending ICMP
+unreachable</strong> (fragmentation needed). If it is not reaching the
+sender, the customer's path MTU discovery fails.</li>
+</ol>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Preferred: raise <strong>core MTU</strong> (jumbo) consistently on
+every possible path, including backup and TE paths.</li>
+<li>Interim: clamp <strong>TCP MSS</strong> at the PE or CE
+(<code>ip tcp adjust-mss</code> on IOS-XE interfaces), or lower the
+CE-side MTU.</li>
+<li>Avoid relying on fragmentation, which many networks and firewalls
+handle badly.</li>
+</ul>
+<p><strong>Common mistakes:</strong> testing only at the default ping
+size, and fixing one link when a <strong>FRR backup or alternate
+path</strong> has a smaller MTU, causing intermittent failure only after
+a failover.</p>
+<h3
+id="q50-a-vpnv4-route-is-on-the-pe-but-not-in-the-vrf-or-traffic-fails.-how-do-you-troubleshoot-bgp-next-hop-and-vpn-label-problems">Q50:
+A VPNv4 route is on the PE but not in the VRF, or traffic fails. How do
+you troubleshoot BGP next-hop and VPN label problems?</h3>
+<p><strong>Answer:</strong> Split the question: is the route
+<strong>received</strong>, is it <strong>imported</strong>, is the
+<strong>next hop usable</strong>, and is a <strong>label stack</strong>
+available?</p>
+<p><strong>1. Route received but not imported (RT
+mismatch).</strong></p>
+<ul>
+<li><code>show bgp vpnv4 unicast all</code> shows the prefix in the
+table with RD, but <code>show ip route vrf</code> does not. Compare the
+route's <strong>extended community RT</strong> with the VRF
+<strong>import RT</strong>.</li>
+<li>On Junos check <code>bgp.l3vpn.0</code>; if the route is in it but
+not in the instance table, the <strong>vrf-target</strong> or import
+policy does not match.</li>
+<li>Also check that the <strong>RD is not mistaken for RT</strong>.</li>
+</ul>
+<p><strong>2. Route not received or filtered.</strong></p>
+<ul>
+<li>A route reflector without the VRF may drop routes with no matching
+RT unless it is configured to retain them
+(<code>no bgp default route-target filter</code> on IOS-XE, and RTC may
+also be filtering).</li>
+<li>The extended community may not be sent:
+<code>send-community extended</code> missing on IOS-XE.</li>
+</ul>
+<p><strong>3. Next hop problems.</strong></p>
+<ul>
+<li>The BGP next hop must be reachable in the <strong>global
+table</strong>, and have a <strong>label</strong>. A VPNv4 route marked
+<strong>inaccessible</strong> (or hidden on Junos) means no usable route
+to the next hop. On Junos, VPN next hops must be in
+<strong>inet.3</strong>.</li>
+<li><strong>No label for next hop</strong>: the PE loopback is learned
+but LDP gave no binding (summarised or filtered). The VPN route is
+unusable without the transport label.</li>
+<li>With RRs, remember <strong>next-hop-self</strong> matters only when
+next hops are not already reachable; in <strong>inter-AS option
+B</strong>, the ASBR must set it and allocate a new label.</li>
+</ul>
+<p><strong>4. VPN label problems.</strong></p>
+<ul>
+<li>Check that the remote PE advertised a label and that its LFIB has an
+entry for it (<code>show mpls forwarding-table vrf</code> on IOS-XE for
+per-VRF labels).</li>
+</ul>
+<p><strong>Common mistake:</strong> changing RTs before checking the
+transport LSP to the next hop.</p>
+<h3
+id="q51-how-would-you-migrate-an-enterprise-from-an-mpls-l3vpn-wan-to-sd-wan-or-a-hybrid-wan">Q51:
+How would you migrate an enterprise from an MPLS L3VPN WAN to SD-WAN or
+a hybrid WAN?</h3>
+<p><strong>Scenario:</strong> A company with 150 branches on a carrier
+MPLS L3VPN wants to cut cost, use broadband and improve cloud
+access.</p>
+<p><strong>Answer (architecture perspective):</strong>
+<strong>SD-WAN</strong> overlays encrypted tunnels across any transport,
+with centralised policy and application-aware path selection. MPLS can
+remain as one transport, which is the <strong>hybrid WAN</strong>.</p>
+<p><strong>Trade-offs:</strong></p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Factor</th>
+<th>MPLS L3VPN</th>
+<th>SD-WAN over broadband</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Cost per Mbps</td>
+<td>high</td>
+<td>low</td>
+<td>medium</td>
+</tr>
+<tr class="even">
+<td>SLA and QoS</td>
+<td>carrier SLA</td>
+<td>best effort, mitigated by path steering</td>
+<td>MPLS for critical traffic</td>
+</tr>
+<tr class="odd">
+<td>Cloud access</td>
+<td>backhaul</td>
+<td>direct internet breakout</td>
+<td>direct</td>
+</tr>
+<tr class="even">
+<td>Lead time</td>
+<td>slow</td>
+<td>fast</td>
+<td>fast</td>
+</tr>
+<tr class="odd">
+<td>Failure dependency</td>
+<td>one carrier</td>
+<td>multiple</td>
+<td>multiple</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Phases:</strong></p>
+<ol type="1">
+<li><strong>Discovery</strong>: applications, bandwidth, latency needs,
+voice and real-time flows, IP plan, and contract end dates.</li>
+<li><strong>Design</strong>: segmentation (map VRFs to SD-WAN VPNs or
+segments), hubs, security stack, and routing handoff.</li>
+<li><strong>Pilot</strong>: a few sites plus a data-centre hub with both
+transports, exchanging routes with the existing network so migrated and
+unmigrated sites reach each other (the hub connects both worlds).</li>
+<li><strong>Wave migration</strong> by region, adding broadband while
+MPLS stays in place.</li>
+<li><strong>Optimise and decommission</strong>: shrink or retire MPLS
+circuits as contracts allow.</li>
+</ol>
+<p><strong>Rollback:</strong> keep the MPLS circuit and CE routing live
+during each wave; use <strong>route preference</strong> or BGP
+local-preference to move traffic back, and set a cut-over window with a
+tested revert.</p>
+<p><strong>Common mistakes:</strong> forgetting <strong>QoS and
+voice</strong> requirements, underestimating <strong>security</strong>
+(direct Internet breakout needs a firewall), breaking routing with
+<strong>asymmetry</strong> between the two worlds, and ending MPLS
+contracts before the final wave.</p>
+<h3
+id="q52-design-a-small-service-provider-core-igp-ldp-versus-sr-rr-placement-pe-sizing-and-failure-domains.">Q52:
+Design a small service-provider core: IGP, LDP versus SR, RR placement,
+PE sizing and failure domains.</h3>
+<p><strong>Scenario:</strong> A regional provider needs a core for
+roughly 40 PEs offering L3VPN and some L2VPN, with good resilience.</p>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li><strong>Topology</strong>: two or more <strong>P routers per
+site</strong>, with <strong>dual-homed PEs</strong> to different Ps;
+avoid long chains and design for diverse physical paths.</li>
+<li><strong>IGP</strong>: <strong>IS-IS</strong> (or OSPF) single level
+or area is enough at this size. Use <strong>point-to-point</strong>
+links, loopback /32 for every node, sensible metrics from bandwidth and
+latency, and <strong>BFD</strong>.</li>
+<li><strong>Label transport</strong>: choose <strong>SR-MPLS</strong>
+for new builds (no LDP sessions, TI-LFA available, simple future TE)
+unless hardware or interworking needs favour <strong>LDP</strong>. With
+LDP, enable <strong>LDP-IGP sync</strong> and session protection.</li>
+<li><strong>Route reflectors</strong>: two or more <strong>BGP
+RRs</strong> for VPNv4/VPNv6/EVPN, ideally <strong>dedicated, not in the
+forwarding path</strong> for traffic, placed in different sites, using
+different <strong>cluster IDs</strong> (or the same, consistently) and a
+<strong>unique RD per PE</strong> for multipath and PIC. Consider
+<strong>RTC</strong> once VRF counts grow.</li>
+<li><strong>PE sizing</strong>: size by <strong>VRF count, routes (VPN
+and internet), BGP sessions, line-card features</strong> (QoS, ACL,
+hierarchical FIB) and uplink bandwidth with headroom for failure of one
+uplink.</li>
+<li><strong>Failure domains</strong>: avoid combining many PEs behind
+one P pair without capacity; separate the RR from PE roles; keep
+customer routing instability from touching the core (PE-CE
+<strong>prefix limits</strong>, dampening or BFD policies).</li>
+<li><strong>Security</strong>: restrict LDP and BGP sessions with
+<strong>authentication</strong>, control plane policing, and do not
+accept labelled packets from customers.</li>
+<li><strong>Operations</strong>: MTU of at least 1508 with jumbo
+preferred, TTL propagation policy, monitoring of LSPs and OAM.</li>
+</ul>
+<p><strong>Common mistakes:</strong> a single RR, oversubscribed core
+links after failure, and ignoring MTU on a rarely used backup path.</p>
+<h3
+id="q53-how-would-you-tune-convergence-end-to-end-in-an-mpls-l3vpn-network">Q53:
+How would you tune convergence end to end in an MPLS L3VPN network?</h3>
+<p><strong>Answer:</strong> Convergence is the sum of
+<strong>detection</strong>, <strong>propagation</strong>,
+<strong>computation</strong>, and <strong>FIB update</strong> for each
+failure type. Optimise each, by failure.</p>
+<p><strong>Core link or node failure (IGP and LDP/SR):</strong></p>
+<ul>
+<li><strong>Detection</strong>: use <strong>BFD</strong> on core links
+(for example 50 ms intervals with a multiplier of 3, if the hardware
+supports it) or rely on carrier-loss detection on point-to-point optical
+links. Avoid slow dead timers.</li>
+<li><strong>Local repair</strong>: <strong>LFA, remote LFA or
+TI-LFA</strong> (SR), or <strong>RSVP-TE FRR</strong>, repair within
+tens of milliseconds while the network reconverges.</li>
+<li><strong>IGP</strong>: tune <strong>SPF and LSA/LSP
+throttling</strong> to react fast but back off during flapping; use
+<strong>incremental SPF</strong> or equivalents where supported,
+<strong>prefix prioritisation</strong> so PE loopbacks are updated
+first, and enable <strong>LDP-IGP sync</strong>.</li>
+</ul>
+<p><strong>PE-CE and egress PE failure:</strong></p>
+<ul>
+<li>Use <strong>BFD for the PE-CE session</strong>, or fast external
+fallover.</li>
+<li>Deploy <strong>BGP PIC Edge</strong> with a <strong>unique RD per
+PE</strong>, <strong>add-paths</strong> or best-external so the backup
+path is in the FIB.</li>
+<li><strong>Next-hop tracking</strong> reacts to IGP loopback loss
+within seconds rather than waiting for BGP hold timers.</li>
+<li>Reduce <strong>BGP update delay</strong> and advertisement intervals
+within sensible bounds.</li>
+</ul>
+<p><strong>Cisco IOS-XE BFD example:</strong></p>
+<pre><code>interface GigabitEthernet0/0/0
+ bfd interval 50 min_rx 50 multiplier 3
+!
+router ospf 1
+ bfd all-interfaces</code></pre>
+<p><strong>Measure and verify</strong>: test every failure in a lab,
+compare to the target (for example sub-second for core, a few seconds
+for PE failure), and monitor.</p>
+<p><strong>Common mistakes:</strong> aggressive BFD that causes false
+positives on shared hardware, making timers fast on only some routers,
+and expecting PIC to help when the backup path is not even in the RR's
+advertisements.</p>
+<h3
+id="q54-when-should-an-enterprise-run-its-own-mpls-or-l3vpn-in-a-campus-or-data-centre-versus-vxlan-or-vrf-lite">Q54:
+When should an enterprise run its own MPLS or L3VPN in a campus or data
+centre, versus VXLAN or VRF-lite?</h3>
+<p><strong>Answer:</strong> Enterprises need
+<strong>segmentation</strong> (users, servers, partners, OT). Three
+common ways:</p>
+<ul>
+<li><strong>VRF-lite</strong>: VRFs with one routed sub-interface or
+VLAN <strong>per VRF per link</strong>, and an IGP or BGP instance per
+VRF. Simple, no new protocol, good for a handful of VRFs. It scales
+poorly because every hop needs configuration per VRF.</li>
+<li><strong>Enterprise MPLS L3VPN</strong>: VRFs on edge nodes only,
+with <strong>MP-BGP VPNv4</strong> and an MPLS or SR core, so the core
+knows no VRFs. Good when many VRFs span many sites and the network team
+has provider-style skills. Higher operational complexity, and MPLS
+support depends on hardware licence level.</li>
+<li><strong>VXLAN with EVPN</strong> (BGP EVPN control plane): standard
+in modern <strong>data-centre fabrics</strong>, supports L2 stretch and
+L3 segmentation, wide vendor support, runs over a plain IP
+underlay.</li>
+</ul>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Need</th>
+<th>Suitable choice</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Few VRFs, small campus</td>
+<td><strong>VRF-lite</strong></td>
+</tr>
+<tr class="even">
+<td>Many VRFs across many sites or a private WAN you operate</td>
+<td><strong>MPLS L3VPN</strong> (or SR)</td>
+</tr>
+<tr class="odd">
+<td>DC fabric with L2 mobility and multi-tenancy</td>
+<td><strong>VXLAN EVPN</strong></td>
+</tr>
+<tr class="even">
+<td>Campus fabric with policy</td>
+<td>Often a vendor fabric (VXLAN-based)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design considerations:</strong></p>
+<ul>
+<li>Team skills and tooling matter more than the technology.</li>
+<li>MPLS gives <strong>TE and FRR</strong> and a mature VPN model but
+brings label and MTU management.</li>
+<li>VXLAN adds <strong>50 bytes</strong> of overhead and needs jumbo
+underlay.</li>
+<li>Avoid running <strong>three technologies</strong> where one will
+do.</li>
+</ul>
+<p><strong>Common mistake:</strong> deploying MPLS because it is
+"carrier grade" without a requirement that VRF-lite or EVPN cannot
+meet.</p>
+<h3
+id="q55-in-an-interview-compare-mpls-vxlan-and-sd-wan.-when-would-you-choose-each">Q55:
+In an interview, compare MPLS, VXLAN and SD-WAN. When would you choose
+each?</h3>
+<p><strong>Answer:</strong> They solve overlapping but different
+problems and sit at different places in the network.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>MPLS</strong></th>
+<th><strong>VXLAN (EVPN)</strong></th>
+<th><strong>SD-WAN</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Typical domain</td>
+<td>provider core, large private WAN</td>
+<td>data centre, campus fabric</td>
+<td>enterprise WAN over any transport</td>
+</tr>
+<tr class="even">
+<td>Encapsulation</td>
+<td>label stack (4 bytes each)</td>
+<td>MAC in UDP, about 50 bytes</td>
+<td>IPsec or similar tunnels over IP</td>
+</tr>
+<tr class="odd">
+<td>Control plane</td>
+<td>LDP/RSVP-TE/SR plus MP-BGP</td>
+<td>BGP EVPN</td>
+<td>vendor controller plus overlay routing</td>
+</tr>
+<tr class="even">
+<td>Segmentation</td>
+<td>VRFs with RD/RT</td>
+<td>VNI mapped to VRF or VLAN</td>
+<td>segments or VPNs</td>
+</tr>
+<tr class="odd">
+<td>Transport needed</td>
+<td>MPLS-enabled core</td>
+<td>any IP underlay</td>
+<td>any IP, including Internet</td>
+</tr>
+<tr class="even">
+<td>Traffic engineering</td>
+<td>TE, FRR, SR-TE</td>
+<td>ECMP, limited</td>
+<td>application-aware path selection</td>
+</tr>
+<tr class="odd">
+<td>Encryption</td>
+<td>none built in</td>
+<td>none built in</td>
+<td>built in</td>
+</tr>
+<tr class="even">
+<td>Operating model</td>
+<td>CLI/NMS, specialised skills</td>
+<td>fabric tools or automation</td>
+<td>central policy, orchestration</td>
+</tr>
+</tbody>
+</table>
+<p><strong>When to choose:</strong></p>
+<ul>
+<li><strong>MPLS</strong>: you are a provider, or an enterprise with a
+large private core, many VRFs and TE needs, and the skills to run it. Or
+you buy it as a service from a carrier for SLAs.</li>
+<li><strong>VXLAN EVPN</strong>: building a data-centre fabric or large
+campus segmentation over an IP underlay.</li>
+<li><strong>SD-WAN</strong>: connecting many branches over mixed and
+low-cost transport, with cloud and Internet breakout and centralised
+policy.</li>
+</ul>
+<p><strong>Key point for interviews:</strong> they are <strong>not
+competitors at the same layer</strong>. A carrier may run MPLS under the
+L3VPN you buy, SD-WAN may ride on top of it or the Internet, and VXLAN
+lives inside your data centres. A strong answer ties the choice to
+requirements: scale, SLA, security, skills and cost.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

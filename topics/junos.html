@@ -1,0 +1,1973 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Juniper Junos Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="Junos architecture, commit model, routing policy, EVPN-VXLAN, SRX security and operations."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/junos.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/junos">Open the interactive version</a> · <a href="../">Home</a></p><h1>Juniper Junos</h1><p>Junos architecture, commit model, routing policy, EVPN-VXLAN, SRX security and operations.</p>
+<h3
+id="q1-how-is-a-junos-device-split-between-the-routing-engine-and-the-packet-forwarding-engine-and-why-does-it-matter">Q1:
+How is a Junos device split between the Routing Engine and the Packet
+Forwarding Engine, and why does it matter?</h3>
+<p><strong>Answer:</strong> Junos separates the <strong>control
+plane</strong> from the <strong>forwarding plane</strong>.</p>
+<ul>
+<li>The <strong>Routing Engine (RE)</strong> is the control-plane
+computer. It runs the operating system, the routing protocol daemon
+(<strong>rpd</strong>), the management daemon (<strong>mgd</strong>),
+the chassis daemon (<strong>chassisd</strong>) and the device control
+daemon (<strong>dcd</strong>). It builds the routing tables and the
+<strong>forwarding table</strong>.</li>
+<li>The <strong>Packet Forwarding Engine (PFE)</strong> is the
+forwarding plane, built from ASICs or network processors such as Trio on
+MX. It holds a copy of the forwarding table and switches transit packets
+at line rate without involving the RE.</li>
+<li>The RE pushes forwarding-table changes to the PFE over an internal
+link, so a busy or restarting RE does not interrupt traffic already
+being forwarded.</li>
+</ul>
+<p>Why it matters in practice:</p>
+<ul>
+<li>Transit traffic never touches the RE, so
+<code>monitor traffic</code> sees only control-plane packets.</li>
+<li>Protecting the RE needs a <strong>loopback (lo0) firewall
+filter</strong>, because every packet addressed to the device is punted
+to the RE.</li>
+<li>Dual-RE chassis can use <strong>GRES</strong> (graceful RE
+switchover) and <strong>NSR</strong> (nonstop routing) so a mastership
+change keeps forwarding and sessions alive.</li>
+<li>Process restarts such as rpd can be done on their own without a full
+reboot.</li>
+</ul>
+<p>Compare with Cisco IOS XE or IOS XR, which also separate planes, but
+Junos exposes the split clearly in its CLI and its process model.</p>
+<h3
+id="q2-explain-the-junos-commit-model-candidate-configuration-active-configuration-commit-check-and-rollback.">Q2:
+Explain the Junos commit model: candidate configuration, active
+configuration, commit check and rollback.</h3>
+<p><strong>Answer:</strong> Junos keeps two configurations. The
+<strong>active configuration</strong> is what the device is running. The
+<strong>candidate configuration</strong> is a working copy you edit in
+configuration mode. Nothing you change is live until you
+<strong>commit</strong>.</p>
+<ul>
+<li><code>show | compare</code> shows the difference between candidate
+and the last committed configuration.</li>
+<li><code>commit check</code> validates syntax and semantics without
+activating anything.</li>
+<li><code>commit</code> makes the candidate active.
+<code>commit and-quit</code> commits and leaves configuration mode.</li>
+<li><code>commit comment "text"</code> stores a message that shows up in
+<code>show system commit</code>.</li>
+<li><code>rollback 0</code> discards uncommitted edits and reloads the
+active configuration into the candidate. <code>rollback N</code> loads
+an older committed version (the device keeps about 50 files, 0 to 49),
+and you still need to <code>commit</code> to apply it.</li>
+</ul>
+<p>Editing modes:</p>
+<ul>
+<li><code>configure</code> is shared, so several users edit the same
+candidate.</li>
+<li><code>configure exclusive</code> locks the database.</li>
+<li><code>configure private</code> gives you a personal copy that is
+merged at commit time.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>[edit]
+user@mx1# set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/30
+user@mx1# show | compare
+user@mx1# commit check
+user@mx1# commit comment &quot;add uplink to R2&quot;
+user@mx1# rollback 1
+user@mx1# commit</code></pre>
+<div class="accuracy">
+<p>Because the candidate is only a draft, a typo does not break the
+router until you commit. The usual risk is committing a change that is
+syntactically valid but operationally wrong, which is why
+<code>commit confirmed</code> exists.</p>
+</div>
+<h3
+id="q3-what-is-commit-confirmed-and-how-do-you-use-it-with-a-rescue-configuration-to-avoid-lockouts">Q3:
+What is <code>commit confirmed</code> and how do you use it with a
+rescue configuration to avoid lockouts?</h3>
+<p><strong>Answer:</strong> <code>commit confirmed</code> applies the
+candidate configuration but starts a timer. If you do not issue a second
+plain <code>commit</code> before the timer expires, Junos automatically
+<strong>rolls back</strong> to the previous configuration and commits
+it. It is the standard safety net for remote changes to management
+interfaces, routing or firewall filters.</p>
+<ul>
+<li><code>commit confirmed 5</code> sets a five-minute timer (the
+default is 10 minutes when no value is given).</li>
+<li>A plain <code>commit</code> within the window confirms the change
+and cancels the rollback.</li>
+<li><code>commit confirmed</code> can be repeated to extend the window
+while you test.</li>
+<li>If the SSH session drops because of your change, the router reverts
+on its own and you can log in again.</li>
+</ul>
+<p>A <strong>rescue configuration</strong> is a separate known-good file
+you save on purpose:</p>
+<ul>
+<li><code>request system configuration rescue save</code> stores the
+current active configuration as the rescue file.</li>
+<li><code>rollback rescue</code> loads it into the candidate, followed
+by <code>commit</code>.</li>
+<li>It is also useful when someone has damaged the rollback
+history.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>[edit]
+user@mx1# set interfaces fxp0 unit 0 family inet address 198.51.100.10/24
+user@mx1# commit confirmed 5
+commit confirmed will be automatically rolled back in 5 minutes unless confirmed
+user@mx1# commit</code></pre>
+<p>Best practice: always use <code>commit confirmed</code> on remote
+devices, and refresh the rescue file after every validated baseline
+change.</p>
+<h3
+id="q4-what-is-the-junos-configuration-hierarchy-and-how-do-the-curly-brace-and-set-formats-relate">Q4:
+What is the Junos configuration hierarchy, and how do the curly-brace
+and <code>set</code> formats relate?</h3>
+<p><strong>Answer:</strong> Junos configuration is a
+<strong>hierarchical tree</strong>. Top-level statements such as
+<code>system</code>, <code>interfaces</code>, <code>protocols</code>,
+<code>routing-options</code>, <code>policy-options</code>,
+<code>firewall</code>, <code>security</code> and
+<code>routing-instances</code> contain nested containers and leaves.</p>
+<p>The same configuration has two representations:</p>
+<ul>
+<li><strong>Curly-brace (hierarchical) format</strong>, which is what
+<code>show configuration</code> displays.</li>
+<li><strong><code>set</code> format</strong>, a flat list of commands.
+<code>show configuration | display set</code> converts the hierarchy
+into set lines.</li>
+</ul>
+<p>Navigation commands in configuration mode:</p>
+<ul>
+<li><code>edit protocols ospf</code> moves your context down the tree,
+<code>up</code> moves one level, <code>top</code> returns to the root,
+and <code>exit</code> leaves the level.</li>
+<li><code>show</code>, <code>set</code>, <code>delete</code> and
+<code>run show ...</code> act relative to the current level
+(<code>run</code> executes an operational command).</li>
+<li><code>deactivate</code> and <code>activate</code> comment a
+statement out and back in without deleting it. <code>protect</code>
+guards a statement against changes.</li>
+<li><code>load set terminal</code> pastes set lines.
+<code>load merge</code> adds a file's contents.
+<code>load override</code> replaces the entire candidate.
+<code>load replace</code> merges using <code>replace:</code> tags.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>user@mx1# show protocols ospf
+area 0.0.0.0 {
+    interface ge-0/0/1.0 {
+        interface-type p2p;
+    }
+}
+user@mx1# show protocols ospf | display set
+set protocols ospf area 0.0.0.0 interface ge-0/0/1.0 interface-type p2p</code></pre>
+<p>The set format is preferred for automation, change tickets and
+copy-paste because every line is self-contained.</p>
+<h3
+id="q5-what-are-apply-groups-in-junos-and-when-would-you-use-them">Q5:
+What are apply-groups in Junos and when would you use them?</h3>
+<p><strong>Answer:</strong> <strong>Configuration groups</strong> are
+reusable blocks of configuration defined under the <code>groups</code>
+hierarchy and inherited elsewhere with <strong>apply-groups</strong>.
+They reduce repetition, enforce standards and make site-specific
+differences explicit.</p>
+<ul>
+<li>A group can contain literal configuration (for example, NTP servers
+or syslog settings).</li>
+<li>A group can also use <strong>wildcards</strong> in angle brackets,
+such as <code>&lt;ge-*&gt;</code>, so one definition covers many
+interfaces.</li>
+<li><code>set apply-groups NAME</code> at the root applies a group
+globally, and it can also be applied at any lower level.</li>
+<li>Explicit local configuration always wins over the inherited value,
+so a group acts as a default.</li>
+<li><code>apply-groups-except</code> excludes a specific statement from
+a group.</li>
+<li><code>show configuration | display inheritance</code> reveals which
+values came from groups, and
+<code>| display inheritance no-comments</code> removes the
+annotations.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set groups STD-MGMT system ntp server 192.0.2.123
+set groups STD-MGMT system syslog host 192.0.2.50 any notice
+set groups MTU-DEFAULT interfaces &lt;et-*&gt; mtu 9192
+set apply-groups [ STD-MGMT MTU-DEFAULT ]</code></pre>
+<p>Typical uses:</p>
+<ul>
+<li>A dual-RE chassis uses special groups named <code>re0</code> and
+<code>re1</code> so each RE gets its own management IP and
+hostname.</li>
+<li>SRX chassis clusters use <code>node0</code> and <code>node1</code>
+groups for the same reason.</li>
+<li>Standard baselines for hundreds of leaf switches.</li>
+</ul>
+<p>Common mistake: forgetting that groups are inherited silently, so
+troubleshooting without <code>display inheritance</code> can hide where
+a value originated.</p>
+<h3
+id="q6-compare-junos-operational-mode-and-configuration-mode-and-describe-the-most-useful-cli-pipes.">Q6:
+Compare Junos operational mode and configuration mode, and describe the
+most useful CLI pipes.</h3>
+<p><strong>Answer:</strong> Junos has two CLI modes. <strong>Operational
+mode</strong> (prompt <code>user@host&gt;</code>) is for monitoring,
+troubleshooting and maintenance commands such as <code>show</code>,
+<code>ping</code>, <code>request</code> and <code>clear</code>.
+<strong>Configuration mode</strong> (prompt <code>user@host#</code>) is
+entered with <code>configure</code> and is for editing the
+candidate.</p>
+<p>Cisco comparison: IOS has user EXEC, privileged EXEC and global
+config; Junos has only two modes, and you can run operational commands
+from configuration mode with <code>run</code>.</p>
+<p>Useful features:</p>
+<ul>
+<li>Context help with <code>?</code> and completion with Space or
+Tab.</li>
+<li><code>| match</code>, <code>| except</code>, <code>| find</code>,
+<code>| count</code>, <code>| last</code>, <code>| no-more</code>,
+<code>| save filename</code>, <code>| display set</code>,
+<code>| display xml</code>, <code>| display json</code> and
+<code>| compare</code>.</li>
+<li><code>show configuration | display set | match ospf</code> finds
+every OSPF line.</li>
+<li><code>show | compare rollback 3</code> compares the candidate with
+an older version.</li>
+<li><code>show system commit</code> lists commit history;
+<code>show system users</code> shows who is logged in.</li>
+<li><code>file list /var/tmp</code>, <code>file show</code> and
+<code>request system storage cleanup</code> manage files.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>user@mx1&gt; show configuration | display set | match bgp | no-more
+user@mx1&gt; show interfaces terse | except down
+user@mx1&gt; show route protocol ospf | count
+user@mx1&gt; configure
+user@mx1# run show ospf neighbor</code></pre>
+<p><code>| display xml</code> is valuable for scripting with NETCONF or
+automation tools because Junos exposes the same data model through its
+API.</p>
+<h3
+id="q7-how-are-junos-interfaces-named-and-structured-physical-logical-units-families">Q7:
+How are Junos interfaces named and structured (physical, logical units,
+families)?</h3>
+<p><strong>Answer:</strong> Junos interface names combine media type and
+location: <code>type-fpc/pic/port</code>. Common types are
+<code>ge</code> (1 Gbps), <code>xe</code> (10 Gbps), <code>et</code>
+(40/100 Gbps and above), <code>ae</code> (aggregated Ethernet),
+<code>lo0</code> (loopback), <code>irb</code> (integrated routing and
+bridging), <code>st0</code> (secure tunnel for IPsec on SRX),
+<code>reth</code> (SRX redundant Ethernet), and <code>fxp0</code> or
+<code>em0</code> (out-of-band management).</p>
+<p>Each physical interface (the "IFD") contains one or more
+<strong>logical units</strong> (the "IFL"), and each unit carries one or
+more <strong>protocol families</strong>.</p>
+<ul>
+<li><code>family inet</code> is IPv4, <code>inet6</code> is IPv6,
+<code>iso</code> is for IS-IS, <code>mpls</code> enables MPLS
+forwarding, <code>ethernet-switching</code> is for L2 switching,
+<code>vpls</code> and <code>ccc</code> are for services.</li>
+<li>IP addresses are always configured on a <strong>unit</strong> under
+a family, so routed ports use <code>unit 0</code> and the interface is
+referenced as <code>ge-0/0/1.0</code>.</li>
+<li>For 802.1Q subinterfaces, enable <code>vlan-tagging</code> on the
+physical interface and give each unit a <code>vlan-id</code>.</li>
+<li>Interfaces are enabled by default once configured, so there is no
+<code>no shutdown</code>; use
+<code>set interfaces ge-0/0/1 disable</code> to shut one down.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set interfaces ge-0/0/1 vlan-tagging
+set interfaces ge-0/0/1 unit 100 vlan-id 100
+set interfaces ge-0/0/1 unit 100 family inet address 192.0.2.1/30
+set interfaces lo0 unit 0 family inet address 10.255.0.1/32</code></pre>
+<p>The physical MTU on Junos includes the Layer 2 header, while
+protocol-level MTU is set per family.</p>
+<h3
+id="q8-what-do-the-junos-os-variants-and-platform-families-mx-qfx-ex-srx-ptx-have-in-common-and-where-do-they-differ">Q8:
+What do the Junos OS variants and platform families (MX, QFX, EX, SRX,
+PTX) have in common, and where do they differ?</h3>
+<p><strong>Answer:</strong> All Juniper platforms share the same CLI,
+the same commit model and a common routing code base, so skills transfer
+between roles. The differences are in hardware, forwarding behavior and
+feature focus.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Family</th>
+<th>Typical role</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MX</td>
+<td>WAN edge, peering, service provider and DC edge</td>
+<td>Trio forwarding, MPLS, L3VPN, EVPN, BNG features</td>
+</tr>
+<tr class="even">
+<td>QFX</td>
+<td>Data center leaf and spine</td>
+<td>Merchant silicon on QFX5k, Broadcom-based; QFX10k uses Juniper
+silicon</td>
+</tr>
+<tr class="odd">
+<td>EX</td>
+<td>Campus and access switching</td>
+<td>Same ELS switching syntax on current releases</td>
+</tr>
+<tr class="even">
+<td>SRX</td>
+<td>Firewall, VPN, branch and DC security</td>
+<td>Flow-based security, zones, UTM and IDP</td>
+</tr>
+<tr class="odd">
+<td>PTX</td>
+<td>High-capacity core and transport</td>
+<td>MPLS and segment routing focus</td>
+</tr>
+</tbody>
+</table>
+<p>Key points:</p>
+<ul>
+<li>The <strong>Junos OS</strong> kernel is FreeBSD-derived, and the
+control plane runs as separate daemons.</li>
+<li>Feature support and syntax details can differ by platform and
+release, for example how EVPN-VXLAN is configured on QFX5k versus MX.
+Always check the feature explorer and release notes.</li>
+<li>Merchant-silicon switches have table-size and feature limits that a
+Trio-based MX does not.</li>
+</ul>
+<div class="update">
+<p>Newer platforms run <strong>Junos OS Evolved</strong>, which is built
+on a Linux foundation with a more modular architecture and the same
+user-facing CLI. Some PTX and QFX models use it. Command output and a
+few operational details can differ, so confirm which variant a device
+runs with <code>show version</code>.</p>
+</div>
+<p><strong>Interview tip:</strong> be ready to say that the CLI is the
+same but the forwarding capabilities are not, and name one limitation of
+the platform you have used.</p>
+<h3
+id="q9-how-do-static-routes-work-in-junos-and-what-are-the-default-route-preferences">Q9:
+How do static routes work in Junos, and what are the default route
+preferences?</h3>
+<p><strong>Answer:</strong> Static routes live under
+<code>routing-options static</code>. The best route is chosen first by
+lowest <strong>preference</strong> (Junos calls administrative distance
+"preference"), then by protocol-specific tie-breaks.</p>
+<p>Default preferences (lower wins):</p>
+<table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Preference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Direct and local</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>Static</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td>OSPF internal</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>IS-IS Level 1 internal</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>IS-IS Level 2 internal</td>
+<td>18</td>
+</tr>
+<tr class="even">
+<td>RIP</td>
+<td>100</td>
+</tr>
+<tr class="odd">
+<td>OSPF external</td>
+<td>150</td>
+</tr>
+<tr class="even">
+<td>BGP</td>
+<td>170</td>
+</tr>
+</tbody>
+</table>
+<p>Useful options:</p>
+<ul>
+<li><code>next-hop</code>, <code>discard</code> (silent drop),
+<code>reject</code> (drop with ICMP unreachable).</li>
+<li><code>preference</code> for floating statics, <code>metric</code> as
+a tie-break.</li>
+<li><code>qualified-next-hop</code> lets you give each next hop its own
+preference.</li>
+<li><code>no-readvertise</code> stops a route from being exported to
+protocols, and <code>resolve</code> allows recursive next hops that are
+not directly connected.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set routing-options static route 0.0.0.0/0 next-hop 192.0.2.2
+set routing-options static route 0.0.0.0/0 qualified-next-hop 198.51.100.2 preference 10
+set routing-options static route 10.99.0.0/16 discard
+set routing-options autonomous-system 65001</code></pre>
+<p>Routes land in tables such as <code>inet.0</code> (IPv4 unicast),
+<code>inet6.0</code>, <code>inet.3</code> (MPLS next hops) and
+<code>mpls.0</code>. Check with
+<code>show route protocol static</code>.</p>
+<div class="accuracy">
+<p>A static route does not automatically get advertised into OSPF or
+BGP, because Junos needs an export <strong>policy</strong> for that.
+This surprises engineers coming from <code>redistribute static</code> on
+Cisco.</p>
+</div>
+<h3
+id="q10-how-do-you-configure-ospf-on-junos-and-how-does-it-differ-from-cisco-ios">Q10:
+How do you configure OSPF on Junos, and how does it differ from Cisco
+IOS?</h3>
+<p><strong>Answer:</strong> In Junos, OSPF is configured under
+<code>protocols ospf</code>, and <strong>interfaces are listed under the
+area</strong>; there is no <code>network</code> statement.</p>
+<ul>
+<li>Area IDs can be written in dotted form (<code>0.0.0.0</code>) or as
+integers.</li>
+<li>On Ethernet point-to-point links, set
+<code>interface-type p2p</code> so no DR/BDR election is needed and
+adjacency forms faster.</li>
+<li>Make the loopback <code>passive</code> to advertise it without
+forming adjacencies.</li>
+<li>Cost is set per interface with <code>metric</code>. Junos derives
+default cost from a <strong>reference bandwidth</strong> that defaults
+to 100 Mbps (the same as classic Cisco IOS), so all links of 100 Mbps
+and faster get cost 1; set <code>reference-bandwidth</code> consistently
+on every router in mixed or high-speed networks.</li>
+<li>External routes are injected with an <strong>export policy</strong>;
+by default OSPF exports nothing external.</li>
+<li>Stub and NSSA areas are set with <code>stub</code> and
+<code>nssa</code> under the area.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set protocols ospf reference-bandwidth 100g
+set protocols ospf area 0.0.0.0 interface ge-0/0/1.0 interface-type p2p
+set protocols ospf area 0.0.0.0 interface ge-0/0/1.0 metric 10
+set protocols ospf area 0.0.0.0 interface lo0.0 passive
+set protocols ospf export STATIC-TO-OSPF
+set policy-options policy-statement STATIC-TO-OSPF term T1 from protocol static
+set policy-options policy-statement STATIC-TO-OSPF term T1 then accept</code></pre>
+<p>Verify with <code>show ospf neighbor</code>,
+<code>show ospf interface</code>, <code>show ospf database</code> and
+<code>show route protocol ospf</code>.</p>
+<p>Common failure causes: MTU mismatch (stuck in ExStart), area or timer
+mismatch, authentication mismatch, an interface in the wrong area, or a
+missing <code>family inet</code> on the unit.</p>
+<h3
+id="q11-how-do-you-configure-is-is-on-junos-and-what-is-special-about-the-iso-family-and-net">Q11:
+How do you configure IS-IS on Junos, and what is special about the iso
+family and NET?</h3>
+<p><strong>Answer:</strong> IS-IS runs directly on Layer 2 using CLNS
+addressing, so each router needs an <strong>NET</strong> (network entity
+title) and every IS-IS interface needs <code>family iso</code>.</p>
+<ul>
+<li>The NET is typically configured on <code>lo0.0</code>, for example
+<code>49.0001.0100.0000.0001.00</code>. The last byte is the NSEL and
+must be <code>00</code>, the six bytes before it are the system ID, and
+the beginning is the area.</li>
+<li>IP reachability still needs <code>family inet</code> on the
+interfaces.</li>
+<li>By default a Junos router runs <strong>both Level 1 and Level
+2</strong>. To run L2 only, disable L1 with
+<code>set protocols isis level 1 disable</code>.</li>
+<li>Use <code>point-to-point</code> on links to avoid pseudonode (DIS)
+election.</li>
+<li>Metrics: use <code>wide-metrics-only</code> so metrics exceed 63 and
+TE extensions can be carried, and keep the setting consistent across the
+domain.</li>
+<li>As with OSPF, redistribution into IS-IS needs an <strong>export
+policy</strong>.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.1/30
+set interfaces ge-0/0/1 unit 0 family iso
+set interfaces lo0 unit 0 family inet address 10.255.0.1/32
+set interfaces lo0 unit 0 family iso address 49.0001.0100.0000.0001.00
+set protocols isis level 1 disable
+set protocols isis level 2 wide-metrics-only
+set protocols isis interface ge-0/0/1.0 point-to-point
+set protocols isis interface lo0.0 passive</code></pre>
+<p>Verify with <code>show isis adjacency</code>,
+<code>show isis database</code> and
+<code>show isis interface</code>.</p>
+<p>IS-IS is popular in service provider and large DC underlays because
+it is address-family independent, converges quickly and is not tied to
+IP.</p>
+<h3
+id="q12-how-does-a-junos-policy-statement-work-and-how-does-it-differ-from-a-cisco-route-map">Q12:
+How does a Junos policy-statement work, and how does it differ from a
+Cisco route-map?</h3>
+<p><strong>Answer:</strong> A <strong>policy-statement</strong> is an
+ordered list of <strong>terms</strong>. Each term has an optional
+<code>from</code> (match conditions) and a <code>then</code> (actions).
+Policies are attached as <strong>import</strong> policies (routes coming
+into the RIB from a protocol) or <strong>export</strong> policies
+(routes leaving the RIB to a protocol).</p>
+<p>Evaluation rules:</p>
+<ul>
+<li>Terms are evaluated top to bottom. Conditions in <code>from</code>
+are ANDed; multiple values of the same condition type are ORed.</li>
+<li>A term with <code>accept</code> or <code>reject</code> ends
+evaluation. A term with no terminating action lets evaluation continue
+(use <code>next term</code> or <code>next policy</code> for explicit
+control).</li>
+<li>Policies can be <strong>chained</strong> in a list, such as
+<code>export [ P1 P2 ]</code>.</li>
+<li>If nothing terminates the route, the <strong>protocol default
+policy</strong> applies. For BGP, import accepts all and export
+advertises active BGP routes; for OSPF and IS-IS, export is reject.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set policy-options policy-statement CONNECTED-TO-BGP term LOOPBACK from protocol direct
+set policy-options policy-statement CONNECTED-TO-BGP term LOOPBACK from route-filter 10.255.0.0/16 orlonger
+set policy-options policy-statement CONNECTED-TO-BGP term LOOPBACK then accept
+set policy-options policy-statement CONNECTED-TO-BGP term REST then reject
+set protocols bgp group IBGP export CONNECTED-TO-BGP</code></pre>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Cisco route-map</th>
+<th>Junos policy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>End of list</td>
+<td>Implicit deny</td>
+<td>Falls to default policy</td>
+</tr>
+<tr class="even">
+<td>Match</td>
+<td><code>match</code> clauses</td>
+<td><code>from</code> conditions</td>
+</tr>
+<tr class="odd">
+<td>Action</td>
+<td><code>set</code> plus permit/deny</td>
+<td><code>then</code> actions plus accept/reject</td>
+</tr>
+<tr class="even">
+<td>Use</td>
+<td>Applied per neighbor or redistribution</td>
+<td>Applied as import or export</td>
+</tr>
+</tbody>
+</table>
+<div class="accuracy">
+<p>The Junos fall-through to the default policy is the number one source
+of surprises. A term that only sets an attribute (for example
+<code>then local-preference 200</code>) without <code>accept</code> does
+not accept the route, it just continues to the next term or policy.</p>
+</div>
+<h3
+id="q13-how-do-you-influence-bgp-path-selection-and-advertisements-in-junos-using-local-preference-communities-med-and-as-path-prepending">Q13:
+How do you influence BGP path selection and advertisements in Junos
+using local preference, communities, MED and AS-path prepending?</h3>
+<p><strong>Answer:</strong> All attribute manipulation is done in policy
+<code>then</code> actions, applied as BGP <strong>import</strong> or
+<strong>export</strong> policy on a group or neighbor.</p>
+<ul>
+<li><strong>Local preference</strong> (default 100, higher wins)
+influences <strong>outbound</strong> traffic choice within your AS. Set
+it on import: <code>then local-preference 200</code>.</li>
+<li><strong>AS-path prepend</strong>
+(<code>then as-path-prepend "65001 65001"</code>) makes a path look
+longer and influences how neighbors choose <strong>inbound</strong>
+paths. Apply on export.</li>
+<li><strong>MED</strong> (<code>then metric 50</code>, lower wins) is a
+hint to a neighboring AS and is compared only between paths from the
+same neighboring AS unless configured otherwise.</li>
+<li><strong>Communities</strong> tag routes: define with
+<code>policy-options community NAME members 65001:100</code>, then use
+<code>then community add NAME</code> or match with
+<code>from community NAME</code>.</li>
+<li>Junos sends communities to neighbors by default, with no
+<code>send-community</code> command needed.</li>
+</ul>
+<p>In the example below, AS 65001 prefers the primary ISP (AS 65100),
+tags routes, and prepends toward the backup ISP (AS 65200).</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set policy-options community FROM-ISPA members 65001:100
+set policy-options policy-statement ISPA-IN term ALL then local-preference 200
+set policy-options policy-statement ISPA-IN term ALL then community add FROM-ISPA
+set policy-options policy-statement ISPA-IN term ALL then accept
+set policy-options policy-statement ISPB-OUT term MINE from route-filter 192.0.2.0/24 exact
+set policy-options policy-statement ISPB-OUT term MINE then as-path-prepend &quot;65001 65001&quot;
+set policy-options policy-statement ISPB-OUT term MINE then accept
+set protocols bgp group ISPA type external
+set protocols bgp group ISPA peer-as 65100
+set protocols bgp group ISPA neighbor 203.0.113.1 import ISPA-IN
+set protocols bgp group ISPB type external
+set protocols bgp group ISPB peer-as 65200
+set protocols bgp group ISPB neighbor 198.51.100.1 export ISPB-OUT</code></pre>
+<p>Remember the standard sequence: highest local-pref, shortest AS path,
+lowest origin, lowest MED, eBGP over iBGP, lowest IGP metric to next
+hop, then tie-breakers.</p>
+<h3
+id="q14-what-are-the-route-filter-match-types-in-junos-and-how-do-they-differ-from-prefix-lists">Q14:
+What are the route-filter match types in Junos and how do they differ
+from prefix-lists?</h3>
+<p><strong>Answer:</strong> A <strong>route-filter</strong> in a
+<code>from</code> clause matches a prefix with a specified match type.
+Matching on prefix length is what makes it powerful.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Match type</th>
+<th>Matches</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>exact</code></td>
+<td>Only that prefix and length</td>
+</tr>
+<tr class="even">
+<td><code>longer</code></td>
+<td>More-specific routes, excluding the prefix itself</td>
+</tr>
+<tr class="odd">
+<td><code>orlonger</code></td>
+<td>The prefix itself and all more-specifics</td>
+</tr>
+<tr class="even">
+<td><code>upto /N</code></td>
+<td>The prefix and its more-specifics up to length N</td>
+</tr>
+<tr class="odd">
+<td><code>prefix-length-range /A-/B</code></td>
+<td>Prefixes in the range, within the given block</td>
+</tr>
+<tr class="even">
+<td><code>through</code></td>
+<td>A range of prefixes between two given prefixes</td>
+</tr>
+<tr class="odd">
+<td><code>address-mask</code></td>
+<td>Match with a mask pattern, rarely used</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set policy-options prefix-list CUST-A 192.0.2.0/24
+set policy-options policy-statement CUST-IN term OK from route-filter 192.0.2.0/24 upto /26
+set policy-options policy-statement CUST-IN term OK then accept
+set policy-options policy-statement CUST-IN term OK2 from prefix-list-filter CUST-A orlonger
+set policy-options policy-statement CUST-IN term OK2 then accept
+set policy-options policy-statement CUST-IN term REST then reject</code></pre>
+<p><strong>Prefix-lists</strong> are named sets of prefixes you reuse in
+several policies and can be applied to filters and policies.
+<code>from prefix-list NAME</code> matches the listed prefixes
+<strong>exactly</strong>, whereas
+<code>from prefix-list-filter NAME orlonger</code> lets you add a match
+type to the whole list.</p>
+<div class="accuracy">
+<p>A very common mistake is using <code>from prefix-list</code> and
+expecting more-specifics to match. They do not; add
+<code>prefix-list-filter</code> with <code>orlonger</code> or
+<code>longer</code> when needed.</p>
+</div>
+<p>Customer-facing filters typically accept exactly the customer's
+registered block with an <code>upto</code> limit (for example /24) so
+nobody can inject a hijacking more-specific.</p>
+<h3
+id="q15-what-is-a-rib-group-and-how-does-it-relate-to-routing-instances-and-vrf-lite-in-junos">Q15:
+What is a rib-group and how does it relate to routing instances and
+VRF-lite in Junos?</h3>
+<p><strong>Answer:</strong> A <strong>routing instance</strong> is a
+separate routing and forwarding context with its own tables (for example
+<code>CUSTA.inet.0</code>). The type <code>virtual-router</code> gives
+you <strong>VRF-lite</strong>: separate tables with no route
+distinguisher or MPLS needed. The type <code>vrf</code> is used for MPLS
+L3VPN with an RD and route targets.</p>
+<p>A <strong>rib-group</strong> is a mechanism that installs routes from
+one protocol or interface source into several routing tables at once.
+The first table in the list is the primary one.</p>
+<p>Typical uses:</p>
+<ul>
+<li>Putting interface routes into both <code>inet.0</code> and a
+VRF.</li>
+<li>Leaking routes between the global table and an instance.</li>
+<li>Installing routes into <code>inet.2</code> or a second table for
+multicast RPF.</li>
+</ul>
+<p>Alternative for leaking between instances:
+<code>instance-import</code> and <code>instance-export</code> policies
+with <code>from instance NAME</code>, which is the more flexible
+approach.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set routing-instances CUSTA instance-type virtual-router
+set routing-instances CUSTA interface ge-0/0/2.100
+set routing-instances CUSTA routing-options static route 10.20.0.0/16 next-hop 192.0.2.2
+set routing-options rib-groups SHARE-IFL import-rib [ inet.0 CUSTA.inet.0 ]
+set routing-options interface-routes rib-group inet SHARE-IFL</code></pre>
+<p>Verify with:</p>
+<ul>
+<li><code>show route table CUSTA.inet.0</code></li>
+<li><code>ping 10.20.0.1 routing-instance CUSTA</code></li>
+<li><code>show route instance</code> for a summary of instances</li>
+</ul>
+<p>Common mistake: forgetting that interface-routes are leaked but the
+routes learned by protocols are not, and that routes resolved in the
+wrong table end up hidden.</p>
+<h3
+id="q16-explain-how-an-mpls-layer-3-vpn-is-built-on-a-juniper-mx-provider-edge-router.">Q16:
+Explain how an MPLS Layer 3 VPN is built on a Juniper MX provider edge
+router.</h3>
+<p><strong>Answer:</strong> An L3VPN uses a <strong>VRF</strong> on each
+PE, <strong>MP-BGP</strong> to carry customer routes between PEs, and
+<strong>MPLS</strong> labels to forward across the core.</p>
+<p>Control-plane pieces:</p>
+<ul>
+<li>A <strong>route distinguisher (RD)</strong> makes overlapping
+customer prefixes unique, producing VPNv4 routes.</li>
+<li><strong>Route targets</strong> (<code>vrf-target</code>) control
+which VRFs import and export routes.</li>
+<li>PEs run an iBGP session with <code>family inet-vpn unicast</code>,
+usually through a <strong>route reflector</strong>.</li>
+<li>The IGP (OSPF or IS-IS) plus <strong>LDP</strong> or RSVP provides
+labeled paths between PE loopbacks. Those labeled next hops are in
+<code>inet.3</code>.</li>
+<li>The PE-CE protocol can be static, OSPF or eBGP inside the
+instance.</li>
+</ul>
+<p>Forwarding uses two labels: the outer transport label to reach the
+remote PE, and the inner VPN label identifying the VRF.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set routing-instances CUSTA instance-type vrf
+set routing-instances CUSTA interface ge-0/0/2.100
+set routing-instances CUSTA route-distinguisher 65001:100
+set routing-instances CUSTA vrf-target target:65001:100
+set routing-instances CUSTA protocols bgp group CE type external
+set routing-instances CUSTA protocols bgp group CE peer-as 65200
+set routing-instances CUSTA protocols bgp group CE neighbor 192.0.2.2
+set protocols mpls interface ge-0/0/1.0
+set protocols ldp interface ge-0/0/1.0
+set protocols bgp group CORE type internal
+set protocols bgp group CORE local-address 10.255.0.1
+set protocols bgp group CORE family inet-vpn unicast
+set protocols bgp group CORE neighbor 10.255.0.100
+set interfaces ge-0/0/1 unit 0 family mpls</code></pre>
+<p>Verify with <code>show route table bgp.l3vpn.0</code>,
+<code>show route table CUSTA.inet.0</code>,
+<code>show route table inet.3</code> and
+<code>show ldp neighbor</code>.</p>
+<p>Common failure: VPN routes appear as <strong>hidden</strong> because
+the PE loopback has no LDP or RSVP route in <code>inet.3</code>, so the
+BGP next hop cannot be resolved.</p>
+<h3
+id="q17-what-are-the-building-blocks-of-junos-cos-and-how-would-you-prioritize-voice-traffic">Q17:
+What are the building blocks of Junos CoS, and how would you prioritize
+voice traffic?</h3>
+<p><strong>Answer:</strong> Junos <strong>class of service
+(CoS)</strong> works in a pipeline from classification to
+scheduling.</p>
+<ul>
+<li><strong>Classifiers</strong> (behavior aggregate, BA) map incoming
+code points such as DSCP or 802.1p into a <strong>forwarding
+class</strong> and <strong>loss priority</strong>. A <strong>multifield
+(MF) classifier</strong> achieves the same with a firewall filter using
+<code>then forwarding-class</code>.</li>
+<li><strong>Forwarding classes</strong> map to hardware
+<strong>queues</strong>. Default classes include best-effort,
+expedited-forwarding, assured-forwarding and network-control.</li>
+<li><strong>Schedulers</strong> define the per-queue behavior:
+<code>transmit-rate</code>, <code>buffer-size</code>,
+<code>priority</code> and drop profiles. A
+<strong>scheduler-map</strong> links forwarding classes to schedulers
+and is applied to an interface.</li>
+<li><strong>Rewrite rules</strong> set code points on egress so the next
+domain sees consistent markings.</li>
+<li><strong>Shaping</strong> (<code>shaping-rate</code>) caps the total
+rate of a port or unit; <strong>policers</strong> limit specific
+traffic.</li>
+<li><strong>Drop profiles</strong> configure RED behavior.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set class-of-service forwarding-classes class VOICE queue-num 5
+set class-of-service classifiers dscp CLS-IN forwarding-class VOICE loss-priority low code-points ef
+set class-of-service schedulers SCHED-VOICE priority high
+set class-of-service schedulers SCHED-VOICE transmit-rate percent 20
+set class-of-service scheduler-maps SMAP forwarding-class VOICE scheduler SCHED-VOICE
+set class-of-service interfaces xe-0/0/0 scheduler-map SMAP
+set class-of-service interfaces xe-0/0/0 unit 0 classifiers dscp CLS-IN</code></pre>
+<p>Exact queue counts, default maps and supported options vary by
+platform (MX, QFX and SRX differ), so always check platform
+documentation. Verify with
+<code>show class-of-service interface xe-0/0/0</code> and
+<code>show interfaces queue xe-0/0/0</code>.</p>
+<h3
+id="q18-how-is-layer-2-switching-configured-on-current-junos-qfx-and-ex-switches-els">Q18:
+How is Layer 2 switching configured on current Junos QFX and EX switches
+(ELS)?</h3>
+<p><strong>Answer:</strong> Current QFX and EX software uses the
+<strong>Enhanced Layer 2 Software (ELS)</strong> syntax. VLANs are
+defined at the top level under <code>vlans</code>, and switching ports
+use <code>family ethernet-switching</code> on a logical unit.</p>
+<ul>
+<li><code>interface-mode access</code> or
+<code>interface-mode trunk</code> selects the port role. Trunks carry
+the VLANs in <code>vlan members</code>, and <code>native-vlan-id</code>
+handles untagged frames.</li>
+<li>A VLAN's Layer 3 gateway is an <strong>IRB</strong> interface bound
+with <code>l3-interface irb.N</code>. IRB interfaces get their IP
+address like any routed unit.</li>
+<li><strong>LAG</strong> uses <code>aggregated-ether-options</code> with
+<strong>LACP</strong>. Each member is attached with
+<code>ether-options 802.3ad aeN</code>, and the device count must be set
+under <code>chassis aggregated-devices</code>.</li>
+<li>Loop prevention uses <code>rstp</code>, <code>mstp</code> or
+<code>vstp</code>; edge ports can be protected with
+<code>bpdu-block-on-edge</code>.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set vlans V100 vlan-id 100
+set vlans V100 l3-interface irb.100
+set interfaces irb unit 100 family inet address 10.1.100.1/24
+set interfaces xe-0/0/1 unit 0 family ethernet-switching interface-mode access vlan members V100
+set chassis aggregated-devices ethernet device-count 2
+set interfaces xe-0/0/2 ether-options 802.3ad ae0
+set interfaces ae0 aggregated-ether-options lacp active
+set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk vlan members V100
+set protocols rstp interface all</code></pre>
+<p>Verify with <code>show vlans</code>,
+<code>show ethernet-switching table</code>,
+<code>show lacp interfaces</code> and
+<code>show spanning-tree interface</code>.</p>
+<p>Cisco comparison: Junos uses names for VLANs rather than a global
+<code>vlan database</code>, and there is no <code>switchport</code>
+command, since the mode lives under the family.</p>
+<h3
+id="q19-explain-the-evpn-vxlan-architecture-including-underlay-versus-overlay.">Q19:
+Explain the EVPN-VXLAN architecture, including underlay versus
+overlay.</h3>
+<p><strong>Answer:</strong> <strong>EVPN-VXLAN</strong> is a
+standards-based data center fabric. VXLAN is the <strong>data
+plane</strong> that tunnels Layer 2 frames over IP using a 24-bit
+<strong>VNI</strong>; EVPN, carried in <strong>MP-BGP</strong>, is the
+<strong>control plane</strong> that distributes MAC and IP reachability
+instead of flood-and-learn.</p>
+<ul>
+<li><strong>Underlay</strong>: a routed IP fabric (typically leaf-spine)
+that gives every <strong>VTEP</strong> loopback reachability. It is
+built with eBGP, OSPF or IS-IS and usually uses ECMP. It carries no
+tenant routes.</li>
+<li><strong>Overlay</strong>: BGP sessions with
+<code>family evpn signaling</code>, either iBGP with spines as route
+reflectors or eBGP between loopbacks. Tenant MACs and prefixes ride
+here.</li>
+<li><strong>VTEPs</strong> sit on leaves (and sometimes on border leaves
+or MX gateways). Servers connect to leaves, either single-homed or
+through <strong>ESI-LAG</strong>.</li>
+<li>A fabric can use <strong>centrally routed bridging (CRB)</strong>,
+with gateways on spines, or <strong>edge routed bridging (ERB)</strong>,
+with an <strong>anycast gateway</strong> on each leaf.</li>
+</ul>
+<p>Benefits:</p>
+<ul>
+<li>No spanning tree across the fabric and no large flood domains.</li>
+<li>ARP suppression, using the MAC/IP routes the leaf already
+knows.</li>
+<li>Multi-tenancy with VRFs and type-5 routes.</li>
+<li>Active-active multihoming without MC-LAG.</li>
+</ul>
+<p>Platforms: QFX5k and QFX10k, and MX as DCI or gateway. Exact feature
+support depends on model and release.</p>
+<p><strong>Follow-up questions:</strong> Why use iBGP overlay over eBGP
+underlay? How do you size VNIs? Where is the border leaf placed and what
+does it do?</p>
+<h3
+id="q20-describe-the-evpn-route-types-and-what-each-is-used-for.">Q20:
+Describe the EVPN route types and what each is used for.</h3>
+<p><strong>Answer:</strong> EVPN defines several route types carried in
+<code>bgp.evpn.0</code>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Ethernet Auto-Discovery</td>
+<td>Per-ESI and per-EVI. Supports fast convergence (mass withdrawal) and
+<strong>aliasing</strong> for load balancing to a multihomed site</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>MAC/IP Advertisement</td>
+<td>Advertises a host MAC, optionally with its IP, plus labels (L2 VNI,
+and L3 VNI for symmetric routing)</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Inclusive Multicast Ethernet Tag</td>
+<td>Announces VTEP membership of a VNI and builds the
+<strong>BUM</strong> replication list (ingress replication)</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Ethernet Segment</td>
+<td>Lets PEs on the same segment discover each other and run
+<strong>designated forwarder (DF)</strong> election</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>IP Prefix</td>
+<td>Advertises IP prefixes (routed subnets, defaults, external routes)
+for inter-subnet routing in a VRF</td>
+</tr>
+</tbody>
+</table>
+<p>How they fit together:</p>
+<ul>
+<li>A new host triggers a <strong>type 2</strong> route from its leaf;
+remote leaves install the MAC in the bridge table, pointing at a VXLAN
+tunnel.</li>
+<li><strong>Type 3</strong> routes build the tunnel set for broadcast,
+unknown unicast and multicast.</li>
+<li><strong>Type 1</strong> and <strong>type 4</strong> routes support
+multihoming.</li>
+<li><strong>Type 5</strong> carries subnet routes, which keeps a route
+to a subnet even when no host is known.</li>
+</ul>
+<p>Verification: <code>show route table bgp.evpn.0</code> and filtering
+with <code>| match "^2:"</code>, or <code>show evpn database</code>.</p>
+<div class="accuracy">
+<p>Type 5 routes are not only for external networks. In ERB designs they
+also provide inter-VNI routing between leaves using the tenant VRF and a
+dedicated L3 VNI.</p>
+</div>
+<h3
+id="q21-how-does-esi-lag-multihoming-work-in-evpn-vxlan-and-how-is-it-different-from-mc-lag">Q21:
+How does ESI-LAG multihoming work in EVPN-VXLAN, and how is it different
+from MC-LAG?</h3>
+<p><strong>Answer:</strong> An <strong>ESI-LAG</strong> lets a server or
+switch bond links to two or more leaves as one LAG using standard LACP.
+The leaves share an <strong>Ethernet Segment Identifier (ESI)</strong>
+and the same LACP system ID, so the server sees a single partner.</p>
+<ul>
+<li>Mode <strong>all-active</strong> allows traffic in both directions
+across all leaves of the segment; <strong>single-active</strong> uses
+one leaf at a time.</li>
+<li><strong>Type 4</strong> routes let the leaves discover each other
+and elect a <strong>designated forwarder</strong> per VLAN/VNI for BUM
+traffic toward the host.</li>
+<li><strong>Type 1</strong> routes provide <strong>aliasing</strong>
+(remote leaves can load-balance to any leaf on the segment, even if the
+MAC was learned from only one) and <strong>mass withdrawal</strong>
+(when a link fails, one per-ESI withdrawal flushes all MACs
+quickly).</li>
+<li><strong>Split horizon</strong> or local bias prevents BUM frames
+from looping back to the same segment.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set interfaces ae0 esi 00:11:11:11:11:11:11:11:11:11
+set interfaces ae0 esi all-active
+set interfaces ae0 aggregated-ether-options lacp active
+set interfaces ae0 aggregated-ether-options lacp system-id 00:00:00:11:11:11
+set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk vlan members V100</code></pre>
+<p>The ESI and LACP system ID must be identical on every leaf attached
+to that segment.</p>
+<p>Compared with <strong>MC-LAG</strong>:</p>
+<ul>
+<li>ESI-LAG is standards-based, uses BGP as the control plane and is not
+limited to two peers.</li>
+<li>MC-LAG needs ICCP and an inter-chassis link and is a vendor design
+restricted to a pair.</li>
+<li>ESI-LAG scales better and is the preferred model in new
+fabrics.</li>
+</ul>
+<h3
+id="q22-what-is-an-anycast-gateway-and-how-do-symmetric-and-asymmetric-irb-models-differ-in-evpn-vxlan">Q22:
+What is an anycast gateway and how do symmetric and asymmetric IRB
+models differ in EVPN-VXLAN?</h3>
+<p><strong>Answer:</strong> An <strong>anycast gateway</strong> gives
+every leaf the same default-gateway IP and the same MAC for a subnet, so
+a host always finds its gateway on its local leaf, and a VM can move
+without changing ARP state. On Junos this is commonly configured with a
+<code>virtual-gateway-address</code> on the IRB (each leaf having its
+own unique IRB address) or by using identical addresses per leaf with
+the appropriate EVPN default-gateway option. Exact knobs depend on
+platform and release.</p>
+<p><strong>Asymmetric IRB</strong>:</p>
+<ul>
+<li>The ingress leaf routes and then bridges. It needs every destination
+VNI configured, even if it has no local hosts in it.</li>
+<li>Return traffic does the same in reverse, which makes the paths
+asymmetric.</li>
+<li>Simple, but does not scale in a large multi-tenant fabric.</li>
+</ul>
+<p><strong>Symmetric IRB</strong>:</p>
+<ul>
+<li>Both ingress and egress leaves route. Inter-subnet traffic is
+carried in a tenant-wide <strong>L3 VNI</strong> and the tenant
+VRF.</li>
+<li>Each leaf needs only the VLANs and VNIs that it actually hosts, plus
+the L3 VNI. Type 2 routes carry the L3 label, and <strong>type
+5</strong> routes carry subnet prefixes
+(<code>protocols evpn ip-prefix-routes</code> inside the VRF).</li>
+<li>This is the common design for scale.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th>Asymmetric</th>
+<th>Symmetric</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Lookup</td>
+<td>Bridge-route-bridge</td>
+<td>Route-route</td>
+</tr>
+<tr class="even">
+<td>VNIs on each leaf</td>
+<td>All VNIs in the tenant</td>
+<td>Local VNIs plus L3 VNI</td>
+</tr>
+<tr class="odd">
+<td>Scale</td>
+<td>Limited</td>
+<td>Better</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Design considerations:</strong> ARP suppression should be
+enabled; the border leaf imports external routes into the tenant VRF;
+the gateway must not conflict with any physical device address.</p>
+<h3
+id="q23-show-a-minimal-evpn-vxlan-leaf-configuration-on-qfx-and-how-you-verify-it.">Q23:
+Show a minimal EVPN-VXLAN leaf configuration on QFX and how you verify
+it.</h3>
+<p><strong>Answer:</strong> Below is a bare-bones <strong>QFX5k
+leaf</strong> configuration using an iBGP EVPN overlay to a spine route
+reflector. Underlay reachability between loopbacks is assumed (via eBGP
+or an IGP), and exact syntax can vary by platform and release.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set routing-options autonomous-system 65000
+set interfaces lo0 unit 0 family inet address 10.255.1.1/32
+set switch-options vtep-source-interface lo0.0
+set switch-options route-distinguisher 10.255.1.1:1
+set switch-options vrf-target target:65000:1
+set protocols evpn encapsulation vxlan
+set protocols evpn extended-vni-list all
+set protocols evpn multicast-mode ingress-replication
+set vlans V100 vlan-id 100
+set vlans V100 vxlan vni 10100
+set interfaces xe-0/0/1 unit 0 family ethernet-switching interface-mode access vlan members V100
+set protocols bgp group OVERLAY type internal
+set protocols bgp group OVERLAY local-address 10.255.1.1
+set protocols bgp group OVERLAY family evpn signaling
+set protocols bgp group OVERLAY neighbor 10.255.0.1</code></pre>
+<p>What each block does:</p>
+<ul>
+<li><code>vtep-source-interface</code> fixes the tunnel source to the
+loopback.</li>
+<li>The RD makes routes unique and <code>vrf-target</code> controls
+import and export.</li>
+<li><code>extended-vni-list all</code> enables EVPN for all configured
+VNIs.</li>
+<li><code>ingress-replication</code> lets the leaf send BUM frames as
+unicast copies to each remote VTEP learned from type 3 routes.</li>
+</ul>
+<p><strong>Troubleshooting</strong> checklist:</p>
+<ul>
+<li><code>show bgp summary</code> for an Established overlay
+session.</li>
+<li><code>show route table bgp.evpn.0</code> for type 2 and 3
+routes.</li>
+<li><code>show evpn database</code> for learned MACs.</li>
+<li><code>show ethernet-switching vxlan-tunnel-end-point remote</code>
+for remote VTEPs.</li>
+<li><code>show ethernet-switching table</code> for MAC entries pointing
+at the tunnel.</li>
+</ul>
+<p>If the BGP session is up but no remote VTEPs appear, check route
+targets, VNI mapping and that the underlay loopbacks can ping each other
+with <code>source</code> set to the loopback.</p>
+<h3
+id="q24-how-do-junos-firewall-filters-differ-from-srx-security-policies">Q24:
+How do Junos firewall filters differ from SRX security policies?</h3>
+<p><strong>Answer:</strong> They solve different problems.</p>
+<p><strong>Firewall filters</strong> are <strong>stateless</strong>
+packet filters applied to interfaces (per family and direction) or to
+<code>lo0</code> to protect the RE. Terms match header fields and then
+act: <code>accept</code>, <code>discard</code>, <code>reject</code>,
+<code>count</code>, <code>log</code>, <code>policer</code>,
+<code>forwarding-class</code>, <code>next term</code>. They exist on all
+Junos platforms, run in hardware on MX and QFX, and support policing,
+counting and classification.</p>
+<p><strong>SRX security policies</strong> are <strong>stateful</strong>,
+work between <strong>security zones</strong> (<code>from-zone</code> to
+<code>to-zone</code>) and match source, destination, application and
+optionally user identity. They create sessions, support NAT, UTM, IDP
+and application services, and are evaluated per first packet of a
+flow.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Firewall filter</th>
+<th>SRX security policy</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>State</td>
+<td>Stateless</td>
+<td>Stateful sessions</td>
+</tr>
+<tr class="even">
+<td>Scope</td>
+<td>Interface or loopback</td>
+<td>Zone pair or global</td>
+</tr>
+<tr class="odd">
+<td>Typical job</td>
+<td>RE protection, policing, CoS marking</td>
+<td>Transit access control</td>
+</tr>
+<tr class="even">
+<td>Default</td>
+<td>Implicit <strong>discard</strong> at end</td>
+<td>Default deny between zones</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set firewall family inet filter PROTECT-RE term SSH from source-prefix-list MGMT-NETS
+set firewall family inet filter PROTECT-RE term SSH from protocol tcp
+set firewall family inet filter PROTECT-RE term SSH from destination-port ssh
+set firewall family inet filter PROTECT-RE term SSH then accept
+set firewall family inet filter PROTECT-RE term OTHER then discard
+set interfaces lo0 unit 0 family inet filter input PROTECT-RE</code></pre>
+<div class="accuracy">
+<p>Every firewall filter ends with an implicit discard. If you add a
+filter to <code>lo0</code> and forget to accept routing protocols (OSPF,
+BGP, BFD, ICMP, NTP), you will take the router down. Always add an
+explicit accept term for what is needed.</p>
+</div>
+<p>On SRX, access to the control plane is governed instead by zone and
+interface <code>host-inbound-traffic</code>.</p>
+<h3
+id="q25-how-do-srx-zones-and-security-policies-work-and-how-are-policies-evaluated">Q25:
+How do SRX zones and security policies work, and how are policies
+evaluated?</h3>
+<p><strong>Answer:</strong> On SRX, interfaces are placed into
+<strong>security zones</strong>. Traffic between zones is denied unless
+a <strong>security policy</strong> permits it. Policies are defined per
+direction (<code>from-zone X to-zone Y</code>), and addresses come from
+the <strong>address book</strong>.</p>
+<ul>
+<li>Policies are evaluated top to bottom, and the first match wins. A
+<strong>global policy</strong> is checked after zone-pair policies.</li>
+<li><code>then permit</code>, <code>deny</code> or <code>reject</code>.
+Add <code>log session-init</code> and <code>session-close</code> for
+logging and <code>count</code> for statistics.</li>
+<li>Use <code>insert policy A before policy B</code> to reorder.</li>
+<li>Traffic to the SRX itself is controlled with
+<code>host-inbound-traffic</code> (system services and protocols) on the
+zone or interface, not by security policies.</li>
+<li>Policies can invoke <code>application-services</code> (UTM, IDP,
+application firewall) and a <code>permit</code> for a flow creates a
+session so return traffic is allowed automatically.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set security zones security-zone trust interfaces ge-0/0/1.0
+set security zones security-zone trust host-inbound-traffic system-services ping
+set security zones security-zone untrust interfaces ge-0/0/0.0
+set security address-book global address WEB-SRV 192.168.10.10/32
+set security policies from-zone trust to-zone untrust policy ALLOW-WEB match source-address any
+set security policies from-zone trust to-zone untrust policy ALLOW-WEB match destination-address any
+set security policies from-zone trust to-zone untrust policy ALLOW-WEB match application junos-https
+set security policies from-zone trust to-zone untrust policy ALLOW-WEB then permit
+set security policies from-zone trust to-zone untrust policy ALLOW-WEB then log session-close</code></pre>
+<p>Check with <code>show security policies</code>,
+<code>show security zones</code>,
+<code>show security policies hit-count</code> and
+<code>show security match-policies</code>.</p>
+<p>Common mistake: forgetting that <strong>return</strong> traffic does
+not need its own policy, but that a policy in the wrong direction
+(to-zone and from-zone swapped) will match nothing.</p>
+<h3
+id="q26-how-does-nat-work-on-srx-and-in-what-order-are-nat-and-policy-evaluated">Q26:
+How does NAT work on SRX, and in what order are NAT and policy
+evaluated?</h3>
+<p><strong>Answer:</strong> SRX supports <strong>source NAT</strong>,
+<strong>destination NAT</strong> and <strong>static NAT</strong>. Each
+is configured as rule-sets (from a zone, interface or routing instance)
+containing rules with match conditions and an action.</p>
+<p>Order of operations for the first packet of a flow:</p>
+<ul>
+<li><strong>Static NAT</strong> and <strong>destination NAT</strong> are
+applied first, before the route lookup and policy lookup.</li>
+<li>Then the route lookup and security policy lookup occur.</li>
+<li><strong>Source NAT</strong> is applied after the policy has
+permitted the flow.</li>
+</ul>
+<p>Consequence: policies must reference the <strong>translated (real)
+destination address</strong> for destination NAT, and the
+<strong>original source address</strong> for source NAT. The zone for a
+destination NAT rule-set is the zone the packet arrives from.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set security nat source rule-set TRUST-OUT from zone trust
+set security nat source rule-set TRUST-OUT to zone untrust
+set security nat source rule-set TRUST-OUT rule R1 match source-address 192.168.10.0/24
+set security nat source rule-set TRUST-OUT rule R1 then source-nat interface
+set security nat destination pool WEB address 192.168.10.10/32
+set security nat destination rule-set DNAT from zone untrust
+set security nat destination rule-set DNAT rule R1 match destination-address 203.0.113.10/32
+set security nat destination rule-set DNAT rule R1 then destination-nat pool WEB
+set security nat proxy-arp interface ge-0/0/0.0 address 203.0.113.10/32</code></pre>
+<ul>
+<li><code>source-nat interface</code> gives PAT using the egress
+interface address; a <code>pool</code> supports address ranges.</li>
+<li><strong>Proxy ARP</strong> (or proxy NDP) is needed when the NAT
+address is in the same subnet as the SRX interface so the SRX answers
+ARP for it.</li>
+<li>Verify with <code>show security nat source summary</code>,
+<code>show security nat destination rule all</code> and
+<code>show security flow session</code>.</li>
+</ul>
+<h3 id="q27-what-are-srx-screens-and-how-do-you-apply-them">Q27: What
+are SRX screens, and how do you apply them?</h3>
+<p><strong>Answer:</strong> <strong>Screens</strong> are stateless and
+stateful checks that detect and block reconnaissance and
+denial-of-service behavior at the <strong>ingress zone</strong>, early
+in flow processing and before policy lookup. They protect against floods
+and malformed packets while using few resources.</p>
+<p>Common categories:</p>
+<ul>
+<li><strong>Flood protection</strong>: TCP SYN flood, UDP flood, ICMP
+flood, with alarm and attack thresholds and per-source or
+per-destination limits.</li>
+<li><strong>Packet anomalies</strong>: ping of death, land attack,
+teardrop, IP options or source routing, IP spoofing.</li>
+<li><strong>Scans</strong>: port scan and IP sweep detection.</li>
+<li><strong>Session limits</strong>: <code>limit-session</code> by
+source or destination to restrain a single host.</li>
+</ul>
+<p>A screen is defined as an <code>ids-option</code> profile and then
+attached to a zone, where it applies to traffic
+<strong>entering</strong> the zone.</p>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set security screen ids-option UNTRUST-SCREEN icmp ping-death
+set security screen ids-option UNTRUST-SCREEN tcp land
+set security screen ids-option UNTRUST-SCREEN tcp syn-flood attack-threshold 200
+set security screen ids-option UNTRUST-SCREEN tcp syn-flood timeout 20
+set security zones security-zone untrust screen UNTRUST-SCREEN</code></pre>
+<p>Verify with
+<code>show security screen ids-option UNTRUST-SCREEN</code> and
+<code>show security screen statistics zone untrust</code>.</p>
+<p>Design notes:</p>
+<ul>
+<li>Tune thresholds from observed baselines, because aggressive values
+can block legitimate bursts.</li>
+<li>Screens are not a substitute for upstream DDoS mitigation;
+volumetric attacks still saturate the link.</li>
+<li>Screens apply per zone, so internal zones may deserve lighter
+profiles.</li>
+</ul>
+<h3
+id="q28-what-is-the-difference-between-flow-mode-and-packet-mode-on-srx">Q28:
+What is the difference between flow mode and packet mode on SRX?</h3>
+<p><strong>Answer:</strong> SRX is <strong>flow-based</strong> by
+default. Flow mode makes the SRX a stateful firewall, while packet mode
+forwards packets like a conventional router without sessions.</p>
+<p><strong>Flow mode</strong> (first-packet processing):</p>
+<ul>
+<li>Screens run first, then session lookup. For a new session the SRX
+does route lookup, zone determination, policy lookup, NAT and creates a
+<strong>session</strong>.</li>
+<li>Later packets of the session take the fast path, matching the
+session table, and return traffic is matched to the same session.</li>
+<li>It enables security policies, NAT, ALG, UTM, IDP and IPsec.</li>
+</ul>
+<p><strong>Packet mode</strong>:</p>
+<ul>
+<li>Packets are handled statelessly, with only firewall filters
+controlling them.</li>
+<li>It is needed for protocols that flow mode does not process, notably
+<strong>MPLS</strong> (and on some releases IS-IS or IPv6 depending on
+configuration).</li>
+<li>Set per family, for example
+<code>set security forwarding-options family mpls mode packet-based</code>.</li>
+<li>Specific traffic can also be sent to packet mode using a firewall
+filter action.</li>
+</ul>
+<table>
+<thead>
+<tr class="header">
+<th>Item</th>
+<th>Flow mode</th>
+<th>Packet mode</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>State</td>
+<td>Sessions</td>
+<td>None</td>
+</tr>
+<tr class="even">
+<td>Policies and NAT</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr class="odd">
+<td>Use case</td>
+<td>Firewall and VPN</td>
+<td>MPLS and special transit</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Troubleshooting</strong>:
+<code>show security flow status</code> shows the mode per family;
+<code>show security flow session</code> lists active sessions.</p>
+<div class="update">
+<p>IPv6 transit handling on SRX depends on the forwarding mode
+configured under <code>security forwarding-options family inet6</code>;
+on many releases IPv6 is dropped until flow-based mode is enabled
+explicitly. Check release notes for your version.</p>
+</div>
+<h3
+id="q29-how-does-an-srx-chassis-cluster-provide-high-availability">Q29:
+How does an SRX chassis cluster provide high availability?</h3>
+<p><strong>Answer:</strong> A <strong>chassis cluster</strong> joins two
+identical SRX devices into one logical firewall with a shared
+configuration, synchronized state and failover.</p>
+<p>Components:</p>
+<ul>
+<li><strong>Control link</strong> carries heartbeats and configuration
+and RE synchronization.</li>
+<li><strong>Fabric link</strong> carries session-sync (RTO) traffic and
+forwards data when a packet arrives on one node but the session lives on
+the other.</li>
+<li><strong>Redundancy groups</strong>: <strong>RG0</strong> controls
+the Routing Engine (which node is primary for the control plane);
+<strong>RG1 and above</strong> control data-plane failover for
+interfaces.</li>
+<li><strong>Reth (redundant Ethernet) interfaces</strong> are logical
+interfaces made of one child on each node; the active child is on the
+primary node of the redundancy group.</li>
+<li>Failover is triggered by <strong>priority</strong>,
+<strong>interface monitoring</strong>, <strong>IP monitoring</strong> or
+manual failover; <code>preempt</code> allows the higher-priority node to
+take back control.</li>
+<li>Management through <code>fxp0</code> uses node-specific
+configuration groups (<code>node0</code> and <code>node1</code>).</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set chassis cluster reth-count 2
+set chassis cluster redundancy-group 1 node 0 priority 200
+set chassis cluster redundancy-group 1 node 1 priority 100
+set chassis cluster redundancy-group 1 preempt
+set interfaces reth0 redundant-ether-options redundancy-group 1
+set interfaces reth0 unit 0 family inet address 192.168.10.1/24
+set interfaces ge-0/0/1 gigether-options redundant-parent reth0
+set interfaces ge-5/0/1 gigether-options redundant-parent reth0</code></pre>
+<p>Clustering itself is enabled from operational mode with
+<code>set chassis cluster cluster-id 1 node 0 reboot</code> (and node 1
+on the other box). Verify with <code>show chassis cluster status</code>,
+<code>show chassis cluster interfaces</code> and
+<code>show chassis cluster statistics</code>.</p>
+<div class="update">
+<p>Newer releases and platforms also offer <strong>Multinode High
+Availability (MNHA)</strong>, where nodes can sit in different Layer 3
+domains and keep independent control planes. Verify platform and release
+support before choosing it over a classic chassis cluster.</p>
+</div>
+<h3
+id="q30-how-do-you-configure-a-route-based-ipsec-vpn-on-srx-using-st0-interfaces">Q30:
+How do you configure a route-based IPsec VPN on SRX using st0
+interfaces?</h3>
+<p><strong>Answer:</strong> A <strong>route-based VPN</strong> ties the
+IPsec tunnel to a <strong>secure tunnel interface (st0)</strong>. Any
+traffic routed to that interface is encrypted, so routing and security
+policy decide what goes in the tunnel (unlike policy-based VPNs where
+the policy action selects the tunnel).</p>
+<p>Building blocks:</p>
+<ul>
+<li><strong>IKE phase 1</strong>: proposal, policy (pre-shared key or
+certificates) and <strong>gateway</strong> (peer IP and external
+interface).</li>
+<li><strong>IPsec phase 2</strong>: proposal, policy and
+<strong>vpn</strong> object that binds <code>st0.0</code> to the
+gateway.</li>
+<li>Put <code>st0.0</code> in a zone and permit traffic with
+policies.</li>
+<li>Route traffic to the remote subnet via <code>st0.0</code> (static or
+dynamic such as OSPF over st0).</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set security ike proposal IKE-P authentication-method pre-shared-keys
+set security ike proposal IKE-P dh-group group14
+set security ike proposal IKE-P authentication-algorithm sha-256
+set security ike proposal IKE-P encryption-algorithm aes-256-cbc
+set security ike policy IKE-POL mode main
+set security ike policy IKE-POL proposals IKE-P
+set security ike policy IKE-POL pre-shared-key ascii-text &quot;ChangeMe-Secret&quot;
+set security ike gateway GW-BRANCH ike-policy IKE-POL
+set security ike gateway GW-BRANCH address 198.51.100.2
+set security ike gateway GW-BRANCH external-interface ge-0/0/0.0
+set security ipsec proposal IPSEC-P protocol esp
+set security ipsec proposal IPSEC-P authentication-algorithm hmac-sha-256-128
+set security ipsec proposal IPSEC-P encryption-algorithm aes-256-cbc
+set security ipsec policy IPSEC-POL perfect-forward-secrecy keys group14
+set security ipsec policy IPSEC-POL proposals IPSEC-P
+set security ipsec vpn VPN-BRANCH bind-interface st0.0
+set security ipsec vpn VPN-BRANCH ike gateway GW-BRANCH
+set security ipsec vpn VPN-BRANCH ike ipsec-policy IPSEC-POL
+set interfaces st0 unit 0 family inet address 10.99.0.1/30
+set security zones security-zone vpn interfaces st0.0
+set routing-options static route 192.168.20.0/24 next-hop st0.0</code></pre>
+<p>This example uses IKEv1 main mode; IKEv2 is preferred where both ends
+support it. Verify with
+<code>show security ike security-associations</code> and
+<code>show security ipsec security-associations</code>. When
+interoperating with other vendors, mismatched proxy IDs are common and
+are addressed with <code>proxy-identity</code> or
+<code>traffic-selector</code>.</p>
+<h3
+id="q31-which-commands-do-you-use-to-inspect-the-routing-table-and-forwarding-table-in-junos">Q31:
+Which commands do you use to inspect the routing table and forwarding
+table in Junos?</h3>
+<p><strong>Answer:</strong> Start in the <strong>RIB</strong> and then
+confirm the <strong>FIB</strong>.</p>
+<ul>
+<li><code>show route</code> lists all routes. An asterisk
+(<code>*</code>) marks the <strong>active</strong> route;
+<code>[OSPF/10]</code> shows protocol and preference.</li>
+<li><code>show route 10.1.1.0/24 exact</code> shows one prefix.
+<code>show route 10.1.1.5</code> shows the best match, and
+<code>show route best 10.1.1.5</code> returns only the active
+route.</li>
+<li><code>show route protocol bgp</code>, <code>protocol ospf</code>,
+<code>protocol static</code> filter by source.
+<code>show route table inet.0</code> or <code>table CUSTA.inet.0</code>
+selects a specific table.</li>
+<li><code>show route extensive</code> shows every attribute, including
+next hop, AS path, local preference, communities and why a path was
+chosen or rejected.</li>
+<li><code>show route receive-protocol bgp 203.0.113.1</code> shows what
+a neighbor sent, and
+<code>show route advertising-protocol bgp 203.0.113.1</code> shows what
+you advertise.</li>
+<li><code>show route hidden</code> lists routes held in the table but
+not usable.</li>
+<li><code>show route forwarding-table destination 10.1.1.5</code> shows
+the FIB entry the PFE uses.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>user@mx1&gt; show route 10.1.1.0/24 exact extensive
+user@mx1&gt; show route protocol bgp table inet.0
+user@mx1&gt; show route forwarding-table destination 10.1.1.5
+user@mx1&gt; show route hidden extensive</code></pre>
+<div class="accuracy">
+<p>A route that appears in <code>show route</code> is not guaranteed to
+be forwarding. Always compare with the forwarding table, since a missing
+or discard next hop in the FIB explains many blackholes.</p>
+</div>
+<p>Hidden routes usually mean the next hop is unresolved, an import
+policy rejected the route (with <code>keep all</code> configured), or an
+AS-path loop was detected.</p>
+<h3
+id="q32-a-bgp-session-is-not-established.-how-do-you-troubleshoot-it-on-junos">Q32:
+A BGP session is not Established. How do you troubleshoot it on
+Junos?</h3>
+<p><strong>Answer:</strong> Work from the transport upward.</p>
+<ol type="1">
+<li><code>show bgp summary</code> shows state per peer:
+<strong>Idle</strong>, <strong>Connect</strong>,
+<strong>Active</strong>, <strong>OpenSent</strong>,
+<strong>OpenConfirm</strong>, <strong>Established</strong>.</li>
+<li><code>show bgp neighbor 203.0.113.1</code> shows the last state,
+last error, and the notification codes exchanged.</li>
+<li>Check reachability:
+<code>ping 203.0.113.1 source 203.0.113.2 rapid</code>. For loopback
+peering, confirm the IGP or static route exists and
+<code>local-address</code> matches.</li>
+<li>Verify TCP port 179 is permitted in both directions, including any
+<code>lo0</code> filter or SRX <code>host-inbound-traffic</code>
+allowing <code>bgp</code>.</li>
+<li>Check configuration consistency: <code>peer-as</code> matches,
+<code>autonomous-system</code> is set, <code>multihop</code> is
+configured for eBGP over loopbacks, authentication keys match, and
+address families match.</li>
+<li>Look at <code>show log messages | match bgp</code> and enable BGP
+<code>traceoptions</code> if needed.</li>
+</ol>
+<p>State hints:</p>
+<ul>
+<li><strong>Idle</strong>: no route to the peer, an administrative stop,
+or hold-down after repeated failures.</li>
+<li><strong>Active</strong>: TCP connects fail, usually reachability, a
+filter or the wrong source address.</li>
+<li><strong>OpenSent</strong>: the peer does not answer the Open, which
+is often an AS or capability mismatch.</li>
+<li>Flapping Established: hold timer expiry, MTU problems, or CPU
+issues.</li>
+</ul>
+<p>Once up, confirm routes with
+<code>show route receive-protocol bgp ...</code> and
+<code>show route advertising-protocol bgp ...</code>. Use
+<code>clear bgp neighbor 203.0.113.1 soft</code> to re-apply policy
+without tearing the session down; a hard clear resets the session and
+should be used with care.</p>
+<h3
+id="q33-how-do-you-use-ping-traceroute-and-monitor-traffic-effectively-and-what-are-their-limits">Q33:
+How do you use ping, traceroute and <code>monitor traffic</code>
+effectively, and what are their limits?</h3>
+<p><strong>Answer:</strong></p>
+<p><strong>ping</strong> has useful options: <code>source</code> sets
+the source address (essential for testing routing and VPNs),
+<code>count</code>, <code>rapid</code>, <code>size</code>,
+<code>do-not-fragment</code> (path MTU testing) and
+<code>routing-instance</code> for VRFs.</p>
+<p><strong>traceroute</strong> (also with <code>source</code> and
+<code>routing-instance</code>) shows the hop-by-hop L3 path;
+<code>no-resolve</code> speeds up output.</p>
+<p><strong>monitor traffic</strong> is a tcpdump-like capture on the
+RE:</p>
+<ul>
+<li><code>monitor traffic interface ge-0/0/1 no-resolve size 1500 matching "tcp port 179"</code></li>
+<li>Stop it with Ctrl+C.</li>
+<li><code>write-file</code> saves the capture to a pcap.</li>
+</ul>
+<div class="accuracy">
+<p><code>monitor traffic</code> only sees packets sent to or from the
+<strong>Routing Engine</strong>. It does not capture transit traffic
+passing through the PFE, so an empty capture does not prove nothing is
+flowing.</p>
+</div>
+<p>To see transit traffic you use other tools:</p>
+<ul>
+<li><strong>Port mirroring</strong> (firewall filter action
+<code>port-mirror</code>, or interface mirroring configuration) to a
+monitoring port.</li>
+<li>A firewall filter with <code>count</code> or <code>log</code> to
+confirm that traffic arrives (<code>show firewall filter NAME</code>,
+<code>show firewall log</code>).</li>
+<li><strong>Sampling</strong> (for example Flow or IPFIX) for
+statistics.</li>
+<li>On SRX, flow traceoptions and
+<code>show security flow session</code>.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>user@mx1&gt; ping 10.1.1.1 source 192.0.2.1 count 5 rapid
+user@mx1&gt; ping 10.1.1.1 do-not-fragment size 1472
+user@mx1&gt; ping 10.1.1.1 routing-instance CUSTA
+user@mx1&gt; traceroute 10.1.1.1 no-resolve
+user@mx1&gt; monitor traffic interface ge-0/0/1 no-resolve matching &quot;icmp&quot;</code></pre>
+<p>If ping works but applications fail, test with larger packets for MTU
+and check for firewall filters or security policies.</p>
+<h3
+id="q34-how-do-you-troubleshoot-a-traffic-flow-on-an-srx-that-is-being-dropped">Q34:
+How do you troubleshoot a traffic flow on an SRX that is being
+dropped?</h3>
+<p><strong>Answer:</strong> Follow the first-packet path: screen,
+session, route, zone, policy, NAT.</p>
+<ol type="1">
+<li><strong>Check for an existing session</strong>:
+<code>show security flow session source-prefix 192.168.10.5 destination-prefix 203.0.113.50</code>.
+The output shows in/out tuples, zones, policy ID and timeout. No session
+means the first packet was dropped or never arrived.</li>
+<li><strong>Check the policy decision</strong>:
+<code>show security match-policies from-zone trust to-zone untrust source-ip 192.168.10.5 destination-ip 203.0.113.50 protocol tcp destination-port 443 source-port 50000</code>
+tells you which policy would match.</li>
+<li><strong>Verify zones and routing</strong>:
+<code>show route 203.0.113.50</code>, <code>show security zones</code>.
+A missing route or the interface in the wrong zone is a classic
+cause.</li>
+<li><strong>Check hit counts and screens</strong>:
+<code>show security policies hit-count</code>,
+<code>show security screen statistics zone trust</code>.</li>
+<li><strong>Check NAT</strong>:
+<code>show security nat source rule all</code>, and remember destination
+NAT occurs before the policy.</li>
+<li><strong>Use flow traceoptions</strong> as the last resort for exact
+reasons.</li>
+</ol>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set security flow traceoptions file FLOW-TRACE size 1m
+set security flow traceoptions flag basic-datapath
+set security flow traceoptions packet-filter PF1 source-prefix 192.168.10.5/32
+set security flow traceoptions packet-filter PF1 destination-prefix 203.0.113.50/32</code></pre>
+<p>Read the result with <code>show log FLOW-TRACE</code>, and then
+<strong>delete the traceoptions</strong> because tracing consumes
+resources. Also remember to use packet filters to narrow what is
+traced.</p>
+<p>Drop reasons you will see include "no route", "policy denied",
+"screen", "no session", and "TCP sequence check failed", particularly
+after asymmetric routing in a cluster.</p>
+<h3
+id="q35-how-are-software-upgrades-done-on-junos-and-what-are-issu-and-nssu">Q35:
+How are software upgrades done on Junos, and what are ISSU and
+NSSU?</h3>
+<p><strong>Answer:</strong> The standard workflow:</p>
+<ul>
+<li>Copy the package to <code>/var/tmp</code> (SCP or
+<code>file copy</code>), check disk space with
+<code>show system storage</code> and
+<code>request system storage cleanup</code>.</li>
+<li><code>request system software add /var/tmp/PACKAGE.tgz</code>
+installs the image and validates the configuration against it by default
+(<code>no-validate</code> skips this). Then
+<code>request system reboot</code>.</li>
+<li><code>request system snapshot</code> backs up the current boot
+media. <code>request system software rollback</code> returns to the
+previous installation if needed.</li>
+<li>Confirm with <code>show version</code>, then verify protocols,
+interfaces and sessions.</li>
+</ul>
+<p>For dual-RE platforms, upgrade the <strong>backup RE</strong> first,
+switch mastership with
+<code>request chassis routing-engine master switch</code>, then upgrade
+the other. This relies on <strong>GRES</strong> and <strong>NSR</strong>
+or graceful restart.</p>
+<p><strong>ISSU (unified in-service software upgrade)</strong>:</p>
+<ul>
+<li>Dual-RE routers such as MX with GRES and NSR enabled can upgrade
+with minimal packet loss using
+<code>request system software in-service-upgrade</code>.</li>
+<li>Only certain release combinations and platforms are supported, and
+some features restrict it.</li>
+</ul>
+<p><strong>NSSU (nonstop software upgrade)</strong>:</p>
+<ul>
+<li>For EX and QFX Virtual Chassis or similar multi-member systems,
+upgrading members one at a time to preserve forwarding using
+<code>request system software nonstop-upgrade</code>.</li>
+</ul>
+<p>SRX chassis clusters have their own in-service procedure (ICU) on
+supported platforms, otherwise upgrade one node at a time and fail over
+manually.</p>
+<div class="accuracy">
+<p>"In-service" does not mean "zero impact". Expect brief loss on some
+platforms and check release notes and support matrices before promising
+no downtime. Always have a rollback plan and console access.</p>
+</div>
+<div class="update">
+<p>Newer MX models using the host-based (vmhost) architecture use
+<code>request vmhost software add</code> instead of the classic
+<code>request system software add</code>.</p>
+</div>
+<h3
+id="q36-what-are-the-biggest-pitfalls-when-moving-from-cisco-ios-to-junos-and-how-do-the-two-compare">Q36:
+What are the biggest pitfalls when moving from Cisco IOS to Junos, and
+how do the two compare?</h3>
+<p><strong>Answer:</strong> The tools are similar, but the
+<strong>defaults and models</strong> differ.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Topic</th>
+<th>Cisco IOS or IOS XE</th>
+<th>Junos</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Config model</td>
+<td>Changes are live immediately</td>
+<td>Candidate plus <strong>commit</strong>, rollback history</td>
+</tr>
+<tr class="even">
+<td>Interfaces</td>
+<td><code>no shutdown</code> required</td>
+<td>Enabled by default, <code>disable</code> to shut</td>
+</tr>
+<tr class="odd">
+<td>IP address</td>
+<td>On the interface</td>
+<td>On a <strong>unit</strong> under a <strong>family</strong></td>
+</tr>
+<tr class="even">
+<td>OSPF</td>
+<td><code>network</code> statements</td>
+<td>Interfaces listed under areas</td>
+</tr>
+<tr class="odd">
+<td>Redistribution</td>
+<td><code>redistribute</code></td>
+<td><strong>Export policy</strong></td>
+</tr>
+<tr class="even">
+<td>BGP</td>
+<td><code>neighbor</code> commands plus <code>send-community</code></td>
+<td>Groups, communities sent by default</td>
+</tr>
+<tr class="odd">
+<td>Route policy</td>
+<td>Route-map with implicit deny</td>
+<td>Policy with default-policy fall-through</td>
+</tr>
+<tr class="even">
+<td>ACL</td>
+<td>Numbered or named, wildcard masks</td>
+<td>Firewall filter, CIDR prefixes, implicit discard</td>
+</tr>
+<tr class="odd">
+<td>Save</td>
+<td><code>write memory</code></td>
+<td><code>commit</code></td>
+</tr>
+<tr class="even">
+<td>MTU</td>
+<td>IP MTU excludes L2 header</td>
+<td>Interface MTU <strong>includes</strong> L2 header</td>
+</tr>
+</tbody>
+</table>
+<p>Pitfalls:</p>
+<ul>
+<li>Forgetting <code>family iso</code> or <code>family mpls</code> on
+units and wondering why IS-IS or LDP stays down.</li>
+<li>A <code>lo0</code> filter that blocks routing protocols.</li>
+<li>BGP advertising nothing because there is no export policy for local
+routes (Junos advertises only active BGP routes by default).</li>
+<li>iBGP routes learned from an eBGP peer showing as hidden or unusable,
+because the next hop is not changed by default and the external next hop
+is not resolvable in the IGP: use <code>then next-hop self</code> in an
+export policy (or advertise the link into the IGP).</li>
+<li>MTU mismatches when matching Cisco and Junos interface MTU
+values.</li>
+</ul>
+<p><strong>Follow-up questions:</strong> How would you verify an OSPF
+adjacency issue with MTU on both vendors? What happens to an IOS
+route-map <code>permit 10</code> without a <code>match</code> when
+translated to Junos?</p>
+<h3
+id="q37-design-a-multi-tenant-data-center-fabric-with-evpn-vxlan-on-juniper.-what-decisions-would-you-make">Q37:
+Design a multi-tenant data center fabric with EVPN-VXLAN on Juniper.
+What decisions would you make?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> 40 racks, 3
+tenants, hosts dual-homed, need inter-tenant isolation with controlled
+external access.</p>
+<p><strong>Architecture perspective:</strong></p>
+<ul>
+<li><strong>Topology</strong>: a 3-stage Clos with 4 spines and a leaf
+per rack, plus 2 border leaves for external connectivity. Keep every
+leaf equally connected to every spine for ECMP.</li>
+<li><strong>Underlay</strong>: eBGP per link with a unique ASN per leaf
+and a shared spine ASN, or an IGP if the team prefers. Advertise only
+loopbacks. Enable multipath with <code>multiple-as</code> and
+<code>load-balance per-packet</code> in a forwarding-table export policy
+(in practice a per-flow hash). Use /31 links and BFD.</li>
+<li><strong>Overlay</strong>: eBGP or iBGP EVPN between loopbacks, with
+spines acting as route servers or route reflectors.</li>
+<li><strong>Tenancy</strong>: one <strong>VRF</strong> per tenant with
+its own L3 VNI, VLAN-to-VNI mappings per subnet, and route targets
+limiting import.</li>
+<li><strong>Gateways</strong>: <strong>ERB</strong> with an
+<strong>anycast gateway</strong> and symmetric IRB, which keeps routing
+at the leaf.</li>
+<li><strong>Host connectivity</strong>: <strong>ESI-LAG</strong>
+all-active with LACP, in place of MC-LAG.</li>
+<li><strong>External</strong>: border leaves connect to firewalls (SRX)
+or routers, using type-5 routes into the tenant VRFs, with route targets
+controlling leaking.</li>
+</ul>
+<p><strong>Design considerations:</strong> MTU must account for VXLAN
+overhead (about 50 bytes, so use jumbo frames fabric-wide); BUM handling
+via ingress replication or multicast underlay; scale limits of the
+chosen platform (MAC, route and VNI tables); automation using templates,
+apply-groups and validation of the underlay before overlay.</p>
+<p><strong>Common mistakes:</strong> inconsistent MTU, missing route
+targets, forgetting loopback reachability, mixing ESI and LACP IDs, and
+putting stateful firewalls in an asymmetric path.</p>
+<h3
+id="q38-design-bgp-policy-for-a-dual-homed-internet-edge-with-a-primary-and-backup-isp-on-mx.">Q38:
+Design BGP policy for a dual-homed internet edge with a primary and
+backup ISP on MX.</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> AS 65001 owns
+192.0.2.0/24 (documentation range used as a stand-in for the public
+block). ISP-A (AS 65100, peer 203.0.113.1) is the primary; ISP-B (AS
+65200, peer 198.51.100.1) is the backup.</p>
+<p><strong>Goals:</strong></p>
+<ul>
+<li>Outbound: prefer ISP-A for all destinations.</li>
+<li>Inbound: attract return traffic through ISP-A and keep ISP-B as
+backup.</li>
+<li>Safety: never become a transit AS and reject bogons.</li>
+</ul>
+<p><strong>Junos configuration:</strong></p>
+<pre><code>set routing-options static route 192.0.2.0/24 discard
+set policy-options prefix-list MY-PREFIXES 192.0.2.0/24
+set policy-options policy-statement BOGON-FILTER term BOGONS from route-filter 10.0.0.0/8 orlonger
+set policy-options policy-statement BOGON-FILTER term BOGONS from route-filter 172.16.0.0/12 orlonger
+set policy-options policy-statement BOGON-FILTER term BOGONS from route-filter 192.168.0.0/16 orlonger
+set policy-options policy-statement BOGON-FILTER term BOGONS then reject
+set policy-options policy-statement ISPA-IN term ALL then local-preference 200
+set policy-options policy-statement ISPA-IN term ALL then accept
+set policy-options policy-statement ISPB-IN term ALL then local-preference 100
+set policy-options policy-statement ISPB-IN term ALL then accept
+set policy-options policy-statement ISPA-OUT term MINE from protocol static
+set policy-options policy-statement ISPA-OUT term MINE from prefix-list MY-PREFIXES
+set policy-options policy-statement ISPA-OUT term MINE then accept
+set policy-options policy-statement ISPA-OUT term REST then reject
+set policy-options policy-statement ISPB-OUT term MINE from protocol static
+set policy-options policy-statement ISPB-OUT term MINE from prefix-list MY-PREFIXES
+set policy-options policy-statement ISPB-OUT term MINE then as-path-prepend &quot;65001 65001 65001&quot;
+set policy-options policy-statement ISPB-OUT term MINE then accept
+set policy-options policy-statement ISPB-OUT term REST then reject
+set protocols bgp group ISPA type external
+set protocols bgp group ISPA peer-as 65100
+set protocols bgp group ISPA import [ BOGON-FILTER ISPA-IN ]
+set protocols bgp group ISPA export ISPA-OUT
+set protocols bgp group ISPA neighbor 203.0.113.1
+set protocols bgp group ISPB type external
+set protocols bgp group ISPB peer-as 65200
+set protocols bgp group ISPB import [ BOGON-FILTER ISPB-IN ]
+set protocols bgp group ISPB export ISPB-OUT
+set protocols bgp group ISPB neighbor 198.51.100.1</code></pre>
+<p>Logic: the import chain falls from BOGON-FILTER to the ISP-specific
+policy because non-matching routes have no terminating action. Local
+preference steers outbound; prepending steers inbound. The explicit
+<code>REST then reject</code> term prevents leaking ISP routes
+(transit).</p>
+<p><strong>Common mistakes:</strong> missing the covering static or
+aggregate (nothing to export), accepting a default route
+unintentionally, or relying on prepending when the ISP applies its own
+local-pref. Add BFD, max-prefix limits and, if the ISP supports it,
+communities for finer control.</p>
+<h3
+id="q39-scenario-after-a-remote-change-you-lose-ssh-access-to-a-junos-router.-how-do-you-recover-and-how-do-you-prevent-it">Q39:
+Scenario: after a remote change you lose SSH access to a Junos router.
+How do you recover, and how do you prevent it?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> an engineer
+commits a firewall filter on <code>lo0</code> over SSH, the session
+freezes, and the router is unreachable.</p>
+<p><strong>Prevention:</strong> use <code>commit confirmed 5</code> for
+every risky remote change; run <code>commit check</code> first; review
+with <code>show | compare</code>; and keep a current <strong>rescue
+configuration</strong>. Another safeguard is always to add an explicit
+accept term for management and routing protocols before the final
+discard.</p>
+<p><strong>Recovery, in order of preference:</strong></p>
+<ul>
+<li>If <code>commit confirmed</code> was used, wait for the timer to
+expire; the router rolls back automatically and the session
+returns.</li>
+<li>If it was a plain <code>commit</code>, use the
+<strong>out-of-band</strong> path: console server, or <code>fxp0</code>
+management network (separate from transit traffic and not covered by the
+in-band filter if designed that way).</li>
+<li>On the console: <code>configure</code>, then <code>rollback 1</code>
+and <code>commit</code>, or <code>rollback rescue</code> and
+<code>commit</code>.</li>
+<li>Use <code>show system commit</code> to identify the offending commit
+and <code>show | compare rollback 1</code> to see what changed.</li>
+<li>If the configuration is damaged in a way that blocks login, reboot
+to the <strong>loader</strong> or recovery mode and use the documented
+root password recovery and configuration recovery procedure (the exact
+steps vary by platform).</li>
+<li>If another session's lock blocks you from editing, find it with
+<code>show system users</code> and clear it with
+<code>request system logout user NAME</code>.</li>
+</ul>
+<p><strong>Design considerations:</strong> dedicated management network
+and console access; AAA with a local fallback account; change windows
+with peer review; keeping the config in Git and using automation to push
+validated templates; and logging with <code>commit comment</code> so
+history explains each change.</p>
+<p><strong>Follow-up questions:</strong> What if the rollback files were
+lost? What does <code>rollback 0</code> do compared with
+<code>rollback 1</code>?</p>
+<h3
+id="q40-scenario-an-srx-route-based-ipsec-vpn-to-a-branch-is-up-but-users-cannot-reach-the-branch-subnet.-how-do-you-troubleshoot">Q40:
+Scenario: an SRX route-based IPsec VPN to a branch is up but users
+cannot reach the branch subnet. How do you troubleshoot?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> HQ SRX (st0.0 in
+zone <code>vpn</code>) and a branch site 192.168.20.0/24.
+<code>show security ipsec security-associations</code> shows the tunnel
+up, yet HQ users on 192.168.10.0/24 cannot ping branch hosts.</p>
+<p>A tunnel that is up proves only that phases 1 and 2 negotiated. Walk
+the path from HQ users to the branch:</p>
+<ol type="1">
+<li><strong>Routing</strong>: <code>show route 192.168.20.0/24</code>
+must show the next hop via <code>st0.0</code>. A missing or less
+specific route (for example default via the internet) sends traffic out
+in the clear or drops it.</li>
+<li><strong>Zone and policy</strong>: traffic from <code>trust</code> to
+<code>vpn</code> needs a permit policy, and the reverse direction needs
+one if the branch initiates connections. Check with
+<code>show security match-policies from-zone trust to-zone vpn source-ip 192.168.10.5 destination-ip 192.168.20.5 protocol icmp</code>
+and <code>show security policies hit-count</code>.</li>
+<li><strong>NAT</strong>: make sure source NAT for internet access does
+not catch VPN-bound traffic; add a more specific rule or no-NAT
+exemption.</li>
+<li><strong>Counters</strong>:
+<code>show security ipsec statistics</code>. Encrypted counters rising
+but decrypted staying at zero suggests the far end drops or does not
+route return traffic.</li>
+<li><strong>Sessions</strong>:
+<code>show security flow session destination-prefix 192.168.20.5</code>
+to see whether a session exists and which policy matched.</li>
+<li><strong>Remote side</strong>: it must have the mirrored route,
+policy and any proxy-ID or traffic-selector match; interoperating
+vendors often need those aligned.</li>
+<li><strong>MTU</strong>: if pings work but larger transfers stall, use
+<code>do-not-fragment</code> pings of different sizes and consider
+<code>set security flow tcp-mss ipsec-vpn mss 1350</code>.</li>
+<li><strong>Last resort</strong>: flow traceoptions with a packet filter
+for the two hosts, and IKE or IPsec traceoptions for negotiation
+issues.</li>
+</ol>
+<p><strong>Common mistakes:</strong> missing static route to
+<code>st0.0</code>, policy only in one direction, overlapping NAT, and a
+mismatched subnet definition on the peer.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>

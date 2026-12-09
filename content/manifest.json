@@ -182,6 +182,17 @@
    "new": 27
   },
   {
+   "slug": "prisma-sase",
+   "title": "Palo Alto Prisma SASE",
+   "category": "security",
+   "short": "SASE",
+   "description": "SASE/SSE concepts, Prisma Access (GlobalProtect, remote networks, service connections), ZTNA, SaaS security, ADEM and troubleshooting.",
+   "color": "#fb7185",
+   "file": "content/prisma-sase.md",
+   "questions": 55,
+   "new": 55
+  },
+  {
    "slug": "aci",
    "title": "Cisco ACI",
    "category": "datacenter",
@@ -235,6 +246,17 @@
    "file": "content/viptela.md",
    "questions": 68,
    "new": 0
+  },
+  {
+   "slug": "prisma-sdwan",
+   "title": "Palo Alto Prisma SD-WAN",
+   "category": "wan",
+   "short": "PSD",
+   "description": "ION architecture, circuits, application-defined path policy, routing, Prisma Access integration, migration and troubleshooting.",
+   "color": "#fbbf24",
+   "file": "content/prisma-sdwan.md",
+   "questions": 45,
+   "new": 45
   },
   {
    "slug": "wireless",

@@ -1,0 +1,1465 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- (c) 2026 Network Architecture Knowledge Hub. All Rights Reserved. -->
+<title>Palo Alto Prisma SD-WAN Interview Questions and Answers | Network Architecture Knowledge Hub</title>
+<meta name="description" content="ION architecture, circuits, application-defined path policy, routing, Prisma Access integration, migration and troubleshooting."><link rel="canonical" href="https://dileep892.github.io/network-architecture-knowledge-hub/topics/prisma-sdwan.html">
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1f2933}img{max-width:100%}pre{background:#0f172a;color:#e2e8f0;padding:10px;overflow:auto}table{border-collapse:collapse}td,th{border:1px solid #ccd;padding:4px 8px}.accuracy{border-left:3px solid #b91c1c;padding-left:10px}.update{border-left:3px solid #047857;padding-left:10px}</style></head>
+<body><p><a href="../#/topic/prisma-sdwan">Open the interactive version</a> · <a href="../">Home</a></p><h1>Palo Alto Prisma SD-WAN</h1><p>ION architecture, circuits, application-defined path policy, routing, Prisma Access integration, migration and troubleshooting.</p>
+<h3
+id="q1-what-is-palo-alto-networks-prisma-sd-wan-and-how-did-it-get-its-name">Q1:
+What is Palo Alto Networks Prisma SD-WAN and how did it get its
+name?</h3>
+<p><strong>Answer:</strong> <strong>Prisma SD-WAN</strong> is Palo Alto
+Networks' SD-WAN product. It came from the acquisition of
+<strong>CloudGenix</strong>, a company that built an
+<strong>application-defined SD-WAN</strong> around purpose-built branch
+and data-center appliances called <strong>ION</strong> devices (the name
+originally stood for Instant-On Network). After the acquisition the
+product was rebranded as Prisma SD-WAN and placed alongside Prisma
+Access in the SASE portfolio.</p>
+<p>The main pieces are: - <strong>ION devices</strong> at branches and
+data centers that forward traffic, build the overlay and enforce policy.
+- A <strong>cloud-hosted controller</strong> that holds configuration,
+distributes policy and collects telemetry. - A <strong>management portal
+and API</strong>. The interface has moved over time between the
+standalone Prisma SD-WAN portal and <strong>Strata Cloud
+Manager</strong>, Palo Alto's unified management experience.</p>
+<div class="update">
+<p>Palo Alto Networks renames and repackages products fairly often
+(CloudGenix, Prisma SD-WAN, Strata Cloud Manager, and so on). In an
+interview, use the current names but show you know the legacy ones,
+because documentation, CLI output and older articles still use
+CloudGenix terms. Check current Palo Alto documentation for the present
+naming and licence packaging.</p>
+</div>
+<p><strong>Common mistakes:</strong> assuming Prisma SD-WAN is a feature
+of the PAN-OS next-generation firewall. It is a separate platform with
+its own devices and controller, although it integrates with the wider
+Palo Alto security portfolio.</p>
+<h3
+id="q2-why-do-organisations-adopt-sd-wan-instead-of-a-traditional-mpls-based-wan">Q2:
+Why do organisations adopt SD-WAN instead of a traditional MPLS-based
+WAN?</h3>
+<p><strong>Answer:</strong> Traditional WANs were built around private
+circuits that carry branch traffic back to a data center, where security
+and internet access live. That model struggles when most applications
+are SaaS or cloud-hosted and branch bandwidth demand grows faster than
+carrier budgets.</p>
+<p><strong>SD-WAN</strong> addresses this by separating the
+<strong>control and policy plane</strong> (centralised,
+software-defined) from the <strong>forwarding plane</strong> (the edge
+devices) and by treating transports as interchangeable capacity.</p>
+<p>Typical drivers: - <strong>Cost and agility</strong>: add commodity
+broadband or LTE next to, or instead of, MPLS. - <strong>Cloud and SaaS
+performance</strong>: break out locally rather than hair-pinning through
+a data center. - <strong>Resilience</strong>: use several circuits and
+fail over based on measured quality, not only on link up/down. -
+<strong>Operations</strong>: central policy, zero-touch deployment and
+per-application visibility. - <strong>Security integration</strong>:
+segment and inspect locally or steer to a cloud security service.</p>
+<p>SD-WAN is not free of trade-offs. You take on overlay complexity,
+depend on the quality of the internet underlay, and still need good
+carrier diversity and a security design. For generic SD-WAN theory see
+the site's generic <strong>SD-WAN</strong> topic; this topic focuses on
+how Prisma SD-WAN implements it.</p>
+<p><strong>Common mistakes:</strong> selling SD-WAN as "MPLS
+replacement" in every case. Some sites keep MPLS for latency-sensitive
+or contractual reasons, and a hybrid WAN is often the right answer.</p>
+<h3
+id="q3-how-is-prisma-sd-wans-application-defined-approach-different-from-a-transport-centric-sd-wan-design">Q3:
+How is Prisma SD-WAN's application-defined approach different from a
+transport-centric SD-WAN design?</h3>
+<p><strong>Answer:</strong> In a <strong>transport-centric</strong>
+design the engineer thinks first in terms of tunnels, colors or
+transport classes, and then maps traffic onto them with match rules. In
+an <strong>application-defined</strong> design the starting point is the
+<strong>application</strong> and the <strong>business intent</strong>
+for it, and the system works out which paths can deliver that
+intent.</p>
+<p>In Prisma SD-WAN: - The ION identifies applications (see the next
+questions) and keeps per-application, per-flow state. - Policy is
+written as <strong>application plus intent</strong>: which paths are
+preferred, which are backups, and what service-level thresholds apply. -
+The system measures path quality continuously and chooses paths for each
+flow accordingly.</p>
+<p>The practical effect is that you describe "this application should
+prefer these circuits and fail over to those when quality falls below
+this threshold" instead of building a separate topology and route policy
+per traffic class.</p>
+<div class="accuracy">
+<p>This is a difference in emphasis, not a claim that other vendors
+cannot do application-aware routing. Cisco Catalyst SD-WAN, Fortinet and
+Versa all offer application-aware path selection. The real differences
+are how policy is modelled, how deeply application and flow state is
+kept on the device, and how much of the control plane is
+routing-protocol driven versus controller driven. Judge it on how it
+behaves in your design, not on slogans.</p>
+</div>
+<p><strong>Common mistakes:</strong> thinking application-defined means
+no underlay or routing design is needed. Routing, addressing, circuits
+and security still matter.</p>
+<h3
+id="q4-how-does-prisma-sd-wan-identify-applications-and-provide-per-application-visibility">Q4:
+How does Prisma SD-WAN identify applications and provide per-application
+visibility?</h3>
+<p><strong>Answer:</strong> The ION inspects the first packets of a flow
+and classifies it using an <strong>application identification</strong>
+engine. Palo Alto's firewall technology made <strong>App-ID</strong>
+well known, but the ION's application identification and application
+definitions are a Prisma SD-WAN capability in their own right and should
+not be assumed identical to PAN-OS App-ID. Check current documentation
+for how application definitions relate to the firewall and Prisma Access
+products.</p>
+<p>Identification draws on several signals: - Protocol and port, for
+simple or well-known services. - Signature and behavioural inspection of
+the payload or handshake. - Domain and TLS information such as the
+server name, since much traffic is encrypted. Full decryption is not
+required for this. - <strong>Custom application definitions</strong>
+that you build from IP prefixes, ports and domains for internal
+applications.</p>
+<p>Once classified, the ION attaches <strong>application-level
+metrics</strong> to each flow: throughput, flow counts, and per-path
+quality. That is what feeds application analytics and what policy
+matches against.</p>
+<p>Two operational facts matter. First, classification is not always
+instant; early packets of a flow may be handled under a generic
+classification until the application is confirmed. Second, an
+application's category can change as definitions are updated, so keep an
+eye on how policy sets reference apps.</p>
+<p><strong>Common mistakes:</strong> not defining custom apps for
+internal services (they then appear as generic TCP or unknown), or
+assuming misclassified traffic is a path problem when the policy simply
+never matched because the application was not identified as
+expected.</p>
+<h3
+id="q5-what-is-an-application-sla-in-prisma-sd-wan-and-what-does-it-measure">Q5:
+What is an application SLA in Prisma SD-WAN and what does it
+measure?</h3>
+<p><strong>Answer:</strong> An <strong>application SLA</strong>
+expresses the minimum network quality an application needs, so the
+platform can decide whether a path is acceptable for it. It is a
+combination of measured path characteristics and the thresholds you set:
+- <strong>Latency</strong>: round-trip delay. - <strong>Jitter</strong>:
+variation in delay, important for voice and video. - <strong>Packet
+loss</strong>: fraction of packets lost on the path.</p>
+<p>Each VPN path between two ION devices is probed continuously, so the
+ION always has fresh numbers for every path. When a path crosses a
+threshold defined for an application, the ION treats it as not meeting
+the <strong>SLA</strong> for that app and moves new flows to another
+eligible path in the policy. Thresholds can be tied to a performance
+policy that you attach to the application in a path policy set.</p>
+<p>Design points: - Different applications need different thresholds.
+Voice cares about jitter and loss; bulk transfer cares more about
+throughput and loss. - Thresholds that are too tight cause path churn;
+too loose and users suffer before the path is changed. Start from the
+application vendor's guidance and tune from observed baselines. -
+Specific default values and ranges vary by release, so check current
+Palo Alto documentation rather than quoting numbers.</p>
+<p><strong>Common mistakes:</strong> one global threshold for every
+application, or setting SLA values below what the circuits can ever
+deliver so that every path is always "failing".</p>
+<h3
+id="q6-what-are-the-main-components-of-a-prisma-sd-wan-deployment">Q6:
+What are the main components of a Prisma SD-WAN deployment?</h3>
+<p><strong>Answer:</strong> There are three layers.</p>
+<ul>
+<li><strong>ION devices</strong>: the data plane. Branch IONs terminate
+local circuits and LAN segments; data-center IONs aggregate branches and
+connect to the core. They also run routing, firewall and NAT
+functions.</li>
+<li><strong>Controller</strong>: a cloud-hosted service that stores
+configuration, pushes policy, authenticates devices and receives
+telemetry and events. IONs hold an authenticated management connection
+to it. If this connection is lost, existing forwarding continues, but
+configuration changes and monitoring are affected.</li>
+<li><strong>Management interface and APIs</strong>: the web portal (the
+Prisma SD-WAN portal or Strata Cloud Manager, depending on tenant and
+release) and an API for automation.</li>
+</ul>
+<p>Around these sit logical constructs: <strong>sites</strong>,
+<strong>elements</strong> (the ION devices), <strong>circuits</strong>,
+<strong>policy sets</strong> and <strong>security zones</strong>.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Layer</th>
+<th>Plane</th>
+<th>Failure effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ION</td>
+<td>Data plane and local control</td>
+<td>Site traffic affected</td>
+</tr>
+<tr class="even">
+<td>Controller</td>
+<td>Management and policy distribution</td>
+<td>Changes and visibility lost; forwarding typically continues</td>
+</tr>
+<tr class="odd">
+<td>Portal and API</td>
+<td>Operator access</td>
+<td>No new changes, traffic unaffected</td>
+</tr>
+</tbody>
+</table>
+<p>Exact behaviour during prolonged controller loss depends on release,
+so test it in a lab and read current documentation.</p>
+<p><strong>Common mistakes:</strong> thinking traffic stops if the cloud
+controller is unreachable, or ignoring that IONs need outbound
+reachability to the controller during onboarding and ongoing
+operation.</p>
+<h3
+id="q7-what-is-the-difference-between-branch-and-data-center-sites-and-what-are-element-roles">Q7:
+What is the difference between branch and data-center sites, and what
+are element roles?</h3>
+<p><strong>Answer:</strong> A <strong>site</strong> is the logical unit
+that groups one or more ION devices at a location. Each site has a
+<strong>role</strong>, and that role changes how the site behaves in the
+overlay.</p>
+<ul>
+<li><strong>Branch site</strong>: a spoke. It typically has one or two
+IONs, one or more WAN circuits, and LAN segments for users, devices or
+voice. Branches build VPN links to data-center sites and, depending on
+the design, to other branches.</li>
+<li><strong>Data-center site</strong>: a hub. It terminates many branch
+VPN links, advertises data-center prefixes, usually connects to a core
+with BGP or OSPF, and can serve as a transit point between branches or
+to a legacy MPLS.</li>
+</ul>
+<p>An <strong>element</strong> is an ION device assigned to a site; a
+site can have more than one element (for example a dual-ION branch or a
+larger hub). Interfaces are configured on the element, while circuits
+and policy bindings are largely site-level concepts.</p>
+<p>Hub sites are also where you place shared services: central security
+stacks, datacenter apps, and gateways to other networks.</p>
+<p><strong>Design considerations:</strong> - Plan hub capacity from the
+number of branch VPN links and aggregate throughput, not just branch
+counts. Check the sizing guide for the ION model concerned. - Use two or
+more hub sites in different locations for resilience. - Decide early
+whether any sites are both: a regional site acting as hub for a subset
+of branches.</p>
+<p><strong>Common mistakes:</strong> configuring a site's role
+inconsistently with how it is actually used, which causes confusing
+routing and VPN behaviour.</p>
+<h3
+id="q8-what-are-ion-physical-and-virtual-form-factors-and-how-do-you-choose-between-them">Q8:
+What are ION physical and virtual form factors, and how do you choose
+between them?</h3>
+<p><strong>Answer:</strong> ION comes in <strong>hardware
+appliances</strong> and <strong>virtual</strong> (software) form
+factors. Model names, throughput ratings and supported hypervisors or
+cloud platforms change between releases, so use the current Palo Alto
+datasheets and sizing tools instead of memorised numbers.</p>
+<p>At a concept level: - <strong>Physical ION</strong>: used at branches
+and data centers. Smaller models suit small sites with a few Mbps to
+hundreds of Mbps; larger ones suit big branches and hubs. Branch models
+often include built-in LAN ports and, on some, a bypass pair for
+fail-to-wire behaviour. - <strong>Virtual ION</strong>: deployed on a
+supported hypervisor or in a public cloud, so you can extend the fabric
+to a cloud network or to a site where hardware is unwanted. It follows
+the same claim and policy model. - Some models support
+<strong>cellular</strong> connectivity through an add-on or external
+modem; confirm model support.</p>
+<p>How to choose: - Required <strong>aggregate throughput with security
+features on</strong>, not the raw port speed. - <strong>Number of VPN
+links</strong> and flows for hubs. - Interface types and counts (copper,
+SFP, speeds). - <strong>Power, form factor and environmental</strong>
+needs, such as a retail closet. - Whether you need hardware or a VM at a
+cloud edge.</p>
+<p><strong>Common mistakes:</strong> sizing from the WAN bandwidth only,
+forgetting that encryption, application inspection and firewall features
+reduce usable throughput, and picking a model without headroom for
+growth.</p>
+<h3 id="q9-how-do-device-claiming-and-zero-touch-provisioning-work">Q9:
+How do device claiming and zero-touch provisioning work?</h3>
+<p><strong>Answer:</strong> Onboarding is designed so that a
+non-technical person at a branch can plug the box in.</p>
+<ol type="1">
+<li><strong>Claim</strong> the device: in the portal you register the
+ION to your tenant using its identifier and a claim credential. Until
+claimed, the device is not associated with you.</li>
+<li><strong>Assign</strong> it to a site and configure the site:
+circuits, interfaces, policies and routing. This can be prepared before
+the hardware ships.</li>
+<li><strong>Connect</strong> the ION to a WAN or LAN port with outbound
+internet (often DHCP). On boot it reaches out to the cloud controller,
+authenticates and downloads its configuration. This is
+<strong>zero-touch provisioning (ZTP)</strong>.</li>
+<li>The device builds its VPN links and starts forwarding. Optionally it
+moves from bypass or a staging state into full service.</li>
+</ol>
+<p><strong>Requirements and gotchas:</strong> - Outbound HTTPS to the
+controller and to the services it needs for initial connection must be
+allowed by any upstream firewall. Check current documentation for the
+exact destinations and ports. - If the site has no DHCP-capable
+upstream, a static address must be set locally through the device's
+local access method. - A device that appears in the portal but never
+goes online is usually blocked by upstream DNS, DHCP, NAT or proxy
+problems, not a controller fault.</p>
+<div class="accuracy">
+<p>Claiming is an account-level action and may need to be reversed if
+hardware is replaced. For RMA devices, check the documented process for
+reassigning a site to a new element.</p>
+</div>
+<p><strong>Common mistakes:</strong> shipping hardware to a site with no
+DHCP and no local console instructions, or applying an unreachable
+management configuration in a template.</p>
+<h3 id="q10-how-are-ion-software-upgrades-handled">Q10: How are ION
+software upgrades handled?</h3>
+<p><strong>Answer:</strong> ION software is managed centrally. The
+portal lists available releases, and you schedule upgrades for selected
+devices. The ION downloads the image from the cloud and installs it,
+typically using a dual-image approach so that a failed upgrade can fall
+back to the previous version. Exact mechanics and release naming should
+be taken from current Palo Alto documentation.</p>
+<p>Good practice: - <strong>Read the release notes</strong> for known
+issues, feature changes and upgrade path requirements before choosing a
+release. - <strong>Pilot first</strong>: upgrade a lab or low-risk site,
+then a small wave, then the rest. Do not upgrade all sites in one change
+window. - <strong>Upgrade hubs carefully</strong>: they carry many
+branches. In a dual-hub design upgrade one hub at a time and confirm
+that branches failed over cleanly and returned. - At <strong>dual-ION
+branches</strong> upgrade one device, verify, then the other, so the
+site is never fully down. - Pick maintenance windows by site type:
+retail outside trading hours, for example. - Make sure the download does
+not saturate a small circuit during business hours. Check whether the
+platform offers any scheduling or throttling.</p>
+<p>Also keep an eye on <strong>end-of-support</strong> dates for
+releases and hardware models.</p>
+<p><strong>Common mistakes:</strong> upgrading both IONs of a pair at
+the same time, skipping release-note review, and not having a rollback
+plan with a known good release.</p>
+<h3 id="q11-what-are-circuits-circuit-categories-and-labels">Q11: What
+are circuits, circuit categories and labels?</h3>
+<p><strong>Answer:</strong> A <strong>circuit</strong> in Prisma SD-WAN
+represents a WAN connection at a site: the provider service attached to
+an ION interface. Each circuit has attributes that policy and the
+overlay use.</p>
+<ul>
+<li><strong>Category</strong>: broadly <strong>public</strong>
+(internet) versus <strong>private WAN</strong> (such as MPLS or another
+private transport). This affects how the ION treats the circuit:
+internet circuits can use NAT traversal, can be used for local breakout
+and are typically encrypted in the overlay; private circuits may carry
+traffic without public exposure. Check current documentation for how
+category affects encryption and routing behaviour.</li>
+<li><strong>Label</strong>: a human-meaningful name that groups circuits
+across sites, such as "Carrier A MPLS" or "Broadband". Policy refers to
+these labels, so you can say "prefer MPLS" without naming every site's
+specific circuit.</li>
+<li><strong>Bandwidth</strong>: configured upstream and downstream
+capacity, used for shaping and for bandwidth-aware decisions.</li>
+<li><strong>Provider details</strong>: static or DHCP addressing, PPPoE,
+and so on.</li>
+</ul>
+<p><strong>Design considerations:</strong> - Keep labels
+<strong>consistent and few</strong>. Policy is far simpler when 200
+sites use the same three labels. - Set bandwidth to the actual
+provisioned rate, not the interface speed. A 1 Gbps port on a 50 Mbps
+service must be configured as 50. - Use labels to separate <strong>cost
+or quality tiers</strong>, such as LTE versus fibre, so policy can treat
+metered links as last resort.</p>
+<p><strong>Common mistakes:</strong> inconsistent label naming across
+sites and over-stating circuit bandwidth, which defeats shaping and
+capacity-aware logic.</p>
+<h3
+id="q12-how-are-lan-interfaces-vlans-and-sub-interfaces-configured-and-what-is-bypass-or-fail-to-wire">Q12:
+How are LAN interfaces, VLANs and sub-interfaces configured, and what is
+bypass or fail-to-wire?</h3>
+<p><strong>Answer:</strong> An ION has <strong>WAN-facing</strong> and
+<strong>LAN-facing</strong> interfaces. A LAN interface can be a routed
+port with an IP address, a <strong>VLAN-tagged sub-interface</strong>,
+or part of a switched group of ports, depending on model. Typical
+patterns: - A routed point-to-point link to a core switch, with static,
+OSPF or BGP towards the LAN. - A trunk to a switch with multiple VLAN
+sub-interfaces for users, voice, guests and IoT, each in a security
+zone. - A one-armed design where the ION sits beside an existing router.
+Use this for staged migration.</p>
+<p>Interface settings include addressing (static or DHCP), VLAN IDs,
+MTU, whether the port is used for DHCP relay or server, and zone
+assignment.</p>
+<p><strong>Bypass (fail-to-wire)</strong>: some physical models have a
+hardware pair of ports that, when the ION loses power or fails,
+electrically connect to each other so that traffic can continue between
+the existing router and the LAN as if the ION was not there. It is
+typically used for in-line insertion between a LAN and a legacy router
+during migration. Which models support it, and how it is configured,
+should be taken from the hardware guide.</p>
+<div class="accuracy">
+<p>Bypass keeps the cable path alive but disables SD-WAN features,
+security and inspection. Use it as a safety net, not as a
+high-availability design. A second ION is the real HA answer.</p>
+</div>
+<p><strong>Common mistakes:</strong> inconsistent VLAN-to-zone mapping
+across sites, and forgetting MTU effects of the overlay on LAN-side
+traffic.</p>
+<h3
+id="q13-how-does-the-prisma-sd-wan-overlay-work-and-what-are-the-topology-options">Q13:
+How does the Prisma SD-WAN overlay work, and what are the topology
+options?</h3>
+<p><strong>Answer:</strong> The overlay is a set of <strong>secure VPN
+links</strong> between ION devices over each pair of compatible WAN
+circuits. Two sites with two circuits each can have several VPN links
+between them, one per usable circuit pairing. The ION measures every
+link and chooses among them per policy.</p>
+<p>Topology options: - <strong>Hub-and-spoke</strong>: branches connect
+only to one or more data-center hubs. Branch-to-branch traffic transits
+a hub. This is simple, easy to scale and puts a control point in the
+middle. - <strong>Full mesh</strong>: every branch connects to every
+other. This gives the best branch-to-branch latency but scales poorly in
+number of links and state. - <strong>Dynamic (on-demand)
+spoke-to-spoke</strong>: branches connect to hubs by default and the
+system builds direct branch-to-branch VPNs when traffic justifies it,
+tearing them down when idle. This balances scale and performance.</p>
+<p><strong>Standing vs on-demand:</strong> standing VPNs are always up
+and continuously measured, so failover is fast. On-demand VPNs reduce
+state but add setup time to the first packets.</p>
+<p><strong>Design considerations:</strong> - Voice and video between
+branches in the same region often benefit from direct paths. - Hubs must
+be sized for transit traffic if most branch-to-branch traffic goes
+through them. - Use multiple hubs for resilience and for geographic
+coverage.</p>
+<p>Check current documentation for how many VPN links a given model
+supports and how dynamic VPNs are enabled. For generic topology theory
+see the site's <strong>SD-WAN</strong> topic.</p>
+<p><strong>Common mistakes:</strong> forcing full mesh on hundreds of
+sites, or relying on dynamic VPNs without checking that hub sizing and
+branch model limits can support the resulting link counts.</p>
+<h3
+id="q14-how-does-overlay-encryption-work-and-how-is-nat-traversal-handled">Q14:
+How does overlay encryption work, and how is NAT traversal handled?</h3>
+<p><strong>Answer:</strong> VPN links between IONs are
+<strong>IPsec-based</strong> tunnels that provide confidentiality,
+integrity and authentication for traffic across the overlay. Key
+material and device identity are managed through the controller
+relationship, so you do not hand-configure pre-shared keys per link in
+the normal case. The exact key-exchange mechanism, cipher suites, rekey
+behaviour and certificate details are product specific; check current
+Palo Alto documentation rather than assuming standard IKE behaviour
+between IONs.</p>
+<p><strong>NAT traversal</strong>: an ION at a branch commonly sits
+behind a carrier router or modem that performs NAT. Generic IPsec NAT-T
+encapsulates ESP in <strong>UDP</strong> (conventionally UDP 4500, with
+IKE on UDP 500) so that packets survive port translation. The ION
+overlay is designed to work through NAT, but confirm the exact UDP ports
+it uses in current documentation. For this to work: - Upstream firewalls
+must allow the required outbound UDP traffic. - Keepalives hold NAT
+mappings open. Aggressive NAT timeouts on cheap CPE can break idle
+links. - Two IONs both behind <strong>strict or symmetric NAT</strong>
+can be harder to connect directly. The hub, with a public address or
+static NAT, solves this for hub-and-spoke designs.</p>
+<p><strong>Private circuits</strong>: traffic on MPLS or another private
+transport may or may not be encrypted depending on the circuit category
+and policy. Confirm what your design and compliance rules require.</p>
+<p><strong>Common mistakes:</strong> blaming IPsec when the issue is an
+upstream device blocking the UDP ports the overlay needs, and forgetting
+the added <strong>MTU overhead</strong> of IPsec and UDP encapsulation.
+This is a common cause of "pings work, applications hang".</p>
+<h3
+id="q15-what-are-path-policy-sets-and-how-is-application-path-selection-and-qos-expressed">Q15:
+What are path policy sets and how is application, path selection and QoS
+expressed?</h3>
+<p><strong>Answer:</strong> Prisma SD-WAN splits intent into separate
+<strong>policy sets</strong>, which are then bound to sites. Names and
+menu layout vary by release; the concepts are:</p>
+<ul>
+<li><strong>Path policy set</strong> (sometimes called a network policy
+set): decides <strong>which path</strong> traffic takes. A rule matches
+an application (or a custom app, prefix or other criteria) and says
+which circuits, labels or paths are active, backup, or load-shared, and
+what SLA applies.</li>
+<li><strong>Priority policy set</strong> (QoS): decides
+<strong>how</strong> traffic is treated while crossing the link:
+priority class, bandwidth allocation and queuing behaviour for the
+application.</li>
+<li><strong>NAT policy set</strong> and <strong>security policy
+set</strong>: decide how traffic is translated and which zones may
+communicate.</li>
+</ul>
+<p>A typical rule reads: "Voice: prefer MPLS and broadband A; backup
+LTE; SLA jitter and loss as defined; priority class high". The path half
+lives in the path policy and the QoS half in the priority policy.</p>
+<p><strong>Why separate?</strong> Path choice is about
+<strong>where</strong>, QoS is about <strong>how</strong>. You can reuse
+the same priority policy across all sites while path policies differ by
+region or circuit mix.</p>
+<p>Policy sets are bound to sites, and different sites can have
+different sets, with a default set as the usual starting point. Check
+current documentation for current terminology.</p>
+<p><strong>Common mistakes:</strong> trying to fix a queuing problem in
+the path policy, or the reverse. Congestion delay at the WAN edge is a
+priority/QoS and shaping matter, while a poor circuit is a path
+matter.</p>
+<h3
+id="q16-what-are-priority-and-qos-policy-sets-and-how-do-classes-and-shaping-fit-together">Q16:
+What are priority and QoS policy sets, and how do classes and shaping
+fit together?</h3>
+<p><strong>Answer:</strong> The <strong>priority (QoS) policy</strong>
+classifies applications into <strong>priority classes</strong> and sets
+how they share each WAN circuit. At the WAN edge the ION
+<strong>shapes</strong> to the configured circuit bandwidth and queues
+traffic by class so that, when the circuit is saturated, important
+traffic is protected.</p>
+<p>Conceptually you decide: - Which applications are
+<strong>real-time</strong> (voice, video conferencing),
+<strong>business-critical</strong>, <strong>default</strong> and
+<strong>bulk or scavenger</strong>. - How much of the circuit each class
+may use when contended, and whether a class has strict priority or a
+weighted share. - How traffic is <strong>marked</strong>: DSCP values on
+the way out and handling of DSCP coming in from the LAN. Marking matters
+on private WANs where the carrier honours it. On the internet it is
+usually ignored beyond the first hop.</p>
+<p>Shaping matters because the carrier's policer is usually blind to
+your classes. If you send above the contracted rate, the carrier drops
+indiscriminately, including voice. By shaping slightly under the real
+rate you keep the queue, and the drop decision, in your device where you
+can apply policy.</p>
+<p><strong>Design considerations:</strong> - Use few classes; many
+classes are hard to operate. - Re-check the circuit bandwidth values
+when carrier contracts change. - Verify DSCP treatment with carriers for
+MPLS.</p>
+<p><strong>Common mistakes:</strong> shaping to interface speed rather
+than service rate, giving too much traffic the highest class, and
+expecting DSCP markings to be preserved across the public internet.</p>
+<h3
+id="q17-explain-active-backup-and-load-share-paths-in-a-path-policy.">Q17:
+Explain active, backup and load-share paths in a path policy.</h3>
+<p><strong>Answer:</strong> A path policy rule defines <strong>ordered
+groups of paths</strong> for an application. The exact terminology and
+number of tiers are release dependent; the concepts are:</p>
+<ul>
+<li><strong>Active paths</strong>: the preferred set. Traffic uses these
+whenever they meet the SLA. If more than one active path is listed,
+flows are <strong>load-shared</strong> across them according to the
+platform's balancing logic, which can weigh by bandwidth and measured
+quality.</li>
+<li><strong>Backup paths</strong>: used when active paths are down or
+fail the SLA. They carry traffic only when needed, so metered or
+lower-quality circuits are good backup candidates.</li>
+<li><strong>Last-resort or L3 failure paths</strong>: non-overlay routes
+such as direct internet or underlay routing, used when no VPN path is
+usable. Their use must be a deliberate design decision for security
+reasons.</li>
+</ul>
+<p>Paths are referred to by <strong>circuit labels</strong> and site
+type, so a rule can say "active: MPLS and broadband, backup: LTE".</p>
+<p><strong>Behaviour to remember:</strong> - When the preferred path
+returns, whether traffic moves back depends on how long it has met the
+SLA and whether flows are pinned. Existing flows are often left in place
+to avoid disruption. - If no path in any tier meets the SLA, the system
+picks the best available rather than dropping traffic. Confirm the exact
+behaviour for your release.</p>
+<p><strong>Common mistakes:</strong> putting an LTE link as an active
+path with unlimited usage, and treating an L3 fallback as harmless when
+it may bypass inspection.</p>
+<h3
+id="q18-how-is-policy-evaluated-and-what-is-the-stacked-policy-concept">Q18:
+How is policy evaluated, and what is the stacked policy concept?</h3>
+<p><strong>Answer:</strong> Prisma SD-WAN's <strong>stacked
+policy</strong> concept lets a site be bound to a <strong>stack</strong>
+of ordered policy sets rather than one monolithic set. You can think of
+it as layers, for example company-wide rules plus more specific sets for
+a region or site type. Exact stack composition and naming depend on
+release. When a new flow arrives, the ION identifies the application and
+walks the rules in stack order, <strong>top to bottom</strong>, taking
+the <strong>first match</strong>. That match then fixes the path
+preference, QoS class and so on for the flow.</p>
+<p>Key points at a high level: - <strong>Order matters.</strong> A broad
+rule above a specific one hides the specific one. -
+<strong>Stacking</strong> lets you define standard sets once and combine
+them with local exceptions, avoiding hundreds of unique policies. -
+Evaluation is per <strong>new flow</strong>, and the result is
+remembered for that flow. Changing policy mostly affects new flows, and
+existing flows may continue until they end or are re-evaluated. Test
+this in a lab. - There is always a <strong>default rule</strong> for
+traffic that does not match anything else. Know what it does, since it
+handles unknown applications. - Each policy type (path, priority, NAT,
+security) is evaluated within its own set.</p>
+<p><strong>Design considerations:</strong> - Keep a clear naming
+convention for rules and sets, and document intent. - Put specific,
+high-value applications (voice, critical SaaS) first. - Use custom
+applications for internal traffic to avoid depending on generic
+categories.</p>
+<p><strong>Common mistakes:</strong> shadowed rules, many per-site
+exceptions that nobody maintains, and assuming a policy edit moves every
+existing flow immediately.</p>
+<h3
+id="q19-how-do-sla-thresholds-and-brownout-detection-work-together">Q19:
+How do SLA thresholds and brownout detection work together?</h3>
+<p><strong>Answer:</strong> A <strong>brownout</strong> is a partial
+failure: the circuit is up and passes traffic, but it is slow, lossy or
+jittery. Traditional link-state or interface monitoring misses it
+entirely. SD-WAN handles it by <strong>continuously probing</strong>
+every VPN path and comparing the measured <strong>latency, jitter and
+loss</strong> to the thresholds in the application's SLA.</p>
+<p>How it plays out: 1. The ION measures each path at a regular cadence.
+Exact intervals and averaging windows are product behaviour; check
+current documentation rather than relying on remembered numbers. 2. When
+a path's measured values breach the thresholds for an application, that
+path is considered unsuitable for that app. 3. New flows for the app
+move to the next eligible path, and flows that are pinned may be moved
+depending on policy. 4. When the path recovers and stays healthy, it
+becomes eligible again.</p>
+<p><strong>Tuning considerations:</strong> -
+<strong>Hysteresis</strong>: avoid flapping by requiring a path to be
+healthy for a period before returning traffic to it. - Probe-based
+measurement needs enough probes per interval to be statistically
+meaningful. Very low-bandwidth or idle links give coarse numbers. -
+Congestion caused by <strong>your own traffic</strong> can look like a
+brownout. Check shaping before blaming the carrier.</p>
+<p><strong>Common mistakes:</strong> thresholds set so tight that normal
+variation triggers failover, and blaming the controller for path changes
+that were caused by real carrier degradation.</p>
+<h3
+id="q20-how-does-flow-based-path-selection-work-and-why-does-it-matter">Q20:
+How does flow-based path selection work and why does it matter?</h3>
+<p><strong>Answer:</strong> Prisma SD-WAN selects paths <strong>per
+flow</strong> rather than per packet. When a new flow starts, the ION
+picks a path according to policy and current path quality, and keeps the
+flow on that path so packets arrive in order and stateful devices see
+consistent traffic.</p>
+<p>Why it matters: - <strong>TCP performance</strong> suffers from
+reordering. Per-packet spraying across paths with different latency
+causes out-of-order delivery and retransmissions. - <strong>Stateful
+security</strong> at the far end and NAT on internet paths need all
+packets of a flow to take the same route. - <strong>Application
+experience</strong> is predictable: a voice call does not change paths
+mid-call unless the path fails.</p>
+<p>The trade-off is that a single flow cannot use the combined bandwidth
+of two circuits. A single large file transfer is limited to one path,
+while many flows are spread out across paths. Per-flow balancing
+therefore works well for aggregate use but does not give bonding-like
+throughput for a single connection. Some products offer packet-level
+approaches, and any similar feature in Prisma SD-WAN should be checked
+in current documentation.</p>
+<p><strong>Failover behaviour:</strong> if a path fails or breaches SLA,
+affected flows may be moved. TCP flows can survive a path change, though
+they may see a short stall. Real-time flows may glitch.</p>
+<p><strong>Common mistakes:</strong> promising users that two 100 Mbps
+circuits give one 200 Mbps download, and forgetting that asymmetric path
+choice can break stateful devices on non-overlay paths.</p>
+<h3
+id="q21-what-are-fec-and-packet-duplication-and-when-would-you-use-them">Q21:
+What are FEC and packet duplication, and when would you use them?</h3>
+<p><strong>Answer:</strong> Both are techniques to protect
+<strong>real-time traffic</strong> on lossy paths by sending redundancy,
+at the cost of extra bandwidth.</p>
+<ul>
+<li><strong>Forward Error Correction (FEC)</strong>: the sender adds
+parity or redundancy packets computed over a group of data packets. If a
+few packets are lost, the receiver reconstructs them without waiting for
+a retransmission. This works well against random, low-level loss. The
+cost is extra overhead proportional to the redundancy ratio. Burst loss
+longer than the FEC group's recovery capability is not repaired.</li>
+<li><strong>Packet duplication</strong>: the sender sends copies of each
+packet over <strong>two different paths</strong>, and the receiver keeps
+the first and discards the duplicate. This protects against loss on
+either one path, and it also reduces latency to the faster path's value.
+It consumes up to double the bandwidth.</li>
+</ul>
+<p>When to use: - Voice and interactive video when only lossy broadband
+or LTE is available. - A short-term safeguard while a carrier fixes an
+issue.</p>
+<p>When not to use: - Bulk transfers, where TCP's own recovery is fine.
+- Already congested links, where extra load makes things worse.</p>
+<p>Whether each feature is available, and how it is enabled and scoped,
+depends on release and licence, so check current documentation. Either
+way, apply it selectively to the applications that need it, not
+globally.</p>
+<p><strong>Common mistakes:</strong> enabling duplication on everything,
+which doubles the load and starves other traffic, and expecting FEC to
+fix sustained congestion.</p>
+<h3
+id="q22-how-do-bandwidth-monitoring-and-wan-back-pressure-or-shaping-work-conceptually">Q22:
+How do bandwidth monitoring and WAN back-pressure or shaping work
+conceptually?</h3>
+<p><strong>Answer:</strong> Shaping works best when the ION knows how
+much capacity a circuit really has. Two related ideas apply.</p>
+<p><strong>Bandwidth monitoring</strong>: the ION observes throughput
+and, between sites, can estimate usable capacity on a VPN link. This
+tells you if a circuit is actually delivering what the contract says and
+can reveal that capacity varies over time, as on a shared cable or
+wireless service.</p>
+<p><strong>Back-pressure and shaping</strong>: when a link is saturated,
+queuing and drops should happen where policy can control them. The ION
+shapes outbound traffic per circuit, and between sites it can use
+feedback about the remote end's receiving capacity and the measured path
+capacity to avoid overrunning a slower site or link. Where a hub with a
+large circuit talks to a branch with a small one, uncontrolled sending
+from the hub would otherwise fill the carrier's queue at the branch end.
+Controlled behaviour at the sender prevents this.</p>
+<p>The implementation details (how feedback is carried, how it adapts)
+are product-specific. Describe the concept and refer to current
+documentation.</p>
+<p><strong>Design considerations:</strong> - Configure accurate circuit
+bandwidth values as the baseline. - Treat variable circuits (LTE, cable)
+as best-effort and use conservative values. - Review bandwidth
+utilisation analytics before and after migrations to catch upgrades that
+are needed.</p>
+<p><strong>Common mistakes:</strong> leaving default bandwidth values on
+circuits, and testing throughput only in one direction when downstream
+and upstream rates are very different.</p>
+<h3
+id="q23-what-should-you-know-about-qos-marking-and-multicast-in-a-prisma-sd-wan-design">Q23:
+What should you know about QoS marking and multicast in a Prisma SD-WAN
+design?</h3>
+<p><strong>Answer:</strong> <strong>QoS marking</strong>: the ION
+classifies applications and can mark packets with <strong>DSCP</strong>
+values before sending them into the WAN. On a private MPLS service, the
+carrier typically maps DSCP to its classes of service (for example, an
+expedited class for voice), so the marking must match what the carrier
+sells. Over the internet markings are generally not honoured. The ION's
+own shaping and queuing still protect traffic until the carrier's
+edge.</p>
+<p>Also decide what to do with <strong>markings arriving from the
+LAN</strong>: trust them, rewrite them, or classify by application only.
+Trust boundaries should be explicit.</p>
+<p><strong>Multicast</strong>: Prisma SD-WAN's multicast support, if
+needed, is a feature to verify against your specific release, topology
+and use case. Common multicast needs are video distribution, market data
+and some building systems. Questions to ask in design: - Is multicast
+really needed, or can the application use unicast or a cloud service? -
+Does the supported feature set cover the RP, PIM and IGMP needs of the
+LAN? - How is multicast distributed across the overlay (hub replication
+versus direct)?</p>
+<p>If support is limited, alternatives are to keep multicast on a
+separate underlay path, use GRE or similar outside the SD-WAN, or
+convert to unicast streaming.</p>
+<p><strong>Common mistakes:</strong> assuming multicast works over an
+overlay just because unicast does, and assuming internet circuits will
+honour DSCP.</p>
+<h3
+id="q24-which-routing-protocols-does-prisma-sd-wan-support-and-how-are-routes-exchanged-between-branches-and-data-centers">Q24:
+Which routing protocols does Prisma SD-WAN support, and how are routes
+exchanged between branches and data centers?</h3>
+<p><strong>Answer:</strong> The ION supports <strong>static
+routes</strong>, <strong>BGP</strong> and <strong>OSPF</strong> towards
+the LAN and underlay. Check the current release notes for supported
+versions and features, such as IPv6 coverage.</p>
+<p>Between ION sites, reachability is handled by the platform's
+<strong>overlay control plane</strong>, through which IONs learn which
+prefixes live at which site (the precise mechanism is product specific).
+You do not run a routing protocol inside the VPN links in the same way
+as with traditional tunnels. Instead: - Each site learns its
+<strong>local prefixes</strong> from connected networks, static routes
+and dynamic protocols on its LAN side. - Those prefixes are advertised
+across the overlay so that other sites can send traffic to them. - At a
+<strong>data-center site</strong>, you commonly peer
+<strong>BGP</strong> with the core or WAN routers so the data-center and
+legacy networks are reachable from the branches, and branch prefixes are
+reachable from the DC.</p>
+<p><strong>Design considerations:</strong> - Choose summarisable
+addressing so that hubs advertise few prefixes. - Use route filters to
+control what is advertised from the LAN into the overlay and back. -
+Pick one routing protocol at each site type. For example, BGP at hubs,
+static or OSPF at small branches. - Understand <strong>route
+preference</strong> between overlay routes and underlay routes,
+including those learned from a legacy MPLS.</p>
+<p><strong>Common mistakes:</strong> advertising a default route or
+broad summary into the overlay by accident, and redistributing between
+protocols at two sites, which can cause loops.</p>
+<h3
+id="q25-show-an-example-of-a-data-center-bgp-peering-toward-an-ion-with-communities-and-prefix-control.">Q25:
+Show an example of a data-center BGP peering toward an ION, with
+communities and prefix control.</h3>
+<p><strong>Answer:</strong> A typical data-center design has two hub
+IONs each peering with a pair of core routers, using
+<strong>eBGP</strong> with a private AS for the SD-WAN fabric. The core
+imports branch prefixes, but only after filtering, and advertises
+data-center prefixes to the ION. <strong>Communities</strong> let the
+core tag routes by origin, for example branches from hub A versus hub B,
+so policy can prefer one hub in normal times.</p>
+<p>The snippet shows the <strong>core router side</strong> only. It is
+an <strong>example in Cisco IOS-XE style</strong>; adapt to your
+platform. The ION side is configured through the portal or API, and you
+should follow current Palo Alto documentation for it.</p>
+<p><strong>Example (core router, IOS-XE style):</strong></p>
+<pre><code>ip prefix-list DC-TO-SDWAN seq 10 permit 10.10.0.0/16 le 24
+ip prefix-list BRANCH-FROM-SDWAN seq 10 permit 10.96.0.0/12 le 24
+route-map TO-ION permit 10
+ match ip address prefix-list DC-TO-SDWAN
+route-map FROM-ION permit 10
+ match ip address prefix-list BRANCH-FROM-SDWAN
+ set community 65000:100 additive
+ set local-preference 200
+router bgp 65000
+ neighbor 192.0.2.2 remote-as 65100
+ neighbor 192.0.2.2 description ION-HUB-A
+ neighbor 192.0.2.2 send-community
+ neighbor 192.0.2.2 route-map TO-ION out
+ neighbor 192.0.2.2 route-map FROM-ION in</code></pre>
+<p>Points to explain: - Prefix lists are the <strong>safety net</strong>
+against route leaks. - Local preference differences between hub A and
+hub B give a primary and secondary hub. - Whether the ION honours or
+sets communities and how it treats AS-path manipulation is release
+specific, so confirm in documentation.</p>
+<p><strong>Common mistakes:</strong> no inbound or outbound filters, and
+using the same AS on both sides without understanding loop-prevention
+effects.</p>
+<h3
+id="q26-how-are-default-routes-handled-and-what-about-redundancy-and-asymmetric-routing">Q26:
+How are default routes handled, and what about redundancy and asymmetric
+routing?</h3>
+<p><strong>Answer:</strong> <strong>Default route handling</strong>
+depends on where internet traffic should exit. - <strong>Central
+breakout</strong>: a hub advertises a default route into the overlay and
+branches send internet traffic to the data center. - <strong>Local
+breakout</strong>: branches use their own internet circuits, and the ION
+holds a local default route or policy for internet-bound applications. -
+<strong>Mixed</strong>: SaaS and trusted applications break out locally
+while the rest goes to a central or cloud security service.</p>
+<p>In a mixed design make sure local default routes and overlay-learned
+defaults do not conflict. Be clear about which wins and why.</p>
+<p><strong>Redundancy:</strong> use two hubs and two branch circuits so
+that each branch has multiple VPN links. Hubs advertise the same
+prefixes with different preferences, such as local preference in BGP at
+the core, to define primary and backup.</p>
+<p><strong>Asymmetric routing</strong> appears when traffic leaves via
+one hub or path and returns via another. Stateful firewalls in the data
+center then see half a flow and drop it. Typical causes: - Both hubs
+advertise the same prefixes with equal preference. - The LAN side
+prefers one hub while the branch chooses another. - Overlay and underlay
+(for example MPLS) both offer a path.</p>
+<p>Fixes: consistent preference on both ends, symmetric policy,
+summarised advertisements, and in some designs, flow state sharing or
+source NAT at the hub.</p>
+<p><strong>Common mistakes:</strong> advertising equal-cost prefixes
+from two firewalled data centers without a symmetry plan.</p>
+<h3
+id="q27-how-do-you-integrate-prisma-sd-wan-with-an-existing-mpls-network">Q27:
+How do you integrate Prisma SD-WAN with an existing MPLS network?</h3>
+<p><strong>Answer:</strong> The usual approach is a <strong>hybrid
+WAN</strong> with an incremental migration. The ION treats the MPLS as a
+<strong>private WAN circuit</strong> with a label, and you add internet
+circuits next to it.</p>
+<p>Common integration patterns: - <strong>Branch ION on the MPLS
+circuit</strong>: the ION connects to the carrier's PE or CE router and
+uses the MPLS as one of its transports. The overlay runs over MPLS as
+well as the internet, so you get SD-WAN policy across both. -
+<strong>Hub connectivity to MPLS</strong>: the data-center ION peers
+with the MPLS CE or core router with <strong>BGP</strong> so that sites
+not yet migrated remain reachable. The hub acts as the
+<strong>bridge</strong> between SD-WAN sites and legacy sites. -
+<strong>Inline insertion</strong> at a branch: the ION sits between the
+LAN and the existing router, possibly with bypass for safety.</p>
+<p>Design points: - <strong>Prefix management</strong>: sites exist in
+both worlds during migration. Make sure there is a clear rule for which
+side owns each prefix to avoid loops and suboptimal paths. -
+<strong>Route preference</strong>: control what wins between the overlay
+and a route learned from the MPLS. - <strong>Redistribution</strong> at
+the bridging hubs should be filtered and tagged (for example with BGP
+communities). - Check <strong>carrier restrictions</strong>, as some
+MPLS services need specific AS numbers or CE configuration.</p>
+<p><strong>Common mistakes:</strong> two bridging points with no loop
+prevention, and migrating the last site of a region without retiring the
+temporary routing.</p>
+<h3
+id="q28-how-does-ion-security-work-with-zones-security-policy-sets-and-nat-policy">Q28:
+How does ION security work with zones, security policy sets and NAT
+policy?</h3>
+<p><strong>Answer:</strong> Prisma SD-WAN includes a <strong>zone-based
+stateful firewall</strong> on the ION, intended for branch-level
+segmentation and basic access control. It is not the same as a full
+PAN-OS next-generation firewall, so check current documentation for
+supported inspection features.</p>
+<p>Concepts: - <strong>Security zones</strong>: logical groups of
+interfaces or networks, such as LAN, guest, voice, internet, and data
+center. Zones can be applied to LAN interfaces and to the circuits or
+the overlay. - <strong>Security policy sets</strong>: rules that allow
+or deny traffic between zones, with application matching. They are bound
+to sites like other policy sets, and use the same first-match logic as
+other rule lists. A default action applies when nothing matches. -
+<strong>NAT policy sets</strong>: define source NAT for internet-bound
+traffic (such as interface-based NAT to the circuit address), and
+destination NAT or static mappings for inbound services.</p>
+<p>Typical branch rules: allow users to internet and data-center
+applications, block guest to internal, and allow only specific
+management flows.</p>
+<p><strong>Design considerations:</strong> - Keep zone design simple and
+consistent across sites. - Decide which sites rely on ION-level
+filtering alone and which add cloud or central security for deeper
+inspection. - Remember that inbound NAT or exposed services need
+explicit design.</p>
+<p><strong>Common mistakes:</strong> assuming the ION replaces a
+next-generation firewall for threat prevention, and leaving a permissive
+default policy on internet-facing zones.</p>
+<h3
+id="q29-how-does-local-internet-breakout-work-and-how-does-prisma-sd-wan-integrate-with-prisma-access">Q29:
+How does local internet breakout work, and how does Prisma SD-WAN
+integrate with Prisma Access?</h3>
+<p><strong>Answer:</strong> <strong>Local internet breakout</strong>
+means branch internet traffic goes straight out the local circuit
+instead of backhauling to a data center. It improves SaaS performance
+and saves hub bandwidth, but it moves the security boundary to the
+branch.</p>
+<p>Three ways to secure it: 1. <strong>ION firewall only</strong>:
+zone-based filtering and NAT on the ION. Fast and simple, with limited
+inspection depth. 2. <strong>Redirect to a cloud security
+service</strong>: the ION sends internet-bound traffic through an
+<strong>IPsec tunnel</strong> to a cloud-delivered gateway. 3.
+<strong>Redirect to a central stack</strong>: backhaul selected traffic
+over the overlay to a hub firewall.</p>
+<p><strong>Prisma Access</strong> is Palo Alto's cloud-delivered
+security service. When integrated with Prisma SD-WAN, branch IONs build
+IPsec tunnels to Prisma Access locations (selected per site or region),
+so internet and SaaS traffic gets cloud-based inspection while private
+application traffic stays on the overlay. Policy on the ION decides
+which applications go where: for example, trusted SaaS locally, general
+web through Prisma Access. Provisioning and tunnel management can be
+partly automated by the platform. Check current documentation for how
+the integration is set up in your tenant.</p>
+<p><strong>Design considerations:</strong> - Redundant tunnels to two
+Prisma Access locations. - Bandwidth and licence sizing for each region.
+- Failure behaviour: should internet traffic fail closed, fail open
+locally, or fail to a hub?</p>
+<p><strong>Common mistakes:</strong> fail-open without deliberate
+approval from the security team, and not testing what happens when the
+security tunnel is down but the circuit is up.</p>
+<h3
+id="q30-what-are-service-links-and-the-secure-internet-gateway-concept-and-how-do-third-party-cloud-security-services-fit">Q30:
+What are service links and the secure internet gateway concept, and how
+do third-party cloud security services fit?</h3>
+<p><strong>Answer:</strong> A <strong>secure internet gateway
+(SIG)</strong> is a cloud service that inspects and filters
+internet-bound traffic: URL filtering, DNS security, threat prevention,
+and so on. The SD-WAN edge forwards traffic to it instead of exiting
+locally unprotected.</p>
+<p>In Prisma SD-WAN terminology, a <strong>service link</strong> is a
+connection from an ION to such a cloud security service. Technically it
+is typically an <strong>IPsec tunnel</strong> (or a similar standard
+encapsulation) from the branch, or from a hub, to a service endpoint.
+The ION treats it as a destination for selected applications and can
+monitor it like a path, failing over to another tunnel or a fallback
+when it is unhealthy. Check current documentation for the exact object
+names and supported tunnel types.</p>
+<p><strong>Third-party integration</strong> at a concept level: - Many
+cloud security vendors accept standard IPsec or GRE from edge devices,
+so IONs can steer traffic to them. - Automation may exist through
+CloudBlades or APIs for some providers. Treat the available list as
+release-dependent. - Policy on the ION chooses which traffic goes to
+which service.</p>
+<p><strong>Design considerations:</strong> - Tunnel redundancy to two
+endpoints, ideally in different locations. - MTU, since encapsulation
+reduces it. - Source IP visibility: SaaS may see the cloud provider's
+egress addresses rather than the branch's, which affects allow-lists and
+geolocation.</p>
+<p><strong>Common mistakes:</strong> a single tunnel with no monitored
+fallback, and forgetting that SaaS tenant restrictions that rely on
+source IP will change.</p>
+<h3
+id="q31-how-is-high-availability-designed-at-branches-and-data-centers">Q31:
+How is high availability designed at branches and data centers?</h3>
+<p><strong>Answer:</strong> <strong>Branch HA</strong>: deploy two ION
+devices at the site, each connected to different WAN circuits (and
+ideally different carriers) and to the LAN. The LAN side typically uses
+a pair of switches or a first-hop redundancy design so that hosts can
+use either ION. Both devices build overlay links and share the load or
+one acts as active and the other as standby, depending on the design.
+Details such as which interface roles and how the pair coordinate, and
+what state is shared, should be checked in documentation for your
+release. Where there is only one ION, resilience comes from
+<strong>multiple circuits</strong> and, for a single-box failure, from
+bypass at best.</p>
+<p><strong>Data-center HA</strong>: use <strong>at least two hub
+sites</strong> in different locations, and in each, more than one ION,
+connected to redundant core routers. Branches connect to all hubs, so
+losing an ION or a site shifts traffic to the others. Routing preference
+at the core sets primary and secondary. For high capacity, scale by
+adding IONs, and check the current documentation about whether and how
+devices are clustered or load-balanced.</p>
+<p><strong>Interface and link failover</strong>: path monitoring and
+routing detect link failures. BFD or fast timers on the LAN side may
+speed up route convergence where supported.</p>
+<p><strong>Common mistakes:</strong> two IONs fed from the same switch
+or the same carrier circuit, and testing failover only by removing a
+cable, rather than by degrading a link.</p>
+<h3
+id="q32-what-are-cloudblades-and-how-do-cloud-on-ramp-patterns-work">Q32:
+What are CloudBlades and how do cloud on-ramp patterns work?</h3>
+<p><strong>Answer:</strong> <strong>CloudBlades</strong> are automation
+integrations that connect Prisma SD-WAN's controller with external
+platforms, such as public cloud networking and cloud security services.
+They run through the controller and the APIs and automate the repetitive
+work of creating tunnels, objects and routes on both sides. The list of
+supported integrations and their capabilities changes over time, so
+check the current catalogue.</p>
+<p><strong>Cloud on-ramp patterns</strong> at concept level: -
+<strong>Virtual ION in the cloud network</strong>: a virtual ION in an
+AWS VPC, Azure VNet or GCP VPC acts as a site, giving the overlay direct
+reach into cloud workloads. - <strong>IPsec to a cloud gateway</strong>:
+IONs connect to the cloud provider's VPN gateway or transit service over
+standard IPsec, with BGP or static routes to exchange prefixes. This
+needs no virtual appliance but depends on the gateway's limits. -
+<strong>Cloud transit integration</strong>: automation builds
+attachments between the cloud's transit hub and a hub site or virtual
+ION. - <strong>Cloud security</strong>: tunnels to a cloud security
+service, as in the SIG question.</p>
+<p><strong>Design considerations:</strong> - Overlapping IP ranges
+between cloud and on-premises need planning. - Cloud egress charges and
+gateway throughput limits matter. - Use two tunnels or two virtual IONs
+for resilience.</p>
+<p><strong>Common mistakes:</strong> a single cloud-side gateway as a
+single point of failure, and assuming automation removes the need to
+understand the cloud routing model.</p>
+<h3
+id="q33-what-visibility-tools-does-prisma-sd-wan-provide-and-what-is-autonomous-dem">Q33:
+What visibility tools does Prisma SD-WAN provide, and what is Autonomous
+DEM?</h3>
+<p><strong>Answer:</strong> Visibility is a core part of the platform,
+because the ION keeps per-flow, per-application and per-path data and
+streams it to the controller. The portal exposes it through: -
+<strong>Dashboards</strong>: site and application summaries, health and
+trends. - <strong>Application analytics</strong>: bandwidth, flow counts
+and quality per application, site and circuit. - <strong>Flow
+browser</strong>: lookups of individual flows with their application,
+path and policy match, useful for answering "which rule did this flow
+hit". - <strong>Events and alarms</strong>: device, circuit, VPN,
+routing and policy events, with severity. Alerts can be sent to external
+tools. - <strong>Circuit and VPN monitoring</strong>: latency, jitter,
+loss and utilisation history.</p>
+<p><strong>Autonomous DEM (ADEM)</strong> is Palo Alto's <strong>digital
+experience monitoring</strong> capability. At a concept level it
+measures the end-user's path to an application, hop by hop and over
+time, so you can tell whether a slow experience is the user's device,
+the LAN, the WAN, the ISP, the security service or the application
+itself. It combines synthetic tests with real-user metrics. Availability
+and how it is integrated with Prisma SD-WAN depend on licensing and
+release.</p>
+<p><strong>Operational advice:</strong> - Baseline normal behaviour
+before problems arise. - Use the flow browser for policy questions and
+circuit charts for transport questions. - Export events to the central
+monitoring or SIEM system.</p>
+<p><strong>Common mistakes:</strong> relying only on interface
+utilisation graphs, and not retaining history long enough to compare
+"before" and "after" a change.</p>
+<h3
+id="q34-how-can-prisma-sd-wan-be-automated-through-apis-terraform-and-sdks">Q34:
+How can Prisma SD-WAN be automated through APIs, Terraform and
+SDKs?</h3>
+<p><strong>Answer:</strong> Because the platform is managed centrally,
+everything in the portal is backed by an <strong>API</strong>, and Palo
+Alto and the community provide tooling that uses it. Concept level only;
+check current documentation for the specifics.</p>
+<ul>
+<li><strong>REST API</strong>: authenticated programmatic access to the
+same objects the portal manages (sites, elements, circuits, policies)
+and to monitoring data. Use it for bulk onboarding, reporting and
+integration with ticketing or inventory systems.</li>
+<li><strong>Python SDK</strong>: a library that wraps the API to make
+scripting easier. Typical uses are exporting configuration,
+bulk-changing label or policy values and building reports.</li>
+<li><strong>Terraform provider</strong>: infrastructure-as-code
+definitions for sites and policy, so configuration is reviewed,
+versioned and reproducible. Confirm which resources the provider
+supports in the current version.</li>
+<li><strong>CloudBlades and webhooks</strong>: event-driven integration
+with cloud platforms and tools.</li>
+</ul>
+<p><strong>Good practice:</strong> - Treat credentials as secrets in a
+vault, and use a service account with limited rights. - Keep
+configuration in version control, and run changes through review and a
+lab or pilot tenant. - Be careful with bulk changes: test on one site,
+then roll out in waves. - Be aware of API rate limits and version
+changes.</p>
+<p><strong>Common mistakes:</strong> scripting directly against
+production with an administrator account, and treating the portal and
+the infrastructure-as-code repository as both authoritative, which
+causes configuration drift.</p>
+<h3
+id="q35-a-new-ion-is-not-claimed-or-will-not-come-online.-how-do-you-troubleshoot-it">Q35:
+A new ION is not claimed or will not come online. How do you
+troubleshoot it?</h3>
+<p><strong>Answer:</strong> Split the problem into three: <strong>is it
+claimed</strong>, <strong>can it get on a network</strong>, and
+<strong>can it reach the controller</strong>.</p>
+<ol type="1">
+<li><strong>Claim state</strong>: check in the portal that the device is
+claimed to your tenant and assigned to a site. A device claimed in
+another tenant or never claimed cannot be provisioned. Verify the serial
+or identifier carefully.</li>
+<li><strong>Local network</strong>: confirm the ION's upstream port has
+link and receives an address. Check that the right port is used for ZTP,
+that the DHCP server hands out a gateway and DNS, and that no captive
+portal or 802.1X on the upstream port is blocking it.</li>
+<li><strong>Controller connectivity</strong>: the ION needs outbound
+access to the controller. Look for upstream firewalls blocking HTTPS,
+DNS failures, a proxy that is not supported, or NAT exhaustion. Use the
+destinations in current Palo Alto documentation to build the firewall
+rule.</li>
+<li><strong>Time and certificate issues</strong>: wrong system time can
+affect secure connections, as can inspection of TLS by an upstream proxy
+that breaks the device's trust.</li>
+<li><strong>Software</strong>: very old images may need an upgrade, and
+a device may be stuck mid-upgrade.</li>
+<li><strong>Local access</strong>: use the device's local console or
+toolkit to see interface state, addressing and connectivity tests.</li>
+</ol>
+<p>Once online, check that the configuration downloaded and the VPN
+links are up.</p>
+<p><strong>Common mistakes:</strong> assuming it is a controller outage
+before checking basic DHCP and DNS, and TLS-intercepting proxies at the
+branch.</p>
+<h3
+id="q36-a-vpn-link-between-two-sites-is-down.-what-do-you-check">Q36: A
+VPN link between two sites is down. What do you check?</h3>
+<p><strong>Answer:</strong> Work from the portal's VPN link view, which
+shows state per link and per circuit pair.</p>
+<ol type="1">
+<li><strong>Scope</strong>: one link, all links on a circuit, or all
+links at a site? One circuit failing points to that circuit or its NAT.
+All links down points at the ION or the site.</li>
+<li><strong>Circuit health</strong>: is the underlying circuit up and
+with a valid IP? Check addressing, DHCP lease, PPPoE and bandwidth.</li>
+<li><strong>Reachability</strong>: can the ION reach the remote end's
+public or private address? A carrier outage, routing change or upstream
+ACL can block it.</li>
+<li><strong>IPsec and NAT-T</strong>: confirm that the UDP ports the
+overlay uses (check current documentation; commonly UDP 4500 and 500 for
+IPsec NAT-T) are allowed through any firewall or CPE, and that NAT
+mappings are not timing out or being altered.</li>
+<li><strong>Remote end</strong>: check the hub's interface, capacity and
+any hub-side event. A hub that has hit a link or flow limit may refuse
+new links.</li>
+<li><strong>Configuration</strong>: mismatched circuit categories or
+labels, or an incorrect circuit-type choice, can prevent a link coming
+up.</li>
+<li><strong>Time and software</strong>: version compatibility and clock
+issues are less common but real.</li>
+<li><strong>Events and alarms</strong>: read them for the exact failure
+reason.</li>
+</ol>
+<p>If it flaps rather than stays down, treat it as a quality problem and
+check the loss and jitter graphs.</p>
+<p><strong>Common mistakes:</strong> changing configuration before
+determining scope, and not checking whether the problem started with a
+carrier maintenance event or an upstream device change.</p>
+<h3
+id="q37-a-path-is-not-selected-as-expected-a-policy-does-not-match-or-an-application-is-misidentified.-how-do-you-diagnose-it">Q37:
+A path is not selected as expected, a policy does not match, or an
+application is misidentified. How do you diagnose it?</h3>
+<p><strong>Answer:</strong> Start with the <strong>flow browser</strong>
+to see the actual flow, what the ION decided and why.</p>
+<ol type="1">
+<li><strong>Application</strong>: what application did the ION assign?
+If it differs from what you expect (generic TCP, unknown, a different
+SaaS), the rule written for the expected application cannot match.
+Fixes: wait for classification on later flows, add a <strong>custom
+application</strong> with prefixes, ports or domains, or adjust the
+rule.</li>
+<li><strong>Policy set binding</strong>: is the policy set you edited
+actually bound to this site? Many "policy not matching" cases are an
+edit to a set that the site does not use.</li>
+<li><strong>Rule order</strong>: a broader rule earlier in the stack
+shadows the specific one. Walk the rules top to bottom.</li>
+<li><strong>Path eligibility</strong>: does the rule's active or backup
+list include the circuit labels this site actually has? A label typo or
+a missing circuit leaves no eligible path.</li>
+<li><strong>SLA state</strong>: is the preferred path currently failing
+the SLA threshold? Then the choice is correct, even if surprising.</li>
+<li><strong>Existing flow</strong>: policy changes may not move
+established flows. Test with a new flow.</li>
+<li><strong>Routing</strong>: routing decides whether a destination is
+reachable through the overlay at all; policy then picks among paths. A
+route to the destination through the underlay can bypass the
+overlay.</li>
+</ol>
+<p><strong>Common mistakes:</strong> troubleshooting by editing multiple
+rules at once, and testing with an old session instead of a new
+flow.</p>
+<h3 id="q38-how-do-you-investigate-circuit-flaps-and-brownouts">Q38: How
+do you investigate circuit flaps and brownouts?</h3>
+<p><strong>Answer:</strong> First decide whether it is a <strong>hard
+flap</strong> (circuit up/down) or a <strong>brownout</strong> (up but
+degraded).</p>
+<p><strong>Hard flaps:</strong> - Check interface and circuit events for
+link state changes: a flap at the ION port suggests cabling, SFP,
+carrier handoff or CPE problems. - Check DHCP or PPPoE renewals, which
+can look like flaps. - Correlate with carrier tickets and maintenance
+windows.</p>
+<p><strong>Brownouts:</strong> - Open the circuit and VPN link charts
+for latency, jitter and loss over time. Look for patterns: business
+hours, backups, specific times. - Distinguish <strong>self-inflicted
+congestion</strong> from carrier issues. If utilisation is near the
+shaped bandwidth, the cause is likely local demand, and QoS or bandwidth
+is the fix. If utilisation is low but loss is high, suspect the carrier
+or last mile. - Compare <strong>all links on the same circuit</strong>
+to different remote sites. If every remote shows the same degradation,
+the circuit is the problem. If only one remote does, suspect the far end
+or the path to it. - Check wireless or LTE signal quality where
+relevant.</p>
+<p><strong>Policy side:</strong> if thresholds are too tight, the
+platform may move traffic frequently. Review hysteresis behaviour and
+thresholds against the actual baseline.</p>
+<p>Capture evidence (graphs, timestamps, traceroutes) for the
+carrier.</p>
+<p><strong>Common mistakes:</strong> raising a carrier ticket with no
+data, and assuming a flap is a software fault before checking the
+physical layer.</p>
+<h3
+id="q39-how-do-you-troubleshoot-bgp-session-problems-and-asymmetric-flows">Q39:
+How do you troubleshoot BGP session problems and asymmetric flows?</h3>
+<p><strong>Answer:</strong> <strong>BGP session issues</strong> follow
+standard BGP logic, applied to the ION's BGP peering with a core, CE or
+cloud gateway. - <strong>Session not Established</strong>: check IP
+reachability between peers, correct neighbour address and AS numbers,
+authentication (MD5 or similar) match, TCP 179 not blocked, and multihop
+or TTL settings if peers are not directly connected. -
+<strong>Established but no routes</strong>: inbound or outbound filters,
+prefix lists, route-maps and community handling. Check what the peer
+sends and what the ION accepts. Check that the ION is permitted to
+advertise the prefixes you expect. - <strong>Flapping</strong>: timers,
+link instability, CPU load on the peer, or max-prefix limits being hit.
+- <strong>Wrong best path</strong>: compare local preference, AS path,
+MED and the preference between overlay and underlay routes.</p>
+<p>Use the ION's routing and BGP views in the portal or the device
+toolkit, and the peer's own <code>show</code> commands. Compare both
+sides.</p>
+<p><strong>Asymmetric flows</strong>: 1. Identify the forward and return
+paths with a flow lookup at both ends and traceroutes. 2. Look for
+equal-preference advertisements from two hubs or sites. 3. Check
+stateful devices (data-center firewalls) that see only one direction. 4.
+Align route preference so both directions use the same hub, or add
+source NAT at the hub where acceptable.</p>
+<p><strong>Common mistakes:</strong> looking only at the ION and not at
+the peer's configuration, and fixing asymmetry with static routes that
+later contradict dynamic routing.</p>
+<h3
+id="q40-users-say-an-application-is-slow-over-the-wan.-what-is-your-approach-and-what-tools-help">Q40:
+Users say an application is slow over the WAN. What is your approach,
+and what tools help?</h3>
+<p><strong>Answer:</strong> Avoid guessing. Identify
+<strong>where</strong> the delay or loss is introduced.</p>
+<ol type="1">
+<li><strong>Define the problem</strong>: which application, which users
+and sites, since when, and always or intermittently.</li>
+<li><strong>Find the flow</strong> in the flow browser: confirm the
+application, the path chosen, the policy matched and the QoS class.</li>
+<li><strong>Check the path</strong>: view latency, jitter and loss on
+the VPN links and circuit used. Is the SLA being met? Is a backup path
+in use because the preferred one is degraded?</li>
+<li><strong>Check utilisation and shaping</strong>: if the circuit is
+saturated, the problem may be congestion in a lower-priority class.
+Confirm the application is in the class you intended.</li>
+<li><strong>Check the application side</strong>: server response time,
+DNS, TLS handshakes, and cloud region. Digital experience monitoring
+such as <strong>Autonomous DEM</strong> can help separate WAN from
+application.</li>
+<li><strong>Check MTU and fragmentation</strong>: overlay encapsulation
+lowers the effective MTU. Symptoms are that small requests work but
+large transfers stall.</li>
+<li><strong>Check security services</strong>: a cloud security tunnel or
+inspection can add latency.</li>
+<li><strong>Capture traffic</strong>: the ION has a device toolkit with
+troubleshooting utilities such as ping, traceroute and packet capture.
+Use packet captures at both ends for TCP-level analysis
+(retransmissions, window sizes). Take care with captures containing
+sensitive data and follow your security policy.</li>
+</ol>
+<p><strong>Common mistakes:</strong> blaming the WAN without evidence,
+and forgetting TCP throughput limits caused by high latency and small
+windows.</p>
+<h3
+id="q41-how-would-you-plan-a-migration-from-mpls-or-from-another-sd-wan-to-prisma-sd-wan">Q41:
+How would you plan a migration from MPLS or from another SD-WAN to
+Prisma SD-WAN?</h3>
+<p><strong>Answer:</strong> <strong>Scenario:</strong> a customer with
+an MPLS WAN or a different SD-WAN wants to move to Prisma SD-WAN with
+minimal disruption.</p>
+<p><strong>Design considerations and phases:</strong> 1.
+<strong>Discovery</strong>: inventory sites, circuits, applications, IP
+plan, routing, security and any special devices such as voice gateways.
+Capture performance baselines. 2. <strong>Design</strong>: topology,
+hubs, labels, policy sets, routing and security model, and addressing.
+3. <strong>Pilot</strong>: a lab and two or three representative sites,
+including one difficult one. Validate failover, application performance
+and operations. 4. <strong>Hub build</strong>: data-center hubs first,
+connected to existing networks so migrated branches can reach
+everything. 5. <strong>Waves</strong>: migrate sites in batches by
+region or type, using a repeatable runbook. Add internet circuits, then
+shift traffic gradually. 6. <strong>Coexistence (hybrid WAN)</strong>:
+keep the old WAN running while sites move. Bridge at hubs with careful
+route filtering. 7. <strong>Decommission</strong>: retire legacy
+circuits and devices only after a stabilisation period.</p>
+<p><strong>Rollback:</strong> keep the old router and circuit available
+until the site is proven. Use bypass or in-line insertion where
+available, keep the prior configuration, and define a clear go/no-go
+checkpoint for each site.</p>
+<p><strong>Migrating from another SD-WAN:</strong> the new fabric runs
+in parallel, with interconnect at hubs or via a shared MPLS or cloud,
+since two overlays should not both attempt to own the same site's
+traffic.</p>
+<p><strong>Common mistakes:</strong> big-bang cutover, no documented
+rollback, and ignoring non-IT devices (alarms, POS, cameras) at
+branches.</p>
+<h3
+id="q42-how-does-prisma-sd-wan-compare-with-cisco-catalyst-sd-wan-fortinet-secure-sd-wan-and-versa">Q42:
+How does Prisma SD-WAN compare with Cisco Catalyst SD-WAN, Fortinet
+Secure SD-WAN and Versa?</h3>
+<p><strong>Answer:</strong> All four provide overlay VPNs,
+multi-transport path selection, application-aware policy, centralised
+management and security integration. Differences are about architecture
+and fit, and they change with each release, so verify current
+capabilities with demos and documentation.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Aspect</th>
+<th><strong>Prisma SD-WAN</strong></th>
+<th><strong>Cisco Catalyst SD-WAN</strong></th>
+<th><strong>Fortinet Secure SD-WAN</strong></th>
+<th><strong>Versa</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Heritage</td>
+<td>CloudGenix, purpose-built SD-WAN</td>
+<td>Viptela, plus IOS-XE integration</td>
+<td>Next-generation firewall with SD-WAN feature</td>
+<td>Software-based SD-WAN and SASE</td>
+</tr>
+<tr class="even">
+<td>Policy model</td>
+<td>Application-defined path and priority policy sets</td>
+<td>Centralised and localised policies, controller-based control plane
+(OMP)</td>
+<td>SD-WAN rules inside the firewall policy and routing model</td>
+<td>Rich policy framework, often with multi-tenant service-provider
+use</td>
+</tr>
+<tr class="odd">
+<td>Security</td>
+<td>Branch zone-based firewall, integration with Prisma Access</td>
+<td>Embedded security options and Cisco cloud security integrations</td>
+<td>FortiGate NGFW with SD-WAN built in at the edge</td>
+<td>Integrated security and SASE options</td>
+</tr>
+<tr class="even">
+<td>Fit</td>
+<td>Often considered by Palo Alto security customers</td>
+<td>Often considered by Cisco-centric networks</td>
+<td>Often considered where firewall and SD-WAN are consolidated</td>
+<td>Often considered by service providers and multi-tenant designs</td>
+</tr>
+</tbody>
+</table>
+<p>For the Cisco architecture see the site's <strong>Cisco Catalyst
+SD-WAN (Viptela)</strong> topic.</p>
+<div class="accuracy">
+<p>A fair comparison depends on requirements: scale, existing vendor
+relationships, security model, skills, price, support and cloud
+strategy. Any claim that one vendor is simply "better" should be tested
+in a proof of concept with your own applications and circuits.</p>
+</div>
+<p><strong>Common mistakes:</strong> comparing datasheet throughput
+figures taken under different feature sets, and ignoring operational fit
+and skills.</p>
+<h3
+id="q43-design-a-rollout-for-200-retail-branches-with-lte-backup.">Q43:
+Design a rollout for 200 retail branches with LTE backup.</h3>
+<p><strong>Scenario:</strong> a retailer has 200 stores, each with one
+broadband circuit, a cellular backup requirement, POS, voice and guest
+Wi-Fi. Payment traffic must be segregated.</p>
+<p><strong>Architecture perspective:</strong> -
+<strong>Topology</strong>: hub-and-spoke to two data-center or colo
+hubs, with dynamic direct links only if store-to-store traffic is needed
+(rare in retail). - <strong>Store hardware</strong>: one small physical
+ION per store, sized for security-enabled throughput. A second ION is
+rarely justified, so resilience comes from circuits. -
+<strong>Circuits</strong>: primary broadband with label "Broadband", and
+LTE with label "LTE" configured as <strong>backup only</strong>, because
+LTE is metered and variable. Use a conservative bandwidth value. -
+<strong>Segmentation</strong>: zones for POS, corporate, voice and
+guest. Guest breaks out locally with strict policy. POS traffic follows
+the overlay to the data center, and its compliance scope should be
+reviewed with the security team. - <strong>Policy</strong>: POS and
+voice highest priority; software updates and backups in scavenger
+classes; no big downloads over LTE.</p>
+<p><strong>Rollout:</strong> 1. Prepare templates and claim devices in
+advance. 2. Ship pre-staged hardware with simple instructions, relying
+on <strong>ZTP</strong>. 3. Pilot with 5 to 10 stores, then waves of 20
+to 40. 4. Validate failover by pulling the primary circuit.</p>
+<p><strong>Operations:</strong> alerts for LTE usage (cost), alarms to
+the NOC, API-based reporting.</p>
+<p><strong>Common mistakes:</strong> LTE used for general traffic after
+failover with no data cap awareness, and shipping with no on-site
+contingency or rollback.</p>
+<h3
+id="q44-design-a-hybrid-mpls-and-internet-wan-with-a-resilient-data-center.">Q44:
+Design a hybrid MPLS and internet WAN with a resilient data center.</h3>
+<p><strong>Scenario:</strong> a company with 60 branches on MPLS wants
+to add internet circuits and keep MPLS for voice and some critical
+applications, with two data centers.</p>
+<p><strong>Architecture perspective:</strong> - <strong>Hubs</strong>:
+two data-center sites, each with two ION devices, each connected to two
+core routers and to both transports (MPLS and internet). -
+<strong>Branches</strong>: IONs with an MPLS circuit and an internet
+circuit, building VPN links to both hubs over both transports. -
+<strong>Labels</strong>: "MPLS" and "Internet", used consistently in
+policy. - <strong>Policy</strong>: real-time applications prefer MPLS
+and fall back to internet, with loss-mitigation such as FEC where the
+release supports it. Bulk and SaaS prefer the internet.
+Business-critical applications use both as active paths, subject to
+SLA.</p>
+<p><strong>Routing:</strong> - BGP between hub IONs and the cores, with
+prefix filters and communities to tag origin. - Primary hub preferred by
+local preference at the core, secondary for failover. Avoid
+equal-preference advertisements that create asymmetry in front of
+stateful firewalls. - Legacy non-migrated sites reachable through a
+filtered bridge to the MPLS.</p>
+<p><strong>Resilience tests:</strong> loss of one ION, one core router,
+one hub site, MPLS outage, internet outage, and brownout on one
+transport.</p>
+<p><strong>Design considerations:</strong> hub throughput with
+encryption, branch internet security model, and cost trade-offs of
+retaining MPLS.</p>
+<p><strong>Common mistakes:</strong> one data-center ION per hub, or
+both hubs sharing a single upstream failure domain.</p>
+<h3
+id="q45-design-saas-performance-and-secure-internet-breakout-for-a-distributed-workforce.">Q45:
+Design SaaS performance and secure internet breakout for a distributed
+workforce.</h3>
+<p><strong>Scenario:</strong> users in many branches complain about slow
+SaaS and video calls because all internet traffic is backhauled to a
+central firewall. The security team requires inspection.</p>
+<p><strong>Architecture perspective:</strong> -
+<strong>Classify</strong>: use application identification to separate
+<strong>trusted, high-volume SaaS</strong> (collaboration, video,
+productivity), <strong>general web</strong>, and <strong>unknown or
+risky</strong> traffic. Create custom applications where needed. -
+<strong>Breakout model</strong>: - Trusted SaaS: local breakout from
+each branch, with ION zone-based filtering and NAT, if the security team
+accepts that. - General web and unknown traffic: send through an
+<strong>IPsec service link</strong> to a cloud security service such as
+<strong>Prisma Access</strong>, or to a central stack. - Private
+applications: stay on the overlay. - <strong>Resilience</strong>: two
+tunnels to two cloud security locations, and an agreed failure mode for
+when they are unavailable. This is a security decision, not just a
+technical one. - <strong>QoS</strong>: video and voice in a priority
+class, bulk in a lower class, shaping to circuit bandwidth. -
+<strong>Measurement</strong>: baseline latency and experience before and
+after, using application analytics and <strong>Autonomous DEM</strong>
+where available.</p>
+<p><strong>Considerations:</strong> SaaS tenant restrictions and IP
+allow-lists change when egress moves, DNS design affects which SaaS
+front-end users reach, and MTU affects tunnels.</p>
+<p><strong>Rollout:</strong> start with one region, compare metrics, and
+extend.</p>
+<p><strong>Common mistakes:</strong> breaking out everything locally
+with no inspection, and migrating without agreeing the failure mode with
+security.</p>
+<hr><p>© 2026 Network Architecture Knowledge Hub. All Rights Reserved. <a href="../#/copyright">Copyright &amp; Usage</a></p></body></html>
